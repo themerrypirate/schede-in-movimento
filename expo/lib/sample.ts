@@ -19,6 +19,23 @@ const B: Row[] = [
   ["crunch_cable", "Crunch ai cavi", 3, "15", 30, 60],
 ];
 
+/** Two routines that show circuits: one that is a single circuit, one that ends on a circuit after plain exercises. */
+export function circuitSamples(now: number): Plan[] {
+  const item = (exId: string, reps: string, weight?: number, circuit?: string, sets = 3, rest?: number) => ({ id: newId(), exId, sets, reps, ...(weight ? { weight } : {}), ...(rest ? { rest } : {}), ...(circuit ? { circuit } : {}) });
+  const full = newId();
+  const finisher = newId();
+  return [
+    {
+      id: newId(), shareId: newId(), name: "Circuito total body", note: "Routine di esempio con un circuito", routine: true, updatedAt: now, sample: true,
+      days: [{ id: newId(), name: "A", circuits: [{ id: full, rounds: 4, rest: 90 }], items: [item("jump_squat", "15", 0, full), item("pushup", "12", 0, full), item("kb_swing", "15", 16, full), item("mountain", "20", 0, full), item("burpee", "10", 0, full)] }],
+    },
+    {
+      id: newId(), shareId: newId(), name: "Forza + circuito finale", note: "Routine di esempio: esercizi normali e un circuito in chiusura", routine: true, updatedAt: now, sample: true,
+      days: [{ id: newId(), name: "A", circuits: [{ id: finisher, rounds: 3, rest: 60 }], items: [item("bench", "6-8", 60, undefined, 4, 120), item("row_bb", "8", 50, undefined, 4, 120), item("squat_goblet", "12", 16, finisher), item("russian", "20", 0, finisher), item("plank", "40", 0, finisher)] }],
+    },
+  ];
+}
+
 /** Five weeks of believable workouts with an off day or two, so charts and history open with a past. */
 export function sampleData(now: number): Pick<AppState, "plans" | "sessions" | "measures" | "schedule"> {
   const days = [A, B].map((rows, i) => ({
@@ -71,5 +88,5 @@ export function sampleData(now: number): Pick<AppState, "plans" | "sessions" | "
     sample: true,
   }));
 
-  return { schedule: { [dayKey(now + DAY)]: { planId: quick.id } }, plans: [plan, quick], sessions: sessions.sort((a, b) => b.start - a.start), measures: measures.sort((a, b) => b.date - a.date) };
+  return { schedule: { [dayKey(now + DAY)]: { planId: quick.id } }, plans: [plan, quick, ...circuitSamples(now)], sessions: sessions.sort((a, b) => b.start - a.start), measures: measures.sort((a, b) => b.date - a.date) };
 }

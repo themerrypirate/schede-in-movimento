@@ -48,7 +48,9 @@ export default function SessionScreen() {
     setSet(i, j, { done });
     tick();
     // The rest timer is optional: it starts only while it is switched on.
-    if (done && restOn) setRest(Date.now() + (entry.rest ?? restSec) * 1000);
+    // Inside a circuit round there is no pause: only its last exercise carries the rest between rounds.
+    const rest = entry.rest ?? restSec;
+    if (done && restOn && rest > 0) setRest(Date.now() + rest * 1000);
   };
 
   const finish = () => {
@@ -104,8 +106,20 @@ export default function SessionScreen() {
         }
         renderItem={({ item: entry, index: i }) => {
           const prev = lastSets(sessions, entry.exId);
+          const inCircuit = Boolean(entry.circuit);
+          const opens = inCircuit && active.entries[i - 1]?.circuit !== entry.circuit;
+          const closes = inCircuit && active.entries[i + 1]?.circuit !== entry.circuit;
           return (
-            <View className="mb-group px-margin">
+            <View className={inCircuit && !closes ? "px-margin" : "mb-group px-margin"}>
+              {opens ? (
+                <View className="mb-stack">
+                  <RNText accessibilityRole="header" className="uppercase text-primary" style={{ fontFamily: display.bold, fontSize: 20, lineHeight: 26, letterSpacing: 0.6 }}>
+                    {L(`Circuito · ${entry.sets.length} giri`, `Circuit · ${entry.sets.length} rounds`)}
+                  </RNText>
+                  <Text variant="caption">{L("Un giro: una serie di ogni esercizio, senza pausa. Il recupero parte dopo l'ultimo.", "One round: a set of each exercise, no pause. Rest starts after the last one.")}</Text>
+                </View>
+              ) : null}
+              <View className={inCircuit ? "border-l-2 border-primary pb-item pl-inset" : ""}>
               <View className="flex-row items-center">
                 <RNText className="flex-1 text-foreground" style={{ fontFamily: display.bold, fontSize: 26, lineHeight: 31 }} numberOfLines={2}>
                   {entry.exName}
@@ -139,7 +153,7 @@ export default function SessionScreen() {
                   <Pressable
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: set.done }}
-                    accessibilityLabel={L(`Serie ${j + 1} fatta`, `Set ${j + 1} done`)}
+                    accessibilityLabel={inCircuit ? L(`${entry.exName}, giro ${j + 1} fatto`, `${entry.exName}, round ${j + 1} done`) : L(`Serie ${j + 1} fatta`, `Set ${j + 1} done`)}
                     onPress={() => toggle(i, j)}
                     className={set.done ? "items-center justify-center rounded-control bg-primary active:opacity-80" : "items-center justify-center rounded-control bg-secondary active:opacity-70"}
                     style={{ width: 56, height: 44 }}
@@ -154,7 +168,7 @@ export default function SessionScreen() {
                   onPress={() => setEntry(i, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { w: 0, r: 0 }), done: false }] }))}
                   className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70"
                 >
-                  <Text className="text-[15px] font-semibold">+ {L("Serie", "Set")}</Text>
+                  <Text className="text-[15px] font-semibold">+ {inCircuit ? L("Giro", "Round") : L("Serie", "Set")}</Text>
                 </Pressable>
                 {entry.sets.length > 1 ? (
                   <Pressable
@@ -162,7 +176,7 @@ export default function SessionScreen() {
                     onPress={() => setEntry(i, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}
                     className="min-h-[44px] justify-center rounded-control px-4 active:bg-secondary"
                   >
-                    <Text className="text-[15px] font-medium text-muted-foreground">− {L("Serie", "Set")}</Text>
+                    <Text className="text-[15px] font-medium text-muted-foreground">− {inCircuit ? L("Giro", "Round") : L("Serie", "Set")}</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -172,6 +186,7 @@ export default function SessionScreen() {
                 value={entry.note ?? ""}
                 onChangeText={(note) => setEntry(i, (e) => ({ ...e, note }))}
               />
+              </View>
             </View>
           );
         }}

@@ -21,7 +21,8 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
       d: plan.days.map((d) => ({
         id: d.id,
         n: d.name,
-        i: d.items.map((i) => [i.exId, i.sets, i.reps, i.weight ?? 0, i.rest ?? 0, i.note ?? ""]),
+        i: d.items.map((i) => [i.exId, i.sets, i.reps, i.weight ?? 0, i.rest ?? 0, i.note ?? "", ...(i.circuit ? [i.circuit] : [])] as PlanPayload["p"]["d"][number]["i"][number]),
+        ...(d.circuits?.length ? { c: d.circuits.map((c): [string, number, number] => [c.id, c.rounds, c.rest ?? 0]) } : {}),
       })),
     },
     cx: state.customExercises.filter((e) => used.has(e.id)).map((e) => [e.id, e.name ?? "", e.muscle, e.equip]),
@@ -53,7 +54,8 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
     days: payload.p.d.map((d) => ({
       id: d.id,
       name: d.n,
-      items: d.i.map(([exId, sets, reps, weight, rest, note]) => ({
+      ...(d.c?.length ? { circuits: d.c.map(([id, rounds, rest]) => ({ id, rounds, ...(rest ? { rest } : {}) })) } : {}),
+      items: d.i.map(([exId, sets, reps, weight, rest, note, circuit]) => ({
         id: newId(),
         exId,
         sets,
@@ -61,6 +63,7 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
         ...(weight ? { weight } : {}),
         ...(rest ? { rest } : {}),
         ...(note ? { note } : {}),
+        ...(circuit ? { circuit } : {}),
       })),
     })),
   };

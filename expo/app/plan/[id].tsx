@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useExercises } from "@/lib/hooks";
+import { blocksOf, dissolve, moveBlockUp, moveItemUp, tidy } from "@/lib/circuits";
 import { useL, useLang } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
@@ -18,7 +19,7 @@ import { sharePlan } from "@/lib/share/actions";
 import { removePlan, restorePlan, startSession, updateDay, updatePlan, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
-import type { PlanItem } from "@/lib/types";
+import type { Circuit, PlanItem } from "@/lib/types";
 
 export default function PlanScreen() {
   const { id, day: dayParam } = useLocalSearchParams<{ id: string; day?: string }>();
@@ -59,13 +60,12 @@ export default function PlanScreen() {
   };
   const setItem = (itemId: string, patch: Partial<PlanItem>) =>
     updateDay(plan.id, day.id, (d) => ({ ...d, items: d.items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)) }));
-  const move = (index: number, by: number) =>
-    updateDay(plan.id, day.id, (d) => {
-      const items = [...d.items];
-      const [x] = items.splice(index, 1);
-      items.splice(index + by, 0, x);
-      return { ...d, items };
-    });
+  // Where each exercise sits: in which block, and whether it opens or closes a circuit.
+  const where = new Map<string, { block: number; circuit?: Circuit; first: boolean; last: boolean; at: number }>();
+  if (day) blocksOf(day).forEach((b, block) => b.items.forEach((i, at) => where.set(i.id, { block, circuit: b.circuit, first: at === 0, last: at === b.items.length - 1, at })));
+  const setCircuit = (cid: string, patch: Partial<Circuit>) =>
+    updateDay(plan.id, day.id, (d) => ({ ...d, circuits: d.circuits?.map((x) => (x.id === cid ? { ...x, ...patch } : x)) }));
+  const pick = (circuit?: string) => router.push(`/exercise-picker?mode=plan&planId=${plan.id}&dayId=${day.id}${circuit ? `&circuit=${circuit}` : ""}`);
   const addDay = () => {
     const nd = { id: newId(), name: String.fromCharCode(65 + (plan.days.length % 26)), items: [] };
     updatePlan(plan.id, (p) => ({ ...p, days: [...p.days, nd] }));
@@ -134,14 +134,56 @@ export default function PlanScreen() {
             <Text variant="caption">{routine ? L("Nessun esercizio in questa routine.", "No exercises in this routine yet.") : L("Nessun esercizio in questo giorno.", "No exercises in this day yet.")}</Text>
           </View>
         }
-        renderItem={({ item, index }) => (
-          <View className="mb-inset px-margin">
+        renderItem={({ item }) => {
+          const w = where.get(item.id);
+          const circuit = w?.circuit;
+          const canMoveUp = circuit ? (w?.at ?? 0) > 0 : (w?.block ?? 0) > 0;
+          return (
+          <View className="px-margin">
+            {circuit && w?.first ? (
+              <View>
+                <View className="flex-row items-center">
+                  <RNText accessibilityRole="header" className="flex-1 uppercase text-primary" style={{ fontFamily: display.bold, fontSize: 20, lineHeight: 26, letterSpacing: 0.6 }}>
+                    {L("Circuito", "Circuit")}
+                  </RNText>
+                  {w.block > 0 ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel={L("Sposta su il circuito", "Move circuit up")} onPress={() => updateDay(plan.id, day.id, (d) => moveBlockUp(d, w.block))} className="items-center justify-center rounded-full active:bg-secondary" style={{ width: 44, height: 44 }}>
+                      <SymbolView {...symbolProps("chevron.up")} size={20} tintColor={c.mutedForeground} />
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={L("Sciogli il circuito", "Dissolve circuit")}
+                    onPress={() => {
+                      const saved = day;
+                      updateDay(plan.id, day.id, (d) => dissolve(d, circuit.id));
+                      toast.show({ message: L("Circuito sciolto: gli esercizi restano", "Circuit dissolved: the exercises stay"), action: { label: L("Annulla", "Undo"), onPress: () => updateDay(plan.id, day.id, () => saved) } });
+                    }}
+                    className="items-center justify-center rounded-full active:bg-secondary"
+                    style={{ width: 44, height: 44 }}
+                  >
+                    <SymbolView {...symbolProps("xmark")} size={20} tintColor={c.mutedForeground} />
+                  </Pressable>
+                </View>
+                <View className="mb-item flex-row flex-wrap items-end gap-stack">
+                  <View>
+                    <Text variant="caption">{L("Giri", "Rounds")}</Text>
+                    <NumField value={circuit.rounds} onChange={(n) => setCircuit(circuit.id, { rounds: Math.max(1, Math.round(n)) })} label={L("Giri del circuito", "Circuit rounds")} width={60} />
+                  </View>
+                  <View>
+                    <Text variant="caption">{L("Recupero tra i giri s", "Rest between rounds s")}</Text>
+                    <NumField value={circuit.rest ?? 0} onChange={(n) => setCircuit(circuit.id, { rest: Math.round(n) || undefined })} label={L("Recupero tra i giri in secondi", "Rest between rounds in seconds")} width={76} />
+                  </View>
+                </View>
+              </View>
+            ) : null}
+            <View className={circuit ? "border-l-2 border-primary pb-item pl-inset" : "mb-inset"}>
             <View className="flex-row items-center">
               <RNText className="flex-1 text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={2}>
                 {ex.name(item.exId)}
               </RNText>
-              {index > 0 ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={L("Sposta su", "Move up")} onPress={() => move(index, -1)} className="items-center justify-center rounded-full active:bg-secondary" style={{ width: 44, height: 44 }}>
+              {canMoveUp ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={L("Sposta su", "Move up")} onPress={() => updateDay(plan.id, day.id, (d) => (circuit ? moveItemUp(d, item.id) : moveBlockUp(d, w?.block ?? 0)))} className="items-center justify-center rounded-full active:bg-secondary" style={{ width: 44, height: 44 }}>
                   <SymbolView {...symbolProps("chevron.up")} size={20} tintColor={c.mutedForeground} />
                 </Pressable>
               ) : null}
@@ -150,8 +192,9 @@ export default function PlanScreen() {
                 accessibilityLabel={L(`Rimuovi ${ex.name(item.exId)}`, `Remove ${ex.name(item.exId)}`)}
                 onPress={() => {
                   const saved = day.items;
-                  updateDay(plan.id, day.id, (d) => ({ ...d, items: d.items.filter((i) => i.id !== item.id) }));
-                  toast.show({ message: L("Esercizio rimosso", "Exercise removed"), action: { label: L("Annulla", "Undo"), onPress: () => updateDay(plan.id, day.id, (d) => ({ ...d, items: saved })) } });
+                  const circuits = day.circuits;
+                  updateDay(plan.id, day.id, (d) => tidy({ ...d, items: d.items.filter((i) => i.id !== item.id) }));
+                  toast.show({ message: L("Esercizio rimosso", "Exercise removed"), action: { label: L("Annulla", "Undo"), onPress: () => updateDay(plan.id, day.id, (d) => ({ ...d, items: saved, circuits })) } });
                 }}
                 className="items-center justify-center rounded-full active:bg-secondary"
                 style={{ width: 44, height: 44 }}
@@ -160,10 +203,12 @@ export default function PlanScreen() {
               </Pressable>
             </View>
             <View className="flex-row flex-wrap items-end gap-stack">
+              {circuit ? null : (
               <View>
                 <Text variant="caption">{L("Serie", "Sets")}</Text>
                 <NumField value={item.sets} onChange={(n) => setItem(item.id, { sets: Math.max(1, Math.round(n)) })} label={L("Serie", "Sets")} width={60} />
               </View>
+              )}
               <View>
                 <Text variant="caption">{L("Ripetizioni", "Reps")}</Text>
                 <TextInput
@@ -180,18 +225,35 @@ export default function PlanScreen() {
                 <Text variant="caption">kg</Text>
                 <NumField value={item.weight ?? 0} onChange={(n) => setItem(item.id, { weight: n || undefined })} label={L("Peso", "Weight")} width={76} />
               </View>
+              {circuit ? null : (
               <View>
                 <Text variant="caption">{L("Recupero s", "Rest s")}</Text>
                 <NumField value={item.rest ?? 0} onChange={(n) => setItem(item.id, { rest: Math.round(n) || undefined })} label={L("Recupero in secondi", "Rest in seconds")} width={76} />
               </View>
+              )}
             </View>
             <Input className="mt-stack" value={item.note ?? ""} onChangeText={(note) => setItem(item.id, { note: note || undefined })} placeholder={L("Nota per questo esercizio", "Note for this exercise")} />
+            </View>
+            {circuit && w?.last ? (
+              <View className="mb-group border-l-2 border-primary pl-inset">
+                <BigButton tone="quiet" label={L("+ Esercizio nel circuito", "+ Exercise in the circuit")} onPress={() => pick(circuit.id)} />
+              </View>
+            ) : null}
           </View>
-        )}
+          );
+        }}
         ListFooterComponent={
           day ? (
             <View className="px-margin pt-stack">
-              <BigButton tone="quiet" label={L("+ Esercizio", "+ Exercise")} onPress={() => router.push(`/exercise-picker?mode=plan&planId=${plan.id}&dayId=${day.id}`)} />
+              <View className="flex-row gap-item">
+                <View className="flex-1">
+                  <BigButton tone="quiet" label={L("+ Esercizio", "+ Exercise")} onPress={() => pick()} />
+                </View>
+                <View className="flex-1">
+                  <BigButton tone="quiet" label={L("+ Circuito", "+ Circuit")} onPress={() => pick(newId())} />
+                </View>
+              </View>
+              <Text variant="caption" className="mt-stack">{L("Circuito: più esercizi uno dopo l'altro senza pausa, ripetuti per un numero di giri.", "Circuit: several exercises back to back with no pause, repeated for a number of rounds.")}</Text>
             </View>
           ) : undefined
         }

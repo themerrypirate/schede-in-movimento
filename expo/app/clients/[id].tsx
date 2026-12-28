@@ -5,12 +5,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProgressBlocks } from "@/components/app/ProgressBlocks";
 import { BigButton, Figure, Group, Row, SectionTitle } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
+import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { daysAgo, fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
-import { addPlan, removeClient, renameClient, setState, useStore } from "@/lib/store";
+import { addPlan, removeClient, setState, updateClient, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
 
 export default function ClientScreen() {
@@ -62,7 +63,7 @@ export default function ClientScreen() {
               <TextInput
                 accessibilityLabel={L("Nome del cliente", "Client name")}
                 value={client.name}
-                onChangeText={(name) => renameClient(client.id, name)}
+                onChangeText={(name) => updateClient(client.id, { name })}
                 autoFocus={!client.name}
                 placeholder={L("Nome del cliente", "Client name")}
                 placeholderTextColor={c.mutedForeground}
@@ -71,6 +72,18 @@ export default function ClientScreen() {
               <Text variant="caption">
                 {client.lastReceived ? `${L("Ultimo invio", "Last sent")}: ${daysAgo(client.lastReceived, Date.now(), lang)}` : L("Non ha ancora inviato allenamenti.", "Hasn't sent any workouts yet.")}
               </Text>
+            </View>
+
+            <SectionTitle className="mb-stack">{L("Note", "Notes")}</SectionTitle>
+            <View className="mb-group px-margin">
+              <Input
+                accessibilityLabel={L("Note sul cliente", "Notes on the client")}
+                value={client.note ?? ""}
+                onChangeText={(note) => updateClient(client.id, { note })}
+                placeholder={L("Obiettivi, infortuni, disponibilità… Le vedi solo tu.", "Goals, injuries, availability… Only you see them.")}
+                multiline
+                style={{ minHeight: 96, textAlignVertical: "top" }}
+              />
             </View>
 
             <SectionTitle className="mb-stack">{L("Schede", "Plans")}</SectionTitle>

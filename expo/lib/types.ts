@@ -24,8 +24,12 @@ export interface PlanItem {
   weight?: number;
   rest?: number;
   note?: string;
+  /** The circuit this exercise belongs to, by id; its sets and rest then come from the circuit. */
+  circuit?: string;
 }
-export interface PlanDay { id: string; name: string; items: PlanItem[] }
+/** Exercises done one after the other without pause, repeated for `rounds`; `rest` is the pause between rounds, in seconds. */
+export interface Circuit { id: string; rounds: number; rest?: number }
+export interface PlanDay { id: string; name: string; items: PlanItem[]; circuits?: Circuit[] }
 export interface Plan {
   id: string;
   /** Stable across devices: the same shared plan keeps this id on every phone. */
@@ -44,7 +48,17 @@ export interface Plan {
 }
 
 export interface SetLog { w: number; r: number; done: boolean }
-export interface SessionEntry { exId: string; exName: string; note?: string; target?: string; rest?: number; sets: SetLog[] }
+export interface SessionEntry {
+  exId: string;
+  exName: string;
+  note?: string;
+  target?: string;
+  /** Seconds; 0 means no pause after a set (inside a circuit round). */
+  rest?: number;
+  /** Set on the exercises that are done as one circuit. */
+  circuit?: string;
+  sets: SetLog[];
+}
 export interface Session {
   id: string;
   title: string;
@@ -71,6 +85,8 @@ export interface Client {
   sessions: Session[];
   /** 0 until the first workouts arrive. */
   lastReceived: number;
+  /** The trainer's own notes on this person; they never leave this device. */
+  note?: string;
   /** Added by the trainer by name, before anything arrived from that person. */
   local?: boolean;
   /** The sender's own id, once their first workouts were filed under a client added by name. */
@@ -107,4 +123,6 @@ export interface AppState {
   schedule: Record<string, Slot>;
   settings: Settings;
   hasSample: boolean;
+  /** Example sets already added to this device, so each arrives once. */
+  seeded?: string[];
 }

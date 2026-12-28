@@ -14,7 +14,8 @@ export interface PlanPayload {
     /** 1 for a routine (a single saved workout). */
     r?: 1;
     u: number;
-    d: { id: string; n: string; i: [exId: string, sets: number, reps: string, weight: number, rest: number, note: string][] }[];
+    /** `i[][6]` is the id of the exercise's circuit, when it has one; `c` lists the day's circuits. */
+    d: { id: string; n: string; i: [exId: string, sets: number, reps: string, weight: number, rest: number, note: string, circuit?: string][]; c?: [id: string, rounds: number, rest: number][] }[];
   };
   cx: [id: string, name: string, muscle: MuscleId, equip: Equip][];
 }

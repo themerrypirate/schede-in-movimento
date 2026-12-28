@@ -1,10 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 
+import { trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
 import { findExercise } from "./exercises";
 import { newId } from "./id";
-import { sampleData } from "./sample";
+import { circuitSamples, sampleData } from "./sample";
 import { lastSets } from "./stats";
 import type { AppState, Client, Exercise, Measure, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
 
@@ -78,9 +79,13 @@ export async function hydrate(): Promise<void> {
       // Saved before the PT section existed: whoever already has clients keeps seeing them.
       const ptOn = saved.settings?.ptOn ?? (saved.clients?.length ?? 0) > 0;
       state = { ...base, ...saved, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
+      // Circuits arrived after this device was set up: add their two examples once, cleared with the others.
+      if (!state.seeded?.includes("circuits")) {
+        state = { ...state, plans: [...state.plans, ...circuitSamples(Date.now())], hasSample: true, seeded: [...(state.seeded ?? []), "circuits"] };
+      }
     } else {
       // First launch: examples, so every screen has something to show. One tap clears them.
-      state = { ...state, ...sampleData(Date.now()), hasSample: true };
+      state = { ...state, ...sampleData(Date.now()), hasSample: true, seeded: ["circuits"] };
     }
   } catch {
     // Unreadable storage: start clean rather than crash.
@@ -214,10 +219,11 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
     planShareId: plan?.shareId,
     dayId: day?.id,
     start: Date.now(),
-    entries: (day?.items ?? []).map((i) => ({
-      ...entryFor(i.exId, lang, i.sets, i.weight, i.reps),
-      target: `${i.sets} × ${i.reps}`,
-      rest: i.rest,
+    entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit }) => ({
+      ...entryFor(i.exId, lang, sets, i.weight, i.reps),
+      target: `${sets} × ${i.reps}`,
+      rest,
+      ...(circuit ? { circuit } : {}),
       note: undefined,
     })),
   };
@@ -277,6 +283,6 @@ export function addClient(name: string): Client {
 export function removeClient(id: string) {
   setState((s) => ({ ...s, clients: s.clients.filter((c) => c.id !== id), plans: s.plans.filter((p) => p.clientId !== id) }));
 }
-export function renameClient(id: string, name: string) {
-  setState((s) => ({ ...s, clients: s.clients.map((c) => (c.id === id ? { ...c, name } : c)) }));
+export function updateClient(id: string, patch: Partial<Pick<Client, "name" | "note">>) {
+  setState((s) => ({ ...s, clients: s.clients.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
 }

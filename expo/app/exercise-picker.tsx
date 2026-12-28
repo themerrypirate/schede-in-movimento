@@ -11,6 +11,7 @@ import { useExercises } from "@/lib/hooks";
 import { EQUIP_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
+import { addToCircuit } from "@/lib/circuits";
 import { addEntryToActive, updateDay } from "@/lib/store";
 import { space } from "@/lib/theme";
 import type { MuscleId } from "@/lib/types";
@@ -20,7 +21,7 @@ export default function ExercisePicker() {
   const L = useL();
   const lang = useLang();
   const insets = useSafeAreaInsets();
-  const { mode, planId, dayId } = useLocalSearchParams<{ mode: string; planId?: string; dayId?: string }>();
+  const { mode, planId, dayId, circuit } = useLocalSearchParams<{ mode: string; planId?: string; dayId?: string; circuit?: string }>();
   const ex = useExercises();
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
@@ -30,7 +31,8 @@ export default function ExercisePicker() {
 
   const choose = (exId: string) => {
     if (mode === "plan" && planId && dayId) {
-      updateDay(planId, dayId, (d) => ({ ...d, items: [...d.items, { id: newId(), exId, sets: 3, reps: "10" }] }));
+      const item = { id: newId(), exId, sets: 3, reps: "10" };
+      updateDay(planId, dayId, (d) => (circuit ? addToCircuit(d, circuit, item) : { ...d, items: [...d.items, item] }));
     } else addEntryToActive(exId, lang);
     router.back();
   };
