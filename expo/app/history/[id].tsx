@@ -28,7 +28,7 @@ export default function HistoryScreen() {
     return (
       <View className="flex-1 bg-background">
         <Stack.Screen options={{ title: "" }} />
-        <EmptyState title={L("Allenamento non trovato", "Workout not found")} action={{ label: L("Torna a Oggi", "Back to Today"), onPress: () => router.replace("/") }} />
+        <EmptyState title={L("Allenamento non trovato", "Workout not found")} action={{ label: L("Torna alla Home", "Back to Home"), onPress: () => router.replace("/") }} />
       </View>
     );
   }

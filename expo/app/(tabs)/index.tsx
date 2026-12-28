@@ -1,27 +1,25 @@
 import { router } from "expo-router";
-import { useState } from "react";
 import { Pressable, ScrollView, Text as RNText, View } from "react-native";
 
 import { LiveTime } from "@/components/native";
-import { BigButton, Chip, Figure, Group, IconButton, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { TrainingGrid } from "@/components/app/TrainingGrid";
+import { BigButton, Group, IconButton, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
-import { useExercises } from "@/lib/hooks";
-import { daysAgo, fmtDate, fmtDayShort, useL, useLang } from "@/lib/i18n";
+import { fmtDate, fmtDayShort, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
-import { DAY, fmtNum, lastSets, nextDay, sessionMinutes, sessionSets, sessionVolume, startOfDay, startOfWeek } from "@/lib/stats";
+import { DAY, nextDay, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { clearSample, startSession, useStore } from "@/lib/store";
 import { display, useThemeColors } from "@/lib/theme";
 
-export default function TodayScreen() {
+export default function HomeScreen() {
   const L = useL();
   const lang = useLang();
   const c = useThemeColors();
   const pad = useTabInsets();
   const toast = useToast();
-  const ex = useExercises();
   const plans = useStore((s) => s.plans);
   const sessions = useStore((s) => s.sessions);
   const active = useStore((s) => s.active);
@@ -30,17 +28,16 @@ export default function TodayScreen() {
   const settings = useStore((s) => s.settings);
   const now = Date.now();
 
-  // The plan used last leads; its next day is already chosen.
+  // What is up next: the day after the last one trained, on the plan used last.
   const lastPlanId = sessions.find((s) => s.planId && plans.some((p) => p.id === s.planId))?.planId;
-  const [planId, setPlanId] = useState<string | null>(null);
-  const plan = plans.find((p) => p.id === (planId ?? lastPlanId)) ?? plans[0];
-  const suggested = plan ? nextDay(plan, sessions) : undefined;
-  const [dayId, setDayId] = useState<string | null>(null);
-  const day = plan?.days.find((d) => d.id === dayId) ?? suggested;
+  const plan = plans.find((p) => p.id === lastPlanId) ?? plans[0];
+  const day = plan ? nextDay(plan, sessions) : undefined;
 
   const week = startOfWeek(now);
-  const trained = new Set(sessions.filter((s) => s.end && s.start >= week).map((s) => startOfDay(s.start)));
-  const last = sessions.find((s) => s.end);
+  const today = startOfDay(now);
+  const trained = trainedDays(sessions);
+  const doneToday = sessions.find((s) => s.end && startOfDay(s.start) === today);
+  const free = () => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); };
   const hasTrainer = plans.some((p) => p.from);
   const toSend = hasTrainer || settings.remindOn ? pendingReportCount() : 0;
   const lastMark = settings.lastSentAt || (sessions.length ? sessions[sessions.length - 1].start : now);
@@ -79,26 +76,23 @@ export default function TodayScreen() {
       </View>
       <ScreenTitle
         right={
-          <View className="flex-row">
-            <IconButton icon="person.2" label={L("Clienti", "Clients")} onPress={() => router.push("/clients")} />
-            <IconButton icon="gearshape" label={L("Impostazioni", "Settings")} onPress={() => router.push("/settings")} />
-          </View>
+          <IconButton icon="person.2" label={L("Clienti", "Clients")} onPress={() => router.push("/clients")} />
         }
       >
-        {L("Oggi", "Today")}
+        Home
       </ScreenTitle>
 
       {/* The week so far: one mark per day, filled where a workout was done. */}
-      <View className="mt-item flex-row justify-between px-margin" accessibilityLabel={L(`${trained.size} allenamenti questa settimana`, `${trained.size} workouts this week`)}>
+      <View className="mt-item flex-row justify-between px-margin" >
         {Array.from({ length: 7 }, (_, i) => {
           const t = week + i * DAY;
           const done = trained.has(t);
-          const today = startOfDay(now) === t;
+          const isToday = today === t;
           return (
             <View key={i} className="items-center gap-inline">
               <View
                 className={done ? "bg-primary" : "bg-secondary"}
-                style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: today ? 2 : 0, borderColor: c.foreground }}
+                style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: isToday ? 2 : 0, borderColor: c.foreground }}
               >
                 <RNText className={done ? "text-primary-foreground" : "text-muted-foreground"} style={{ fontFamily: display.bold, fontSize: 17 }}>
                   {new Date(t).getDate()}
@@ -110,9 +104,18 @@ export default function TodayScreen() {
         })}
       </View>
 
+      <View className="mt-group">
+        <TrainingGrid
+          trained={trained}
+          now={now}
+          lang={lang}
+          label={(n, w) => L(`${n} allenamenti nelle ultime ${w} settimane`, `${n} workouts in the last ${w} weeks`)}
+        />
+      </View>
+
+      <SectionTitle className="mt-group mb-stack">{L("Oggi", "Today")}</SectionTitle>
       {active ? (
-        <View className="mt-group px-margin">
-          <Text variant="caption">{L("Allenamento in corso", "Workout in progress")}</Text>
+        <View className="px-margin">
           <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
             {active.title || L("Allenamento libero", "Free workout")}
           </RNText>
@@ -122,59 +125,35 @@ export default function TodayScreen() {
           </View>
           <BigButton label={L("Riprendi", "Resume")} onPress={() => router.push("/session")} />
         </View>
+      ) : doneToday ? (
+        <Group>
+          <Row
+            title={doneToday.title || L("Allenamento libero", "Free workout")}
+            detail={L(`Fatto · ${sessionMinutes(doneToday)} min`, `Done · ${sessionMinutes(doneToday)} min`)}
+            onPress={() => router.push(`/history/${doneToday.id}`)}
+            chevron
+            last
+          />
+        </Group>
       ) : plan && day ? (
-        <View className="mt-group">
-          <View className="px-margin">
-            <Text variant="caption">{L("Prossimo allenamento", "Next workout")} · {plan.name}</Text>
-            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }} numberOfLines={2}>
+        <View className="gap-item px-margin">
+          <Pressable accessibilityRole="button" accessibilityHint={L("Apre la scheda", "Opens the plan")} className="active:opacity-60" onPress={() => router.push(`/plan/${plan.id}`)}>
+            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
               {day.name}
             </RNText>
-          </View>
-          {plans.length > 1 || plan.days.length > 1 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-stack px-margin py-stack">
-              {plan.days.map((d) => (
-                <Chip key={d.id} label={d.name} selected={d.id === day.id} onPress={() => setDayId(d.id)} />
-              ))}
-              {plans.filter((p) => p.id !== plan.id).map((p) => (
-                <Chip key={p.id} label={p.name} onPress={() => { setPlanId(p.id); setDayId(null); }} />
-              ))}
-            </ScrollView>
-          ) : null}
-          <View className="mt-stack px-margin">
-            {day.items.map((item, i) => {
-              const prev = lastSets(sessions, item.exId);
-              const top = prev.length ? Math.max(...prev.map((x) => x.w)) : item.weight;
-              return (
-                <View key={item.id}>
-                  <View className="flex-row items-center gap-item" style={{ minHeight: 48 }}>
-                    <Text className="flex-1 font-medium" numberOfLines={1}>{ex.name(item.exId)}</Text>
-                    <Text variant="caption">{item.sets} × {item.reps}</Text>
-                    <View style={{ minWidth: 64, alignItems: "flex-end" }}>
-                      {top ? <Figure value={fmtNum(top)} unit="kg" size={22} /> : <Text variant="caption">—</Text>}
-                    </View>
-                  </View>
-                  {i < day.items.length - 1 ? <View className="h-hairline bg-border" /> : null}
-                </View>
-              );
-            })}
-            {day.items.length === 0 ? <Text variant="caption">{L("Questo giorno non ha ancora esercizi.", "This day has no exercises yet.")}</Text> : null}
-          </View>
-          <View className="mt-inset gap-stack px-margin">
-            <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
-            <Pressable accessibilityRole="button" className="min-h-[44px] items-center justify-center active:opacity-60" onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }}>
-              <Text className="font-medium text-muted-foreground">{L("Allenamento libero, senza scheda", "Free workout, no plan")}</Text>
-            </Pressable>
-          </View>
+            <Text variant="caption">{plan.name}</Text>
+          </Pressable>
+          <BigButton label={L("Inizia", "Start")} disabled={day.items.length === 0} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
         </View>
       ) : (
-        <View className="mt-group gap-item px-margin">
-          <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }}>
-            {L("Nessuna scheda ancora", "No plan yet")}
-          </RNText>
-          <Text variant="caption">{L("Crea la tua scheda, importane una dal trainer oppure allenati liberamente.", "Create your plan, import one from your trainer, or just train.")}</Text>
-          <BigButton label={L("Crea una scheda", "Create a plan")} onPress={() => router.push("/plans")} />
-          <BigButton tone="quiet" label={L("Allenamento libero", "Free workout")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }} />
+        <View className="px-margin">
+          <Text variant="caption">{L("Niente in programma.", "Nothing planned.")}</Text>
         </View>
+      )}
+      {active ? null : (
+        <Pressable accessibilityRole="button" className="mt-stack min-h-[44px] items-center justify-center active:opacity-60" onPress={free}>
+          <Text className="font-medium text-muted-foreground">{L("Allenamento libero, senza scheda", "Free workout, no plan")}</Text>
+        </Pressable>
       )}
 
       {toSend > 0 && (hasTrainer || overdue) ? (
@@ -186,21 +165,6 @@ export default function TodayScreen() {
               detail={L(`${toSend} allenamenti da inviare`, `${toSend} workouts to send`)}
               onPress={send}
               chevron
-              last
-            />
-          </Group>
-        </>
-      ) : null}
-
-      {last ? (
-        <>
-          <SectionTitle className="mt-group mb-stack">{L("Ultima volta", "Last time")}</SectionTitle>
-          <Group>
-            <Row
-              title={last.title || L("Allenamento libero", "Free workout")}
-              detail={`${daysAgo(last.start, now, lang)} · ${sessionMinutes(last)} min · ${sessionSets(last)} ${L("serie", "sets")}`}
-              right={<Figure value={fmtNum(sessionVolume(last))} unit="kg" size={22} />}
-              onPress={() => router.push(`/history/${last.id}`)}
               last
             />
           </Group>

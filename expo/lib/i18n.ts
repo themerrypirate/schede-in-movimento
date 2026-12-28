@@ -41,6 +41,15 @@ export const MUSCLE_NAMES: Record<MuscleId, [string, string]> = {
   hamstrings: ["Femorali", "Hamstrings"],
   calves: ["Polpacci", "Calves"],
 };
+export const GROUP_NAMES: Record<"chest" | "back" | "shoulders" | "arms" | "core" | "legs", [string, string]> = {
+  chest: ["Petto", "Chest"],
+  back: ["Schiena", "Back"],
+  shoulders: ["Spalle", "Shoulders"],
+  arms: ["Braccia", "Arms"],
+  core: ["Addome", "Core"],
+  legs: ["Gambe", "Legs"],
+};
+
 export const EQUIP_NAMES: Record<Equip, [string, string]> = {
   barbell: ["Bilanciere", "Barbell"],
   dumbbell: ["Manubri", "Dumbbells"],

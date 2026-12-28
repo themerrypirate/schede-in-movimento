@@ -114,7 +114,7 @@ export default function ImportScreen() {
               if (status !== "same") setState((s) => importPlan(s, payload));
               const plan = getState().plans.find((p) => p.shareId === payload.p.sid);
               if (status !== "same") toast.show({ message: status === "new" ? L("Scheda importata", "Plan imported") : L("Scheda aggiornata", "Plan updated") });
-              router.replace(plan ? `/plan/${plan.id}` : "/plans");
+              router.replace(plan ? `/plan/${plan.id}` : "/routine");
             }}
           />
           <BigButton tone="quiet" label={L("Non ora", "Not now")} onPress={close} />

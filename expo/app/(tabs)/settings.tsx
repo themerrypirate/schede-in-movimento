@@ -1,13 +1,14 @@
-import { router, Stack } from "expo-router";
-import { View } from "react-native";
+import { router } from "expo-router";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 
-import { BigButton, FieldLabel, Group, Page, Row, SectionTitle } from "@/components/app/ui";
+import { BigButton, FieldLabel, Group, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl, Stepper, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { DEFAULT_SHARE_BASE_URL, isPlaceholderBase } from "@/lib/config";
 import { useL } from "@/lib/i18n";
+import { readable } from "@/lib/layout";
 import { askNotificationPermission } from "@/lib/os/notifications";
 import { pendingReportCount, sendReport, shareBase } from "@/lib/share/actions";
 import { clearSample, updateSettings, useStore } from "@/lib/store";
@@ -15,6 +16,7 @@ import { clearSample, updateSettings, useStore } from "@/lib/store";
 export default function SettingsScreen() {
   const L = useL();
   const toast = useToast();
+  const pad = useTabInsets();
   const s = useStore((x) => x.settings);
   const hasSample = useStore((x) => x.hasSample);
   useStore((x) => x.sessions);
@@ -34,8 +36,11 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Page>
-      <Stack.Screen options={{ title: L("Impostazioni", "Settings") }} />
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[readable, pad]}>
+      <View className="mb-item">
+        <ScreenTitle>{L("Opzioni", "Options")}</ScreenTitle>
+      </View>
 
       <FieldLabel>{L("Il tuo nome (compare nei link che condividi)", "Your name (shown in the links you share)")}</FieldLabel>
       <View className="mb-group px-margin">
@@ -100,6 +105,7 @@ export default function SettingsScreen() {
       <View className="px-margin">
         <Text variant="caption">{L("Nessun account, nessun server: schede, allenamenti e misure restano su questo dispositivo.", "No account, no server: plans, workouts and measurements stay on this device.")}</Text>
       </View>
-    </Page>
+    </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

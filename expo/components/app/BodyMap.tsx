@@ -93,10 +93,12 @@ export function BodyMap(props: {
   names: (m: MuscleId) => string;
   frontLabel: string;
   backLabel: string;
+  /** Narrower, for choosing a muscle above a list. */
+  compact?: boolean;
 }) {
   const max = Math.max(...Object.values(props.load), 1);
   return (
-    <View className="flex-row gap-inset px-margin">
+    <View className="flex-row gap-inset px-margin" style={props.compact ? { width: "100%", maxWidth: 300, alignSelf: "center" } : undefined}>
       <View className="flex-1 items-center gap-stack">
         <Side shapes={FRONT} max={max} {...props} />
         <Text variant="caption">{props.frontLabel}</Text>

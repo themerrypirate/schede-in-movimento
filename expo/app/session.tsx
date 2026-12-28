@@ -32,7 +32,7 @@ export default function SessionScreen() {
   if (!active) {
     return (
       <View className="flex-1 bg-background">
-        <EmptyState title={L("Nessun allenamento in corso", "No workout in progress")} action={{ label: L("Torna a Oggi", "Back to Today"), onPress: () => router.replace("/") }} />
+        <EmptyState title={L("Nessun allenamento in corso", "No workout in progress")} action={{ label: L("Torna alla Home", "Back to Home"), onPress: () => router.replace("/") }} />
       </View>
     );
   }

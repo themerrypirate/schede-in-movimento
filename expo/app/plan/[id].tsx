@@ -35,7 +35,7 @@ export default function PlanScreen() {
     return (
       <View className="flex-1 bg-background">
         <Stack.Screen options={{ title: "" }} />
-        <EmptyState title={L("Scheda non trovata", "Plan not found")} action={{ label: L("Tutte le schede", "All plans"), onPress: () => router.replace("/plans") }} />
+        <EmptyState title={L("Scheda non trovata", "Plan not found")} action={{ label: L("Tutte le schede", "All plans"), onPress: () => router.replace("/routine") }} />
       </View>
     );
   }

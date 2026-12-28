@@ -137,3 +137,26 @@ export function topExercises(sessions: Session[], n: number): { exId: string; na
       return { exId, name: row.name, count: row.count, first: h[0]?.e1rm ?? 0, last: h[h.length - 1]?.e1rm ?? 0 };
     });
 }
+
+export type MuscleGroup = "chest" | "back" | "shoulders" | "arms" | "core" | "legs";
+export const MUSCLE_GROUPS: Record<MuscleGroup, MuscleId[]> = {
+  chest: ["chest"],
+  back: ["back"],
+  shoulders: ["shoulders"],
+  arms: ["biceps", "triceps", "forearms"],
+  core: ["abs"],
+  legs: ["quads", "hamstrings", "glutes", "calves"],
+};
+
+/** Each body section's share of the sets, 0–1, largest first; empty when nothing was trained. */
+export function groupShares(load: Record<MuscleId, number>): { group: MuscleGroup; sets: number; share: number }[] {
+  const rows = (Object.keys(MUSCLE_GROUPS) as MuscleGroup[]).map((group) => ({ group, sets: MUSCLE_GROUPS[group].reduce((a, m) => a + load[m], 0) }));
+  const total = rows.reduce((a, r) => a + r.sets, 0);
+  if (total === 0) return [];
+  return rows.map((r) => ({ ...r, share: r.sets / total })).sort((a, b) => b.share - a.share);
+}
+
+/** Start-of-day stamps of every day with a finished workout. */
+export function trainedDays(sessions: Session[]): Set<number> {
+  return new Set(sessions.filter((s) => s.end).map((s) => startOfDay(s.start)));
+}

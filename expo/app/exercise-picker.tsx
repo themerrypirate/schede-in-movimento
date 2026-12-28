@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Chip, Row } from "@/components/app/ui";
-import { Input } from "@/components/ui/Input";
+import { ExerciseFilter, filterExercises } from "@/components/app/ExerciseFilter";
+import { Row } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
-import { exerciseName, MUSCLES } from "@/lib/exercises";
+import { exerciseName } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { EQUIP_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { newId } from "@/lib/id";
@@ -26,7 +26,7 @@ export default function ExercisePicker() {
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
 
   const needle = q.trim().toLowerCase();
-  const list = ex.all.filter((e) => (!muscle || e.muscle === muscle) && (!needle || exerciseName(e, lang).toLowerCase().includes(needle)));
+  const list = filterExercises(ex.all, q, muscle, lang);
 
   const choose = (exId: string) => {
     if (mode === "plan" && planId && dayId) {
@@ -44,17 +44,7 @@ export default function ExercisePicker() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: insets.bottom + space.group }]}
         ListHeaderComponent={
-          <View className="gap-stack pb-stack">
-            <View className="px-margin">
-              <Input placeholder={L("Cerca esercizio", "Search exercises")} value={q} onChangeText={setQ} autoCorrect={false} />
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-stack px-margin">
-              <Chip label={L("Tutti", "All")} selected={!muscle} onPress={() => setMuscle(null)} />
-              {MUSCLES.map((m) => (
-                <Chip key={m} label={pick(MUSCLE_NAMES[m], lang)} selected={muscle === m} onPress={() => setMuscle(m)} />
-              ))}
-            </ScrollView>
-          </View>
+          <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} />
         }
         renderItem={({ item }) => (
           <Row
