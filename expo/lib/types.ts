@@ -60,6 +60,9 @@ export const MEASURE_KEYS = ["weight", "fat", "chest", "waist", "hips", "arm", "
 export type MeasureKey = (typeof MEASURE_KEYS)[number];
 export type Measure = { id: string; date: number; sample?: boolean } & Partial<Record<MeasureKey, number>>;
 
+/** A workout put on a day: a routine (`planId`), a day of a plan (`planId` + `dayId`), or a free workout (neither). */
+export interface Slot { planId?: string; dayId?: string }
+
 export interface Client { id: string; name: string; sessions: Session[]; lastReceived: number }
 
 export interface Settings {
@@ -86,8 +89,8 @@ export interface AppState {
   measures: Measure[];
   customExercises: Exercise[];
   clients: Client[];
-  /** Routine planned per day: local date key ("2026-12-31") to the routine's plan id. */
-  schedule: Record<string, string>;
+  /** The workout put on each day in the calendar, by local date key ("2026-12-31"). */
+  schedule: Record<string, Slot>;
   settings: Settings;
   hasSample: boolean;
 }

@@ -4,16 +4,17 @@ import { useMemo, useState } from "react";
 import { ScrollView, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { BigButton, Group, Row, SectionTitle } from "@/components/app/ui";
+import { Group, Row, SectionTitle } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { type DayMark, MonthGrid } from "@/components/ui/MonthGrid";
 import { useToast } from "@/components/ui/Toast";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { dayKey, keyToTime, sessionMinutes } from "@/lib/stats";
+import { dayKey, keyToTime, resolveSlot, sameSlot, sessionMinutes } from "@/lib/stats";
 import { addPlan, setSchedule, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
+import type { Slot } from "@/lib/types";
 
 /** The month: full marks on the days trained, faint ones on the days a routine is planned. Pick a day, then its routine. */
 export default function CalendarScreen() {
@@ -32,33 +33,51 @@ export default function CalendarScreen() {
   const routines = plans.filter((p) => p.routine);
   const assigning = routines.find((p) => p.id === routine);
 
+  const slotName = (slot: Slot | null | undefined): string | null => {
+    const r = resolveSlot(slot ?? undefined, plans);
+    if (!r) return null;
+    return r.kind === "free" ? L("Allenamento libero", "Free workout") : r.kind === "routine" ? r.plan?.name ?? "" : `${r.plan?.name} · ${r.day?.name}`;
+  };
+
   const marks = useMemo(() => {
     const out: Record<string, DayMark> = {};
-    for (const [key, id] of Object.entries(schedule)) {
-      const p = plans.find((x) => x.routine && x.id === id);
-      if (p) out[key] = { level: 1, label: L(`in programma: ${p.name}`, `planned: ${p.name}`) };
+    for (const [key, slot] of Object.entries(schedule)) {
+      const name = slotName(slot);
+      if (name) out[key] = { level: 1, label: L(`in programma: ${name}`, `planned: ${name}`) };
     }
     for (const s of sessions) if (s.end) out[dayKey(s.start)] = { level: 3, label: L("allenamento fatto", "workout done") };
     return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schedule, plans, sessions, L]);
 
-  const put = (key: string, id: string | null) => {
+  const put = (key: string, slot: Slot | null) => {
     const before = schedule[key] ?? null;
-    setSchedule(key, id);
-    const p = routines.find((x) => x.id === id);
+    setSchedule(key, slot);
+    const name = slotName(slot);
     toast.show({
-      message: p ? L(`«${p.name}» il ${fmtDate(keyToTime(key), lang)}`, `"${p.name}" on ${fmtDate(keyToTime(key), lang)}`) : L("Giorno liberato", "Day cleared"),
+      message: name ? L(`«${name}» il ${fmtDate(keyToTime(key), lang)}`, `"${name}" on ${fmtDate(keyToTime(key), lang)}`) : L("Giorno liberato", "Day cleared"),
       action: { label: L("Annulla", "Undo"), onPress: () => setSchedule(key, before) },
     });
   };
   const select = (key: string) => {
     setSel(key);
     // Opened from a routine: a tap on a day puts that routine there.
-    if (assigning && key >= today && schedule[key] !== assigning.id) put(key, assigning.id);
+    if (assigning && key >= today && schedule[key]?.planId !== assigning.id) put(key, { planId: assigning.id });
   };
 
   const done = sessions.filter((s) => s.end && dayKey(s.start) === sel);
   const assigned = schedule[sel];
+  const programs = plans.filter((p) => !p.routine && p.days.length > 0);
+  // One row per thing that can go on the day; the one that is there carries the tick, and a second tap clears it.
+  const choice = (key: string, title: string, detail: string, slot: Slot, last: boolean) => {
+    const on = sameSlot(assigned, slot);
+    return (
+      <View key={key} accessibilityState={{ selected: on }}>
+        <Row title={title} detail={detail} right={on ? <SymbolView {...symbolProps("checkmark")} size={20} tintColor={c.primary} /> : undefined} onPress={() => put(sel, on ? null : slot)} last={last} />
+      </View>
+    );
+  };
+  const count = (n: number) => L(`${n} esercizi`, `${n} exercises`);
   const from = { year: now.getFullYear() - 1, month: now.getMonth() };
   const to = new Date(now.getFullYear(), now.getMonth() + 6, 1);
   const shown = new Date(keyToTime(sel));
@@ -102,30 +121,30 @@ export default function CalendarScreen() {
 
       {sel >= today ? (
         <>
-          <SectionTitle className="mb-stack mt-inset">{L("Routine del giorno", "Routine for the day")}</SectionTitle>
+          <SectionTitle className="mb-stack mt-inset">Routine</SectionTitle>
           {routines.length === 0 ? (
-            <View className="gap-item px-margin">
-              <Text variant="caption">{L("Non hai ancora routine da mettere in calendario.", "You have no routines to put on the calendar yet.")}</Text>
-              <BigButton label={L("Nuova routine", "New routine")} onPress={() => router.push(`/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} />
+            <Group>
+              <Row title={L("Nuova routine", "New routine")} detail={L("Un allenamento che salvi e riusi", "A workout you save and reuse")} onPress={() => router.push(`/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} chevron last />
+            </Group>
+          ) : (
+            <Group>{routines.map((p, i) => choice(p.id, p.name || L("Routine senza nome", "Untitled routine"), count(p.days[0]?.items.length ?? 0), { planId: p.id }, i === routines.length - 1))}</Group>
+          )}
+
+          <SectionTitle className="mb-stack mt-group">{L("Dalla scheda", "From a plan")}</SectionTitle>
+          {programs.length === 0 ? (
+            <View className="px-margin">
+              <Text variant="caption">{L("Non hai ancora schede.", "You have no plans yet.")}</Text>
             </View>
           ) : (
-            <Group>
-              {routines.map((p, i) => {
-                const on = assigned === p.id;
-                return (
-                  <View key={p.id} accessibilityState={{ selected: on }}>
-                    <Row
-                      title={p.name || L("Routine senza nome", "Untitled routine")}
-                      detail={L(`${p.days[0]?.items.length ?? 0} esercizi`, `${p.days[0]?.items.length ?? 0} exercises`)}
-                      right={on ? <SymbolView {...symbolProps("checkmark")} size={20} tintColor={c.primary} /> : undefined}
-                      onPress={() => put(sel, on ? null : p.id)}
-                      last={i === routines.length - 1}
-                    />
-                  </View>
-                );
-              })}
-            </Group>
+            programs.map((p) => (
+              <Group key={p.id} className="mb-item">
+                {p.days.map((d, i) => choice(d.id, d.name || "—", `${p.name} · ${count(d.items.length)}`, { planId: p.id, dayId: d.id }, i === p.days.length - 1))}
+              </Group>
+            ))
           )}
+
+          <SectionTitle className="mb-stack mt-group">{L("Libero", "Free")}</SectionTitle>
+          <Group>{choice("free", L("Allenamento libero", "Free workout"), L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go"), {}, true)}</Group>
         </>
       ) : done.length === 0 ? (
         <View className="mt-stack px-margin">

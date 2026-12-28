@@ -1,4 +1,4 @@
-import type { Exercise, MuscleId, Plan, PlanDay, Session, SetLog } from "./types";
+import type { Exercise, MuscleId, Plan, PlanDay, Session, SetLog, Slot } from "./types";
 
 export const DAY = 86_400_000;
 
@@ -172,27 +172,42 @@ export function keyToTime(key: string): number {
   return new Date(y, m - 1, d).getTime();
 }
 
-export interface Planned { plan: Plan; day: PlanDay; routine: boolean }
+export interface Planned { kind: "routine" | "plan" | "free"; plan?: Plan; day?: PlanDay }
+
+/** What a calendar slot points at; nothing when its routine, plan or day was deleted since. */
+export function resolveSlot(slot: Slot | undefined, plans: Plan[]): Planned | undefined {
+  if (!slot) return undefined;
+  if (!slot.planId) return { kind: "free" };
+  const plan = plans.find((p) => p.id === slot.planId);
+  const day = plan?.routine ? plan.days[0] : plan?.days.find((d) => d.id === slot.dayId);
+  return plan && day ? { kind: plan.routine ? "routine" : "plan", plan, day } : undefined;
+}
+
+export function sameSlot(a: Slot | undefined, b: Slot | undefined): boolean {
+  return Boolean(a && b) && a?.planId === b?.planId && (a?.dayId ?? "") === (b?.dayId ?? "");
+}
 
 /**
- * What today holds: the routine put on today in the calendar; otherwise the next day
- * of the plan used last. Nothing when there is neither.
+ * What today holds: the workout put on today in the calendar (a routine, a day of a plan or a free workout);
+ * otherwise the next day of the plan used last. Nothing when there is neither.
  */
-export function plannedFor(plans: Plan[], schedule: Record<string, string>, sessions: Session[], now: number): Planned | undefined {
-  const id = schedule[dayKey(now)];
-  const routine = id ? plans.find((p) => p.routine && p.id === id) : undefined;
-  if (routine?.days[0]) return { plan: routine, day: routine.days[0], routine: true };
+export function plannedFor(plans: Plan[], schedule: Record<string, Slot>, sessions: Session[], now: number): Planned | undefined {
+  const set = resolveSlot(schedule[dayKey(now)], plans);
+  if (set) return set;
   const programs = plans.filter((p) => !p.routine);
   const lastId = sessions.find((s) => s.planId && programs.some((p) => p.id === s.planId))?.planId;
   const plan = programs.find((p) => p.id === lastId) ?? programs[0];
   const day = plan ? nextDay(plan, sessions) : undefined;
-  return plan && day ? { plan, day, routine: false } : undefined;
+  return plan && day ? { kind: "plan", plan, day } : undefined;
 }
 
-/** The first day from today on that each routine is planned for, by plan id. */
-export function nextPlannedDay(schedule: Record<string, string>, now: number): Record<string, string> {
+/** The first day from today on that each routine or plan is on the calendar, by plan id. */
+export function nextPlannedDay(schedule: Record<string, Slot>, now: number): Record<string, string> {
   const today = dayKey(now);
   const out: Record<string, string> = {};
-  for (const key of Object.keys(schedule).sort()) if (key >= today && !out[schedule[key]]) out[schedule[key]] = key;
+  for (const key of Object.keys(schedule).sort()) {
+    const id = schedule[key].planId;
+    if (key >= today && id && !out[id]) out[id] = key;
+  }
   return out;
 }

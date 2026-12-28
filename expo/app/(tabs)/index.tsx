@@ -10,7 +10,7 @@ import { fmtDate, fmtDayShort, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
-import { DAY, dayKey, plannedFor, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
+import { DAY, dayKey, plannedFor, resolveSlot, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { clearSample, startSession, useStore } from "@/lib/store";
 import { display, useThemeColors } from "@/lib/theme";
 
@@ -91,12 +91,12 @@ export default function HomeScreen() {
           const t = week + i * DAY;
           const done = trained.has(t);
           const isToday = today === t;
-          const hasRoutine = !done && t >= today && plans.some((p) => p.routine && p.id === schedule[dayKey(t)]);
+          const hasRoutine = !done && t >= today && Boolean(resolveSlot(schedule[dayKey(t)], plans));
           return (
             <Pressable
               key={i}
               accessibilityRole="button"
-              accessibilityLabel={`${fmtDate(t, lang, true)}${done ? `, ${L("allenamento fatto", "workout done")}` : hasRoutine ? `, ${L("routine in programma", "routine planned")}` : ""}`}
+              accessibilityLabel={`${fmtDate(t, lang, true)}${done ? `, ${L("allenamento fatto", "workout done")}` : hasRoutine ? `, ${L("allenamento in programma", "workout planned")}` : ""}`}
               onPress={() => router.push(`/calendar?date=${dayKey(t)}`)}
               className="min-h-[44px] min-w-[44px] items-center gap-inline active:opacity-60"
             >
@@ -145,13 +145,23 @@ export default function HomeScreen() {
             last
           />
         </Group>
+      ) : planned?.kind === "free" ? (
+        <View className="gap-item px-margin">
+          <View>
+            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
+              {L("Allenamento libero", "Free workout")}
+            </RNText>
+            <Text variant="caption">{L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go")}</Text>
+          </View>
+          <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }} />
+        </View>
       ) : plan && day ? (
         <View className="gap-item px-margin">
-          <Pressable accessibilityRole="button" accessibilityHint={planned?.routine ? L("Apre la routine", "Opens the routine") : L("Apre la scheda", "Opens the plan")} className="active:opacity-60" onPress={() => router.push(`/plan/${plan.id}`)}>
+          <Pressable accessibilityRole="button" accessibilityHint={planned?.kind === "routine" ? L("Apre la routine", "Opens the routine") : L("Apre la scheda", "Opens the plan")} className="active:opacity-60" onPress={() => router.push(`/plan/${plan.id}${planned?.kind === "plan" ? `?day=${day.id}` : ""}`)}>
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
-              {planned?.routine ? plan.name : day.name}
+              {planned?.kind === "routine" ? plan.name : day.name}
             </RNText>
-            <Text variant="caption">{planned?.routine ? L(`Routine · ${day.items.length} esercizi`, `Routine · ${day.items.length} exercises`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}</Text>
+            <Text variant="caption">{planned?.kind === "routine" ? L(`Routine · ${day.items.length} esercizi`, `Routine · ${day.items.length} exercises`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}</Text>
           </Pressable>
           <BigButton label={L("Inizia", "Start")} disabled={day.items.length === 0} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
         </View>
@@ -161,7 +171,7 @@ export default function HomeScreen() {
           <BigButton label={L("Inizia allenamento", "Start a workout")} onPress={() => router.push("/start")} />
         </View>
       )}
-      {!active && (doneToday || (plan && day)) ? (
+      {!active && (doneToday || planned) ? (
         <Pressable accessibilityRole="button" className="mt-stack min-h-[44px] items-center justify-center active:opacity-60" onPress={() => router.push("/start")}>
           <Text className="font-medium text-muted-foreground">{L("Altro allenamento: routine, scheda o libero", "Another workout: routine, plan or free")}</Text>
         </Pressable>

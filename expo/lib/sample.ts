@@ -71,5 +71,5 @@ export function sampleData(now: number): Pick<AppState, "plans" | "sessions" | "
     sample: true,
   }));
 
-  return { schedule: { [dayKey(now + DAY)]: quick.id }, plans: [plan, quick], sessions: sessions.sort((a, b) => b.start - a.start), measures: measures.sort((a, b) => b.date - a.date) };
+  return { schedule: { [dayKey(now + DAY)]: { planId: quick.id } }, plans: [plan, quick], sessions: sessions.sort((a, b) => b.start - a.start), measures: measures.sort((a, b) => b.date - a.date) };
 }

@@ -62,7 +62,7 @@ export default function RoutineScreen() {
                 </View>
               }
             >
-              Routine
+              Training
             </ScreenTitle>
             <View className="mb-inset mt-item px-margin">
               <SegmentedControl

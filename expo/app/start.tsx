@@ -21,7 +21,7 @@ export default function StartScreen() {
 
   const go = (plan?: Plan, day?: PlanDay) => {
     // A routine picked here is today's routine: the calendar shows it from now on.
-    if (plan?.routine) setSchedule(today, plan.id);
+    if (plan?.routine) setSchedule(today, { planId: plan.id });
     startSession(lang, plan, day, L("Allenamento libero", "Free workout"));
     router.replace("/session");
   };
@@ -40,7 +40,7 @@ export default function StartScreen() {
             <Row
               key={p.id}
               title={p.name || L("Routine senza nome", "Untitled routine")}
-              detail={[L(`${p.days[0]?.items.length ?? 0} esercizi`, `${p.days[0]?.items.length ?? 0} exercises`), schedule[today] === p.id ? L("in programma oggi", "planned for today") : ""].filter(Boolean).join(" · ")}
+              detail={[L(`${p.days[0]?.items.length ?? 0} esercizi`, `${p.days[0]?.items.length ?? 0} exercises`), schedule[today]?.planId === p.id ? L("in programma oggi", "planned for today") : ""].filter(Boolean).join(" · ")}
               onPress={() => go(p, p.days[0])}
               chevron
               last={i === routines.length - 1}

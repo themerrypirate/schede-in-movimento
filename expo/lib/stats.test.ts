@@ -30,25 +30,36 @@ const NOW = new Date(2026, 11, 28, 10).getTime();
 
 test("today shows the routine put on today in the calendar, before the plan", () => {
   const plans = [mk("scheda", false, ["A", "B"]), mk("braccia", true, ["x"])];
-  const got = plannedFor(plans, { "2026-12-28": "braccia" }, [], NOW);
-  expect(got?.plan.id).toBe("braccia");
-  expect(got?.routine).toBe(true);
+  const got = plannedFor(plans, { "2026-12-28": { planId: "braccia" } }, [], NOW);
+  expect(got?.plan?.id).toBe("braccia");
+  expect(got?.kind).toBe("routine");
 });
 
 test("with no routine on today, today shows the plan's next day", () => {
   const plans = [mk("braccia", true, ["x"]), mk("scheda", false, ["A", "B"])];
   const done: Session = { id: "s", title: "", planId: "scheda", dayId: "A", start: NOW - 86_400_000, end: NOW - 86_000_000, entries: [] };
-  const got = plannedFor(plans, { "2026-12-29": "braccia" }, [done], NOW);
-  expect(got?.plan.id).toBe("scheda");
-  expect(got?.day.id).toBe("B");
+  const got = plannedFor(plans, { "2026-12-29": { planId: "braccia" } }, [done], NOW);
+  expect(got?.plan?.id).toBe("scheda");
+  expect(got?.day?.id).toBe("B");
 });
 
 test("today is empty with no plan and nothing on the calendar, even when routines exist", () => {
   expect(plannedFor([mk("braccia", true, ["x"])], {}, [], NOW)).toBeUndefined();
-  expect(plannedFor([mk("braccia", true, ["x"])], { "2026-12-28": "deleted" }, [], NOW)).toBeUndefined();
+  expect(plannedFor([mk("braccia", true, ["x"])], { "2026-12-28": { planId: "deleted" } }, [], NOW)).toBeUndefined();
 });
 
 test("a routine's next planned day skips the days already past", () => {
   expect(dayKey(NOW)).toBe("2026-12-28");
-  expect(nextPlannedDay({ "2026-12-20": "a", "2027-01-03": "a", "2026-12-30": "a", "2026-12-28": "b" }, NOW)).toEqual({ a: "2026-12-30", b: "2026-12-28" });
+  expect(nextPlannedDay({ "2026-12-20": { planId: "a" }, "2027-01-03": { planId: "a" }, "2026-12-30": { planId: "a" }, "2026-12-28": { planId: "b" }, "2026-12-29": {} }, NOW)).toEqual({ a: "2026-12-30", b: "2026-12-28" });
+});
+
+test("a day of a plan put on today is what today shows, not the plan's next day", () => {
+  const plans = [mk("scheda", false, ["A", "B"])];
+  const got = plannedFor(plans, { "2026-12-28": { planId: "scheda", dayId: "B" } }, [], NOW);
+  expect(got?.kind).toBe("plan");
+  expect(got?.day?.id).toBe("B");
+});
+
+test("a free workout put on today shows as free, with no plan", () => {
+  expect(plannedFor([mk("scheda", false, ["A"])], { "2026-12-28": {} }, [], NOW)).toEqual({ kind: "free" });
 });

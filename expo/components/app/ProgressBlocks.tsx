@@ -11,19 +11,20 @@ import { LineChart } from "./LineChart";
 import { Disclosure, Figure, Group, Row } from "./ui";
 
 /** Figures, the weekly volume line and the most trained exercises: the same for the person and for each client. */
-export function ProgressBlocks({ sessions, client }: { sessions: Session[]; client?: string }) {
+export function ProgressBlocks({ sessions, client, days = 30 }: { sessions: Session[]; client?: string; days?: number }) {
   const L = useL();
   const ex = useExercises();
   const now = Date.now();
   const done = sessions.filter((s) => s.end);
-  const month = done.filter((s) => s.start >= now - 30 * DAY);
-  const weeks = weeklyVolume(done, 8, now);
+  const month = done.filter((s) => s.start >= now - days * DAY);
+  const span = Math.max(4, Math.round(days / 7));
+  const weeks = weeklyVolume(done, span, now);
   const top = topExercises(done, 5);
   return (
     <View>
       <View className="flex-row gap-group px-margin">
         <View>
-          <Text variant="caption">{L("Ultimi 30 giorni", "Last 30 days")}</Text>
+          <Text variant="caption">{L(`Ultimi ${days} giorni`, `Last ${days} days`)}</Text>
           <Figure value={String(month.length)} unit={L("allenamenti", "workouts")} size={40} />
         </View>
         <View>
@@ -33,7 +34,7 @@ export function ProgressBlocks({ sessions, client }: { sessions: Session[]; clie
       </View>
       {done.length > 1 ? (
         <View className="mt-inset px-margin">
-          <Text variant="caption" className="mb-inline">{L("Volume a settimana, ultime 8", "Volume per week, last 8")}</Text>
+          <Text variant="caption" className="mb-inline">{L(`Volume a settimana, ultime ${span}`, `Volume per week, last ${span}`)}</Text>
           <LineChart data={weeks} format={(y) => `${fmtNum(Math.round(y / 100) / 10)} t`} label={L("Volume a settimana", "Volume per week")} height={120} />
         </View>
       ) : null}

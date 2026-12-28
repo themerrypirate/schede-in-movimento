@@ -7,4 +7,4 @@
 - UI strings sit at the call site as `L("italiano", "english")` from `expo/lib/i18n.ts`. Why: two languages only, and both stay in view when copy changes.
 - Charts and the muscle map are drawn with `react-native-svg`, not Skia. Why: the web export must stay a plain static site.
 - Browser-only code (address bar, clipboard, home-screen tags) lives in `*.web.ts` twins under `expo/lib/share/`.
-- A routine is a `Plan` with `routine: true` and exactly one day; the calendar is `AppState.schedule` (local date key → routine plan id), and what Home shows for today is decided only by `plannedFor()` in `expo/lib/stats.ts`. Why: routines reuse the plan editor, picker and share links without a second data shape.
+- A routine is a `Plan` with `routine: true` and exactly one day; the calendar is `AppState.schedule` (local date key → `Slot`: a routine, a plan day, or a free workout), resolved only by `resolveSlot()` and `plannedFor()` in `expo/lib/stats.ts`. Why: routines reuse the plan editor, picker and share links without a second data shape, and Home and the calendar must agree on what a day holds.

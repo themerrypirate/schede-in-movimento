@@ -198,9 +198,11 @@ export function FieldLabel({ children }: { children: string }) {
 }
 
 /** A section that stays folded until its title is tapped; folded, it shows one figure that sums it up. */
-export function Disclosure({ title, summary, children, className, defaultOpen = false }: { title: string; summary?: string; children: ReactNode; className?: string; defaultOpen?: boolean }) {
+export function Disclosure({ title, summary, children, className, defaultOpen = false, open: held, onToggle }: { title: string; summary?: string; children?: ReactNode; className?: string; defaultOpen?: boolean; open?: boolean; onToggle?: (open: boolean) => void }) {
   const c = useThemeColors();
-  const [open, setOpen] = useState(defaultOpen);
+  const [own, setOwn] = useState(defaultOpen);
+  const open = held ?? own;
+  const setOpen = (fn: (o: boolean) => boolean) => (onToggle ? onToggle(fn(open)) : setOwn(fn));
   return (
     <View className={className}>
       <Pressable
@@ -216,7 +218,7 @@ export function Disclosure({ title, summary, children, className, defaultOpen = 
         {summary && !open ? <Text className="font-semibold">{summary}</Text> : null}
         <SymbolView {...symbolProps(open ? "chevron.up" : "chevron.down")} size={18} tintColor={c.mutedForeground} />
       </Pressable>
-      {open ? <View className="pt-stack">{children}</View> : null}
+      {open && children ? <View className="pt-stack">{children}</View> : null}
     </View>
   );
 }

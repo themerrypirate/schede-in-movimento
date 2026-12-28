@@ -6,7 +6,8 @@ import { BodyMap } from "@/components/app/BodyMap";
 import { LineChart } from "@/components/app/LineChart";
 import { ProgressBlocks } from "@/components/app/ProgressBlocks";
 import { RadarChart } from "@/components/app/RadarChart";
-import { BigButton, Chip, Disclosure, Figure, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { BigButton, Disclosure, Figure, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
 import { fmtDate, GROUP_NAMES, MEASURE_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
@@ -15,7 +16,7 @@ import { DAY, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes,
 import { useStore } from "@/lib/store";
 import { MEASURE_KEYS, type MuscleId } from "@/lib/types";
 
-const PERIODS = [7, 30, 90];
+const PERIODS = ["30", "90", "180", "365"] as const;
 // Clockwise from the top, upper body on the upper half.
 const RADAR_ORDER: MuscleGroup[] = ["chest", "shoulders", "arms", "core", "legs", "back"];
 
@@ -26,7 +27,9 @@ export default function ProgressScreen() {
   const ex = useExercises();
   const sessions = useStore((s) => s.sessions);
   const measures = useStore((s) => s.measures);
-  const [days, setDays] = useState(30);
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>("30");
+  const days = Number(period);
+  const [history, setHistory] = useState(false);
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
   const done = sessions.filter((s) => s.end);
   const allMeasures = useStore((s) => s.settings.allMeasures);
@@ -42,7 +45,7 @@ export default function ProgressScreen() {
   return (
     <FlatList
       className="flex-1 bg-background"
-      data={done}
+      data={history ? done : []}
       keyExtractor={(s) => s.id}
       contentContainerStyle={[readable, pad]}
       ListHeaderComponent={
@@ -50,14 +53,21 @@ export default function ProgressScreen() {
           <View className="mb-item">
             <ScreenTitle>{L("Progressi", "Progress")}</ScreenTitle>
           </View>
-          <ProgressBlocks sessions={sessions} />
+          <View className="mb-inset px-margin">
+            <SegmentedControl
+              options={[
+                { label: L("1 mese", "1 month"), value: "30" },
+                { label: L("3 mesi", "3 months"), value: "90" },
+                { label: L("6 mesi", "6 months"), value: "180" },
+                { label: L("1 anno", "1 year"), value: "365" },
+              ]}
+              value={period}
+              onChange={setPeriod}
+            />
+          </View>
+          <ProgressBlocks sessions={sessions} days={days} />
 
           <SectionTitle className="mt-group mb-stack">{L("Mappa muscolare", "Muscle map")}</SectionTitle>
-          <View className="mb-item flex-row gap-stack px-margin">
-            {PERIODS.map((d) => (
-              <Chip key={d} label={L(`${d} giorni`, `${d} days`)} selected={days === d} onPress={() => setDays(d)} />
-            ))}
-          </View>
           <BodyMap
             load={load}
             selected={muscle}
@@ -121,7 +131,13 @@ export default function ProgressScreen() {
             </View>
           </Disclosure>
 
-          <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
+          <Disclosure
+            className="mt-group"
+            title={L("Storico", "History")}
+            summary={done.length ? L(`${done.length} allenamenti`, `${done.length} workouts`) : undefined}
+            open={history}
+            onToggle={setHistory}
+          />
         </View>
       }
       renderItem={({ item, index }) => (
@@ -134,9 +150,11 @@ export default function ProgressScreen() {
         />
       )}
       ListEmptyComponent={
+        !history ? undefined : (
         <View className="px-margin">
           <Text variant="caption">{L("Gli allenamenti finiti compaiono qui.", "Finished workouts show up here.")}</Text>
         </View>
+        )
       }
     />
   );

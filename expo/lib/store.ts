@@ -6,7 +6,7 @@ import { findExercise } from "./exercises";
 import { newId } from "./id";
 import { sampleData } from "./sample";
 import { lastSets } from "./stats";
-import type { AppState, Exercise, Measure, Plan, PlanDay, Session, SessionEntry, Settings } from "./types";
+import type { AppState, Exercise, Measure, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
 
@@ -70,7 +70,11 @@ export async function hydrate(): Promise<void> {
     if (raw) {
       const saved = JSON.parse(raw) as AppState;
       const base = fresh();
-      state = { ...base, ...saved, settings: { ...base.settings, ...saved.settings } };
+      // Before plans and free workouts could go on the calendar, a day held just a routine's id.
+      const schedule = Object.fromEntries(
+        Object.entries((saved.schedule ?? {}) as Record<string, Slot | string>).map(([k, v]) => [k, typeof v === "string" ? { planId: v } : v]),
+      );
+      state = { ...base, ...saved, schedule, settings: { ...base.settings, ...saved.settings } };
     } else {
       // First launch: examples, so every screen has something to show. One tap clears them.
       state = { ...state, ...sampleData(Date.now()), hasSample: true };
@@ -152,11 +156,11 @@ export function saveAsRoutine(session: Session, name: string): Plan {
 }
 
 // ---- calendar
-/** Puts a routine on a day, or clears the day with `null`. A day holds one routine. */
-export function setSchedule(key: string, planId: string | null) {
+/** Puts a workout on a day, or clears the day with `null`. A day holds one workout. */
+export function setSchedule(key: string, slot: Slot | null) {
   setState((s) => {
     const schedule = { ...s.schedule };
-    if (planId) schedule[key] = planId;
+    if (slot) schedule[key] = slot;
     else delete schedule[key];
     return { ...s, schedule };
   });
