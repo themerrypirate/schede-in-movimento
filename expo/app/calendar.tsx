@@ -5,6 +5,7 @@ import { ScrollView, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Group, Row, SectionTitle } from "@/components/app/ui";
+import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { type DayMark, MonthGrid } from "@/components/ui/MonthGrid";
 import { useToast } from "@/components/ui/Toast";
@@ -15,6 +16,8 @@ import { addPlan, setSchedule, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Slot } from "@/lib/types";
+
+type Kind = "routine" | "plan" | "free";
 
 /** The month: full marks on the days trained, faint ones on the days a routine is planned. Pick a day, then its routine. */
 export default function CalendarScreen() {
@@ -30,6 +33,8 @@ export default function CalendarScreen() {
   const now = new Date();
   const today = dayKey(now.getTime());
   const [sel, setSel] = useState(date ?? today);
+  // Which kind of workout the list under the day offers; null follows what the day already holds.
+  const [picked, setPicked] = useState<Kind | null>(null);
   const routines = plans.filter((p) => p.routine);
   const assigning = routines.find((p) => p.id === routine);
 
@@ -61,6 +66,7 @@ export default function CalendarScreen() {
   };
   const select = (key: string) => {
     setSel(key);
+    setPicked(null);
     // Opened from a routine: a tap on a day puts that routine there.
     if (assigning && key >= today && schedule[key]?.planId !== assigning.id) put(key, { planId: assigning.id });
   };
@@ -73,10 +79,22 @@ export default function CalendarScreen() {
     const on = sameSlot(assigned, slot);
     return (
       <View key={key} accessibilityState={{ selected: on }}>
-        <Row title={title} detail={detail} right={on ? <SymbolView {...symbolProps("checkmark")} size={20} tintColor={c.primary} /> : undefined} onPress={() => put(sel, on ? null : slot)} last={last} />
+        <Row
+          title={title}
+          detail={detail}
+          left={
+            <View className={on ? "items-center justify-center rounded-full bg-primary" : "rounded-full border-2 border-muted-foreground"} style={{ width: 24, height: 24 }}>
+              {on ? <SymbolView {...symbolProps("checkmark")} size={14} tintColor={c.primaryForeground} /> : null}
+            </View>
+          }
+          onPress={() => put(sel, on ? null : slot)}
+          last={last}
+        />
       </View>
     );
   };
+  const held = resolveSlot(assigned, plans);
+  const kind: Kind = picked ?? held?.kind ?? "routine";
   const count = (n: number) => L(`${n} esercizi`, `${n} exercises`);
   const from = { year: now.getFullYear() - 1, month: now.getMonth() };
   const to = new Date(now.getFullYear(), now.getMonth() + 6, 1);
@@ -121,36 +139,56 @@ export default function CalendarScreen() {
 
       {sel >= today ? (
         <>
-          <SectionTitle className="mb-stack mt-inset">Routine</SectionTitle>
-          {routines.length === 0 ? (
-            <Group>
-              <Row title={L("Nuova routine", "New routine")} detail={L("Un allenamento che salvi e riusi", "A workout you save and reuse")} onPress={() => router.push(`/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} chevron last />
-            </Group>
-          ) : (
-            <Group>{routines.map((p, i) => choice(p.id, p.name || L("Routine senza nome", "Untitled routine"), count(p.days[0]?.items.length ?? 0), { planId: p.id }, i === routines.length - 1))}</Group>
-          )}
-
-          <SectionTitle className="mb-stack mt-group">{L("Dalla scheda", "From a plan")}</SectionTitle>
-          {programs.length === 0 ? (
-            <View className="px-margin">
-              <Text variant="caption">{L("Non hai ancora schede.", "You have no plans yet.")}</Text>
-            </View>
-          ) : (
-            programs.map((p) => (
-              <Group key={p.id} className="mb-item">
-                {p.days.map((d, i) => choice(d.id, d.name || "—", `${p.name} · ${count(d.items.length)}`, { planId: p.id, dayId: d.id }, i === p.days.length - 1))}
+          <View className="mt-stack px-margin">
+            <Text variant="caption">{held ? L(`In programma: ${slotName(assigned)}`, `Planned: ${slotName(assigned)}`) : L("Niente in programma.", "Nothing planned.")}</Text>
+          </View>
+          <SectionTitle className="mb-stack mt-inset">{L("Assegna un allenamento", "Assign a workout")}</SectionTitle>
+          <View className="mb-item px-margin">
+            <SegmentedControl
+              options={[
+                { label: "Routine", value: "routine" },
+                { label: L("Scheda", "Plan"), value: "plan" },
+                { label: L("Libero", "Free"), value: "free" },
+              ]}
+              value={kind}
+              onChange={(v) => setPicked(v as Kind)}
+            />
+          </View>
+          {kind === "routine" ? (
+            routines.length === 0 ? (
+              <Group>
+                <Row title={L("Nuova routine", "New routine")} detail={L("Non hai ancora routine: creane una", "You have no routines yet: create one")} onPress={() => router.push(`/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} chevron last />
               </Group>
-            ))
+            ) : (
+              <Group>{routines.map((p, i) => choice(p.id, p.name || L("Routine senza nome", "Untitled routine"), count(p.days[0]?.items.length ?? 0), { planId: p.id }, i === routines.length - 1))}</Group>
+            )
+          ) : kind === "plan" ? (
+            programs.length === 0 ? (
+              <Group>
+                <Row title={L("Nuova scheda", "New plan")} detail={L("Non hai ancora schede: creane una", "You have no plans yet: create one")} onPress={() => router.push(`/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} chevron last />
+              </Group>
+            ) : (
+              programs.map((p) => (
+                <Group key={p.id} className="mb-item">
+                  {p.days.map((d, i) => choice(d.id, d.name || "—", `${p.name} · ${count(d.items.length)}`, { planId: p.id, dayId: d.id }, i === p.days.length - 1))}
+                </Group>
+              ))
+            )
+          ) : (
+            <Group>{choice("free", L("Allenamento libero", "Free workout"), L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go"), {}, true)}</Group>
           )}
-
-          <SectionTitle className="mb-stack mt-group">{L("Libero", "Free")}</SectionTitle>
-          <Group>{choice("free", L("Allenamento libero", "Free workout"), L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go"), {}, true)}</Group>
+          <View className="mt-item px-margin">
+            <Text variant="caption">{L("Tocca una voce per metterla su questo giorno; toccala di nuovo per toglierla.", "Tap an entry to put it on this day; tap it again to remove it.")}</Text>
+          </View>
         </>
-      ) : done.length === 0 ? (
+      ) : (
         <View className="mt-stack px-margin">
-          <Text variant="caption">{L("Nessun allenamento in questo giorno.", "No workout on this day.")}</Text>
+          <Text variant="caption">
+            {done.length === 0 ? L("Nessun allenamento in questo giorno. ", "No workout on this day. ") : ""}
+            {L("Puoi assegnare un allenamento solo a oggi o a un giorno futuro.", "You can assign a workout only to today or a future day.")}
+          </Text>
         </View>
-      ) : null}
+      )}
     </ScrollView>
   );
 }
