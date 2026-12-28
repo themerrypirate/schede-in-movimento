@@ -3,17 +3,21 @@ import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 
 import { BodyMap } from "@/components/app/BodyMap";
+import { LineChart } from "@/components/app/LineChart";
 import { ProgressBlocks } from "@/components/app/ProgressBlocks";
-import { Chip, Figure, Group, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { RadarChart } from "@/components/app/RadarChart";
+import { BigButton, Chip, Disclosure, Figure, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
 import { fmtDate, GROUP_NAMES, MEASURE_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { DAY, fmtNum, groupShares, muscleLoad, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
+import { DAY, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
 import { useStore } from "@/lib/store";
 import { MEASURE_KEYS, type MuscleId } from "@/lib/types";
 
 const PERIODS = [7, 30, 90];
+// Clockwise from the top, upper body on the upper half.
+const RADAR_ORDER: MuscleGroup[] = ["chest", "shoulders", "arms", "core", "legs", "back"];
 
 export default function ProgressScreen() {
   const L = useL();
@@ -25,8 +29,11 @@ export default function ProgressScreen() {
   const [days, setDays] = useState(30);
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
   const done = sessions.filter((s) => s.end);
+  const allMeasures = useStore((s) => s.settings.allMeasures);
   const latest = measures[0];
-  const shown = latest ? MEASURE_KEYS.filter((k) => latest[k] != null).slice(0, 3) : [];
+  const others = latest ? MEASURE_KEYS.filter((k) => k !== "weight" && latest[k] != null) : [];
+  const weights = measures.filter((m) => m.weight != null).map((m) => ({ x: m.date, y: m.weight as number })).reverse();
+  const weightDelta = weights.length > 1 ? Math.round((weights[weights.length - 1].y - weights[0].y) * 10) / 10 : 0;
   const load = useMemo(() => muscleLoad(sessions, Date.now() - days * DAY, ex.find), [sessions, ex, days]);
   const shares = groupShares(load);
   const total = Object.values(load).reduce((a, b) => a + b, 0);
@@ -70,34 +77,50 @@ export default function ProgressScreen() {
               <Text variant="caption">{L("Nessun allenamento in questo periodo.", "No workouts in this period.")}</Text>
             </View>
           ) : (
-            <View className="gap-item px-margin">
-              {shares.map((s) => {
-                const pct = Math.round(s.share * 100);
-                return (
-                  <View key={s.group} accessible accessibilityLabel={`${pick(GROUP_NAMES[s.group], lang)} ${pct}%`}>
-                    <View className="flex-row items-baseline justify-between">
-                      <Text className="font-medium">{pick(GROUP_NAMES[s.group], lang)}</Text>
-                      <Figure value={String(pct)} unit="%" size={22} />
-                    </View>
-                    <View className="overflow-hidden rounded-full bg-secondary" style={{ height: 10 }}>
-                      <View className="rounded-full bg-primary" style={{ height: 10, width: `${Math.max(pct, s.sets > 0 ? 2 : 0)}%` }} />
-                    </View>
-                  </View>
-                );
-              })}
+            <View className="px-margin">
+              <RadarChart
+                label={L("Proporzioni tra le sezioni muscolari", "Balance between muscle sections")}
+                axes={RADAR_ORDER.map((g) => {
+                  const share = shares.find((s) => s.group === g)?.share ?? 0;
+                  return { label: pick(GROUP_NAMES[g], lang), value: share, text: `${Math.round(share * 100)}%` };
+                })}
+              />
             </View>
           )}
 
-          <SectionTitle className="mt-group mb-stack">{L("Misurazioni", "Measurements")}</SectionTitle>
-          <Group>
-            <Row
-              title={latest ? shown.map((k) => `${lang === "it" ? MEASURE_NAMES[k][0] : MEASURE_NAMES[k][1]} ${fmtNum(latest[k] ?? 0)} ${MEASURE_NAMES[k][2]}`).join(" · ") : L("Aggiungi la prima misura", "Add your first measurement")}
-              detail={latest ? fmtDate(latest.date, lang) : undefined}
-              onPress={() => router.push("/measures")}
-              chevron
-              last
-            />
-          </Group>
+          <Disclosure
+            className="mt-group"
+            title={L("Misurazioni", "Measurements")}
+            summary={weights.length ? `${fmtNum(weights[weights.length - 1].y)} kg` : undefined}
+          >
+            <View className="px-margin">
+              {weights.length ? (
+                <>
+                  <Figure value={fmtNum(weights[weights.length - 1].y)} unit="kg" size={48} />
+                  <Text variant="caption">
+                    {fmtDate(weights[weights.length - 1].x, lang)}
+                    {weightDelta ? ` · ${weightDelta > 0 ? "+" : ""}${fmtNum(weightDelta)} kg ${L("dall'inizio", "since the start")}` : ""}
+                  </Text>
+                  {weights.length > 1 ? (
+                    <View className="mt-item">
+                      <LineChart data={weights} format={(y) => `${fmtNum(y)} kg`} label={L("Peso", "Weight")} height={120} />
+                    </View>
+                  ) : null}
+                </>
+              ) : (
+                <Text variant="caption">{L("Ancora nessun peso registrato.", "No weight logged yet.")}</Text>
+              )}
+              {allMeasures && others.length ? (
+                <Text variant="caption" className="mt-item">
+                  {others.map((k) => `${pick(MEASURE_NAMES[k], lang)} ${fmtNum(latest?.[k] ?? 0)} ${MEASURE_NAMES[k][2]}`).join(" · ")}
+                </Text>
+              ) : null}
+              <View className="mt-inset">
+                <BigButton tone="quiet" label={weights.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi il peso", "Add your weight")} onPress={() => router.push("/measures")} />
+              </View>
+            </View>
+          </Disclosure>
+
           <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
         </View>
       }

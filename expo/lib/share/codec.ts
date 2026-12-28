@@ -11,6 +11,8 @@ export interface PlanPayload {
     sid: string;
     n: string;
     no?: string;
+    /** 1 for a routine (a single saved workout). */
+    r?: 1;
     u: number;
     d: { id: string; n: string; i: [exId: string, sets: number, reps: string, weight: number, rest: number, note: string][] }[];
   };

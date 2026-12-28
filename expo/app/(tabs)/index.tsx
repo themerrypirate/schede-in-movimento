@@ -10,7 +10,7 @@ import { fmtDate, fmtDayShort, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
-import { DAY, nextDay, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
+import { DAY, dayKey, plannedFor, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { clearSample, startSession, useStore } from "@/lib/store";
 import { display, useThemeColors } from "@/lib/theme";
 
@@ -22,22 +22,22 @@ export default function HomeScreen() {
   const toast = useToast();
   const plans = useStore((s) => s.plans);
   const sessions = useStore((s) => s.sessions);
+  const schedule = useStore((s) => s.schedule);
   const active = useStore((s) => s.active);
   const hasSample = useStore((s) => s.hasSample);
   const clients = useStore((s) => s.clients);
   const settings = useStore((s) => s.settings);
   const now = Date.now();
 
-  // What is up next: the day after the last one trained, on the plan used last.
-  const lastPlanId = sessions.find((s) => s.planId && plans.some((p) => p.id === s.planId))?.planId;
-  const plan = plans.find((p) => p.id === lastPlanId) ?? plans[0];
-  const day = plan ? nextDay(plan, sessions) : undefined;
+  // What is up today: the routine put on today in the calendar, else the next day of the plan used last.
+  const planned = plannedFor(plans, schedule, sessions, now);
+  const plan = planned?.plan;
+  const day = planned?.day;
 
   const week = startOfWeek(now);
   const today = startOfDay(now);
   const trained = trainedDays(sessions);
   const doneToday = sessions.find((s) => s.end && startOfDay(s.start) === today);
-  const free = () => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); };
   const hasTrainer = plans.some((p) => p.from);
   const toSend = hasTrainer || settings.remindOn ? pendingReportCount() : 0;
   const lastMark = settings.lastSentAt || (sessions.length ? sessions[sessions.length - 1].start : now);
@@ -76,7 +76,10 @@ export default function HomeScreen() {
       </View>
       <ScreenTitle
         right={
-          <IconButton icon="person.2" label={L("Clienti", "Clients")} onPress={() => router.push("/clients")} />
+          <View className="flex-row">
+            <IconButton icon="calendar" label={L("Calendario", "Calendar")} onPress={() => router.push("/calendar")} />
+            <IconButton icon="person.2" label={L("Clienti", "Clients")} onPress={() => router.push("/clients")} />
+          </View>
         }
       >
         Home
@@ -88,18 +91,25 @@ export default function HomeScreen() {
           const t = week + i * DAY;
           const done = trained.has(t);
           const isToday = today === t;
+          const hasRoutine = !done && t >= today && plans.some((p) => p.routine && p.id === schedule[dayKey(t)]);
           return (
-            <View key={i} className="items-center gap-inline">
+            <Pressable
+              key={i}
+              accessibilityRole="button"
+              accessibilityLabel={`${fmtDate(t, lang, true)}${done ? `, ${L("allenamento fatto", "workout done")}` : hasRoutine ? `, ${L("routine in programma", "routine planned")}` : ""}`}
+              onPress={() => router.push(`/calendar?date=${dayKey(t)}`)}
+              className="min-h-[44px] min-w-[44px] items-center gap-inline active:opacity-60"
+            >
               <View
-                className={done ? "bg-primary" : "bg-secondary"}
+                className={done ? "bg-primary" : hasRoutine ? "bg-primary/25" : "bg-secondary"}
                 style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: isToday ? 2 : 0, borderColor: c.foreground }}
               >
-                <RNText className={done ? "text-primary-foreground" : "text-muted-foreground"} style={{ fontFamily: display.bold, fontSize: 17 }}>
+                <RNText className={done ? "text-primary-foreground" : hasRoutine ? "text-foreground" : "text-muted-foreground"} style={{ fontFamily: display.bold, fontSize: 17 }}>
                   {new Date(t).getDate()}
                 </RNText>
               </View>
               <Text variant="caption" className="text-[13px] capitalize">{fmtDayShort(t, lang)}</Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>
@@ -137,24 +147,25 @@ export default function HomeScreen() {
         </Group>
       ) : plan && day ? (
         <View className="gap-item px-margin">
-          <Pressable accessibilityRole="button" accessibilityHint={L("Apre la scheda", "Opens the plan")} className="active:opacity-60" onPress={() => router.push(`/plan/${plan.id}`)}>
+          <Pressable accessibilityRole="button" accessibilityHint={planned?.routine ? L("Apre la routine", "Opens the routine") : L("Apre la scheda", "Opens the plan")} className="active:opacity-60" onPress={() => router.push(`/plan/${plan.id}`)}>
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
-              {day.name}
+              {planned?.routine ? plan.name : day.name}
             </RNText>
-            <Text variant="caption">{plan.name}</Text>
+            <Text variant="caption">{planned?.routine ? L(`Routine · ${day.items.length} esercizi`, `Routine · ${day.items.length} exercises`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}</Text>
           </Pressable>
           <BigButton label={L("Inizia", "Start")} disabled={day.items.length === 0} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
         </View>
       ) : (
-        <View className="px-margin">
+        <View className="gap-item px-margin">
           <Text variant="caption">{L("Niente in programma.", "Nothing planned.")}</Text>
+          <BigButton label={L("Inizia allenamento", "Start a workout")} onPress={() => router.push("/start")} />
         </View>
       )}
-      {active ? null : (
-        <Pressable accessibilityRole="button" className="mt-stack min-h-[44px] items-center justify-center active:opacity-60" onPress={free}>
-          <Text className="font-medium text-muted-foreground">{L("Allenamento libero, senza scheda", "Free workout, no plan")}</Text>
+      {!active && (doneToday || (plan && day)) ? (
+        <Pressable accessibilityRole="button" className="mt-stack min-h-[44px] items-center justify-center active:opacity-60" onPress={() => router.push("/start")}>
+          <Text className="font-medium text-muted-foreground">{L("Altro allenamento: routine, scheda o libero", "Another workout: routine, plan or free")}</Text>
         </Pressable>
-      )}
+      ) : null}
 
       {toSend > 0 && (hasTrainer || overdue) ? (
         <>

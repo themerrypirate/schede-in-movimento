@@ -5,8 +5,8 @@ import { buildLink, decodePayload, encodePayload, extractCode } from "./codec";
 import { buildReport, importPlan, mergeReport, planImportStatus, planToPayload } from "./merge";
 
 const base = (userId: string, name: string): AppState => ({
-  v: 1, plans: [], sessions: [], active: null, restUntil: null, measures: [], customExercises: [], clients: [], hasSample: false,
-  settings: { lang: "it", restOn: true, restSec: 90, name, userId, baseUrl: "", remindOn: false, remindDays: 7, lastSentAt: 0 },
+  v: 1, plans: [], sessions: [], active: null, restUntil: null, measures: [], customExercises: [], clients: [], schedule: {}, hasSample: false,
+  settings: { lang: "it", restOn: true, restSec: 90, name, userId, baseUrl: "", remindOn: false, remindDays: 7, lastSentAt: 0, allMeasures: false },
 });
 
 const plan: Plan = {
@@ -32,6 +32,13 @@ describe("share links", () => {
     expect(client.plans[0].from).toEqual({ id: "t1", name: "Luca" });
     expect(client.plans[0].days[0].items[0]).toMatchObject({ exId: "bench", sets: 4, reps: "6-8", weight: 60, rest: 120 });
     expect(client.customExercises.map((e) => e.id)).toEqual(["cx1"]);
+  });
+
+  test("a routine stays a routine on the phone that receives it", () => {
+    const routine: Plan = { ...plan, shareId: "share2", routine: true };
+    const client = importPlan(base("c1", "Merry"), decodePayload(encodePayload(planToPayload(routine, base("t1", "Luca")))) as never);
+    expect(client.plans[0].routine).toBe(true);
+    expect(importPlan(base("c1", "Merry"), planToPayload(plan, base("t1", "Luca"))).plans[0].routine).toBeUndefined();
   });
 
   test("an updated plan replaces the old copy instead of duplicating it", () => {

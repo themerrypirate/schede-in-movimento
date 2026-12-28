@@ -1,5 +1,5 @@
 import { newId } from "./id";
-import { DAY } from "./stats";
+import { DAY, dayKey } from "./stats";
 import type { AppState, Measure, Plan, Session } from "./types";
 
 type Row = [exId: string, name: string, sets: number, reps: string, weight: number, rest: number];
@@ -20,13 +20,18 @@ const B: Row[] = [
 ];
 
 /** Five weeks of believable workouts with an off day or two, so charts and history open with a past. */
-export function sampleData(now: number): Pick<AppState, "plans" | "sessions" | "measures"> {
+export function sampleData(now: number): Pick<AppState, "plans" | "sessions" | "measures" | "schedule"> {
   const days = [A, B].map((rows, i) => ({
     id: newId(),
     name: i === 0 ? "A · Parte alta" : "B · Gambe",
     items: rows.map(([exId, , sets, reps, weight, rest]) => ({ id: newId(), exId, sets, reps, weight, rest })),
   }));
   const plan: Plan = { id: newId(), shareId: newId(), name: "Forza A/B", note: "Scheda di esempio", days, updatedAt: now, sample: true };
+
+  const quick: Plan = {
+    id: newId(), shareId: newId(), name: "Braccia veloci", routine: true, updatedAt: now, sample: true,
+    days: [{ id: newId(), name: "A", items: [["curl_db", "12", 10], ["pushdown", "12", 25], ["ohp_db", "10", 16]].map(([exId, reps, weight]) => ({ id: newId(), exId: exId as string, sets: 3, reps: reps as string, weight: weight as number, rest: 60 })) }],
+  };
 
   const sessions: Session[] = [];
   // Days ago, alternating A and B; a missed week in the middle.
@@ -66,5 +71,5 @@ export function sampleData(now: number): Pick<AppState, "plans" | "sessions" | "
     sample: true,
   }));
 
-  return { plans: [plan], sessions: sessions.sort((a, b) => b.start - a.start), measures: measures.sort((a, b) => b.date - a.date) };
+  return { schedule: { [dayKey(now + DAY)]: quick.id }, plans: [plan, quick], sessions: sessions.sort((a, b) => b.start - a.start), measures: measures.sort((a, b) => b.date - a.date) };
 }

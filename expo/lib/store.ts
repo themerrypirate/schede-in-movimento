@@ -20,6 +20,7 @@ function fresh(): AppState {
     measures: [],
     customExercises: [],
     clients: [],
+    schedule: {},
     hasSample: false,
     settings: {
       lang: "auto",
@@ -31,6 +32,7 @@ function fresh(): AppState {
       remindOn: false,
       remindDays: 7,
       lastSentAt: 0,
+      allMeasures: false,
     },
   };
 }
@@ -109,8 +111,8 @@ export function clearSample() {
 }
 
 // ---- plans
-export function addPlan(name: string): Plan {
-  const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now() };
+export function addPlan(name: string, routine = false): Plan {
+  const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now(), ...(routine ? { routine: true } : {}) };
   setState((s) => ({ ...s, plans: [plan, ...s.plans] }));
   return plan;
 }
@@ -125,6 +127,39 @@ export function removePlan(id: string) {
 }
 export function restorePlan(plan: Plan) {
   setState((s) => ({ ...s, plans: [plan, ...s.plans.filter((p) => p.id !== plan.id)] }));
+}
+
+/** Saves a finished workout as a routine: the same exercises, with the sets, reps and weight it was done with. */
+export function saveAsRoutine(session: Session, name: string): Plan {
+  const plan: Plan = {
+    id: newId(),
+    shareId: newId(),
+    name,
+    routine: true,
+    updatedAt: Date.now(),
+    days: [{
+      id: newId(),
+      name: "A",
+      items: session.entries.map((e) => {
+        const done = e.sets.filter((x) => x.done);
+        const first = done[0] ?? e.sets[0];
+        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(e.rest ? { rest: e.rest } : {}) };
+      }),
+    }],
+  };
+  setState((s) => ({ ...s, plans: [plan, ...s.plans] }));
+  return plan;
+}
+
+// ---- calendar
+/** Puts a routine on a day, or clears the day with `null`. A day holds one routine. */
+export function setSchedule(key: string, planId: string | null) {
+  setState((s) => {
+    const schedule = { ...s.schedule };
+    if (planId) schedule[key] = planId;
+    else delete schedule[key];
+    return { ...s, schedule };
+  });
 }
 
 // ---- exercises

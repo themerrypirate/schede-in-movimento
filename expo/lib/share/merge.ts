@@ -16,6 +16,7 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
       sid: plan.shareId,
       n: plan.name,
       ...(plan.note ? { no: plan.note } : {}),
+      ...(plan.routine ? { r: 1 as const } : {}),
       u: plan.updatedAt,
       d: plan.days.map((d) => ({
         id: d.id,
@@ -46,6 +47,7 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
     name: payload.p.n,
     note: payload.p.no,
     updatedAt: payload.p.u,
+    ...(payload.p.r ? { routine: true } : {}),
     from: mine ? undefined : { id: payload.tr.id, name: payload.tr.n },
     days: payload.p.d.map((d) => ({
       id: d.id,

@@ -9,7 +9,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useExercises } from "@/lib/hooks";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
-import { removeSession, restoreSession, useStore } from "@/lib/store";
+import { removePlan, removeSession, restoreSession, saveAsRoutine, useStore } from "@/lib/store";
 import { display } from "@/lib/theme";
 
 export default function HistoryScreen() {
@@ -33,6 +33,11 @@ export default function HistoryScreen() {
     );
   }
 
+  const keep = () => {
+    const made = saveAsRoutine(session, session.title || L("Nuova routine", "New routine"));
+    toast.show({ message: L("Salvata tra le routine", "Saved to your routines"), action: { label: L("Annulla", "Undo"), onPress: () => removePlan(made.id) } });
+  };
+
   // A record: the heaviest set of an exercise beats every earlier workout.
   const records = session.entries.filter((e) => {
     const top = Math.max(0, ...e.sets.filter((x) => x.done).map((x) => x.w));
@@ -48,7 +53,7 @@ export default function HistoryScreen() {
           actions={[{
             icon: "ellipsis.circle",
             label: L("Altro", "More"),
-            menu: [{
+            menu: [{ label: L("Salva come routine", "Save as a routine"), icon: "plus", onPress: keep }, {
               label: L("Elimina allenamento", "Delete workout"),
               icon: "trash",
               destructive: true,
@@ -109,6 +114,11 @@ export default function HistoryScreen() {
           </View>
         ))}
       </View>
+      {done && !client && !session.planId && session.entries.length > 0 ? (
+        <View className="px-margin">
+          <BigButton tone="quiet" label={L("Salva come routine", "Save as a routine")} onPress={keep} />
+        </View>
+      ) : null}
     </Page>
   );
 }

@@ -160,3 +160,39 @@ export function groupShares(load: Record<MuscleId, number>): { group: MuscleGrou
 export function trainedDays(sessions: Session[]): Set<number> {
   return new Set(sessions.filter((s) => s.end).map((s) => startOfDay(s.start)));
 }
+
+/** Local date key of the day `t` falls in: "2026-12-31". */
+export function dayKey(t: number): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+/** Midnight of a date key, in local time. */
+export function keyToTime(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+
+export interface Planned { plan: Plan; day: PlanDay; routine: boolean }
+
+/**
+ * What today holds: the routine put on today in the calendar; otherwise the next day
+ * of the plan used last. Nothing when there is neither.
+ */
+export function plannedFor(plans: Plan[], schedule: Record<string, string>, sessions: Session[], now: number): Planned | undefined {
+  const id = schedule[dayKey(now)];
+  const routine = id ? plans.find((p) => p.routine && p.id === id) : undefined;
+  if (routine?.days[0]) return { plan: routine, day: routine.days[0], routine: true };
+  const programs = plans.filter((p) => !p.routine);
+  const lastId = sessions.find((s) => s.planId && programs.some((p) => p.id === s.planId))?.planId;
+  const plan = programs.find((p) => p.id === lastId) ?? programs[0];
+  const day = plan ? nextDay(plan, sessions) : undefined;
+  return plan && day ? { plan, day, routine: false } : undefined;
+}
+
+/** The first day from today on that each routine is planned for, by plan id. */
+export function nextPlannedDay(schedule: Record<string, string>, now: number): Record<string, string> {
+  const today = dayKey(now);
+  const out: Record<string, string> = {};
+  for (const key of Object.keys(schedule).sort()) if (key >= today && !out[schedule[key]]) out[schedule[key]] = key;
+  return out;
+}

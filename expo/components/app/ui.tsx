@@ -1,6 +1,6 @@
 import { SymbolView } from "expo-symbols";
 import type { SFSymbol } from "expo-symbols";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, View, type ViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -195,4 +195,28 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
 
 export function FieldLabel({ children }: { children: string }) {
   return <Text variant="caption" className="mb-inline px-margin">{children}</Text>;
+}
+
+/** A section that stays folded until its title is tapped; folded, it shows one figure that sums it up. */
+export function Disclosure({ title, summary, children, className, defaultOpen = false }: { title: string; summary?: string; children: ReactNode; className?: string; defaultOpen?: boolean }) {
+  const c = useThemeColors();
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <View className={className}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((o) => !o)}
+        className="min-h-[48px] flex-row items-center gap-stack px-margin active:opacity-60"
+      >
+        <RNText className="flex-1 text-muted-foreground" style={{ fontFamily: display.semi, fontSize: 17, letterSpacing: 1, textTransform: "uppercase" }} numberOfLines={1}>
+          {title}
+        </RNText>
+        {summary && !open ? <Text className="font-semibold">{summary}</Text> : null}
+        <SymbolView {...symbolProps(open ? "chevron.up" : "chevron.down")} size={18} tintColor={c.mutedForeground} />
+      </Pressable>
+      {open ? <View className="pt-stack">{children}</View> : null}
+    </View>
+  );
 }

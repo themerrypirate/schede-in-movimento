@@ -8,7 +8,7 @@ import { DAY, fmtNum, sessionVolume, topExercises, weeklyVolume } from "@/lib/st
 import type { Session } from "@/lib/types";
 
 import { LineChart } from "./LineChart";
-import { Figure, Group, Row, SectionTitle } from "./ui";
+import { Disclosure, Figure, Group, Row } from "./ui";
 
 /** Figures, the weekly volume line and the most trained exercises: the same for the person and for each client. */
 export function ProgressBlocks({ sessions, client }: { sessions: Session[]; client?: string }) {
@@ -38,8 +38,7 @@ export function ProgressBlocks({ sessions, client }: { sessions: Session[]; clie
         </View>
       ) : null}
       {top.length > 0 ? (
-        <>
-          <SectionTitle className="mt-group mb-stack">{L("Massimale stimato", "Estimated max")}</SectionTitle>
+        <Disclosure className="mt-group" title={L("Massimali stimati", "Estimated maxes")} summary={L(`${top.length} esercizi`, `${top.length} exercises`)}>
           <Group>
             {top.map((t, i) => {
               const delta = Math.round((t.last - t.first) * 10) / 10;
@@ -56,7 +55,7 @@ export function ProgressBlocks({ sessions, client }: { sessions: Session[]; clie
               );
             })}
           </Group>
-        </>
+        </Disclosure>
       ) : null}
     </View>
   );

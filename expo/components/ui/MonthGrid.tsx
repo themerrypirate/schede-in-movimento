@@ -54,6 +54,8 @@ export type MonthGridProps = {
   firstWeekday?: number;
   /** Days after this one are dimmed and can't be picked. */
   today?: Date;
+  /** Days after today can be picked too, for planning ahead. */
+  allowFuture?: boolean;
   ref?: Ref<MonthGridHandle>;
 };
 
@@ -151,6 +153,7 @@ export function MonthGrid({
   onTint = "#ffffff",
   firstWeekday,
   today = new Date(),
+  allowFuture = false,
   ref,
 }: MonthGridProps) {
   const c = useThemeColors();
@@ -266,6 +269,7 @@ export function MonthGrid({
               marks={marks}
               selected={selected}
               todayKey={todayKey}
+              allowFuture={allowFuture}
               color={color}
               onTint={onTint}
               reduceMotion={reduceMotion}
@@ -306,6 +310,7 @@ type MonthPageProps = {
   marks: Readonly<Record<string, DayMark>>;
   selected: string | null;
   todayKey: string;
+  allowFuture: boolean;
   color: ColorValue;
   onTint: ColorValue;
   reduceMotion: boolean;
@@ -313,7 +318,7 @@ type MonthPageProps = {
 };
 
 const MonthPage = memo(
-  function MonthPage({ month, width, current, first, marks, selected, todayKey, color, onTint, reduceMotion, onSelect }: MonthPageProps) {
+  function MonthPage({ month, width, current, first, marks, selected, todayKey, allowFuture, color, onTint, reduceMotion, onSelect }: MonthPageProps) {
     const c = useThemeColors();
     const weeks = useMemo(() => weeksOf(month, first), [month, first]);
     const cellWidth = (width - space.margin * 2) / 7;
@@ -342,7 +347,7 @@ const MonthPage = memo(
                   mark={marks[cell.key]}
                   isToday={cell.key === todayKey}
                   isSelected={cell.key === selected}
-                  isFuture={cell.key > todayKey}
+                  isFuture={!allowFuture && cell.key > todayKey}
                   color={color}
                   onTint={onTint}
                   foreground={c.foreground}
@@ -365,6 +370,7 @@ const MonthPage = memo(
     a.first === b.first &&
     a.marks === b.marks &&
     a.todayKey === b.todayKey &&
+    a.allowFuture === b.allowFuture &&
     a.color === b.color &&
     a.onTint === b.onTint &&
     a.reduceMotion === b.reduceMotion &&

@@ -21,7 +21,7 @@ import { display, space, useThemeColors } from "@/lib/theme";
 import type { PlanItem } from "@/lib/types";
 
 export default function PlanScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, day: dayParam } = useLocalSearchParams<{ id: string; day?: string }>();
   const L = useL();
   const lang = useLang();
   const c = useThemeColors();
@@ -29,7 +29,7 @@ export default function PlanScreen() {
   const toast = useToast();
   const ex = useExercises();
   const plan = useStore((s) => s.plans.find((p) => p.id === id));
-  const [dayId, setDayId] = useState<string | null>(null);
+  const [dayId, setDayId] = useState<string | null>(dayParam ?? null);
 
   if (!plan) {
     return (
@@ -40,6 +40,8 @@ export default function PlanScreen() {
     );
   }
   const day = plan.days.find((d) => d.id === dayId) ?? plan.days[0];
+  // A routine is one workout: no days to switch between.
+  const routine = Boolean(plan.routine);
 
   const share = async () => {
     const r = await sharePlan(plan, L);
@@ -52,7 +54,7 @@ export default function PlanScreen() {
   const remove = () => {
     removePlan(plan.id);
     router.back();
-    toast.show({ message: L("Scheda eliminata", "Plan deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restorePlan(plan) } });
+    toast.show({ message: routine ? L("Routine eliminata", "Routine deleted") : L("Scheda eliminata", "Plan deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restorePlan(plan) } });
   };
   const setItem = (itemId: string, patch: Partial<PlanItem>) =>
     updateDay(plan.id, day.id, (d) => ({ ...d, items: d.items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)) }));
@@ -77,11 +79,11 @@ export default function PlanScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
-      <Stack.Screen options={{ title: L("Scheda", "Plan") }} />
+      <Stack.Screen options={{ title: routine ? "Routine" : L("Scheda", "Plan") }} />
       <HeaderActions
         actions={[
           { icon: "square.and.arrow.up", label: L("Condividi", "Share"), onPress: share },
-          { icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Elimina scheda", "Delete plan"), icon: "trash", destructive: true, onPress: remove }] },
+          { icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: routine ? L("Elimina routine", "Delete routine") : L("Elimina scheda", "Delete plan"), icon: "trash", destructive: true, onPress: remove }] },
         ]}
       />
       <FlatList
@@ -94,16 +96,18 @@ export default function PlanScreen() {
           <View>
             <View className="px-margin">
               <TextInput
-                accessibilityLabel={L("Nome della scheda", "Plan name")}
+                accessibilityLabel={routine ? L("Nome della routine", "Routine name") : L("Nome della scheda", "Plan name")}
                 value={plan.name}
                 onChangeText={(name) => updatePlan(plan.id, (p) => ({ ...p, name }))}
-                placeholder={L("Nome della scheda", "Plan name")}
+                placeholder={routine ? L("Nome della routine", "Routine name") : L("Nome della scheda", "Plan name")}
                 placeholderTextColor={c.mutedForeground}
                 style={{ fontFamily: display.bold, fontSize: 34, color: c.foreground, minHeight: 48, paddingVertical: 0 }}
               />
               {plan.from ? <Text variant="caption" className="mb-stack">{L(`Dal trainer ${plan.from.name || "—"}`, `From trainer ${plan.from.name || "—"}`)}</Text> : null}
-              <Input value={plan.note ?? ""} onChangeText={(note) => updatePlan(plan.id, (p) => ({ ...p, note }))} placeholder={L("Note della scheda", "Plan notes")} multiline />
+              <Input value={plan.note ?? ""} onChangeText={(note) => updatePlan(plan.id, (p) => ({ ...p, note }))} placeholder={routine ? L("Note", "Notes") : L("Note della scheda", "Plan notes")} multiline />
             </View>
+            {routine ? <View className="pt-inset" /> : (
+            <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-stack px-margin pt-inset pb-item">
               {plan.days.map((d) => (
                 <Chip key={d.id} label={d.name || "—"} selected={d.id === day?.id} onPress={() => setDayId(d.id)} />
@@ -120,11 +124,13 @@ export default function PlanScreen() {
                 ) : null}
               </View>
             ) : null}
+            </>
+            )}
           </View>
         }
         ListEmptyComponent={
           <View className="px-margin">
-            <Text variant="caption">{L("Nessun esercizio in questo giorno.", "No exercises in this day yet.")}</Text>
+            <Text variant="caption">{routine ? L("Nessun esercizio in questa routine.", "No exercises in this routine yet.") : L("Nessun esercizio in questo giorno.", "No exercises in this day yet.")}</Text>
           </View>
         }
         renderItem={({ item, index }) => (
@@ -192,7 +198,11 @@ export default function PlanScreen() {
       <View className="border-t-hairline border-border bg-background px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
         <View style={readable} className="flex-row gap-item">
           <View className="flex-1">
-            <BigButton tone="quiet" label={L("Condividi", "Share")} onPress={share} />
+            {routine ? (
+              <BigButton tone="quiet" label={L("Calendario", "Calendar")} onPress={() => router.push(`/calendar?routine=${plan.id}`)} />
+            ) : (
+              <BigButton tone="quiet" label={L("Condividi", "Share")} onPress={share} />
+            )}
           </View>
           <View className="flex-1">
             <BigButton label={L("Inizia", "Start")} disabled={!day || day.items.length === 0} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />

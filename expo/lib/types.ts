@@ -36,6 +36,8 @@ export interface Plan {
   updatedAt: number;
   /** Set on a plan received from a trainer. */
   from?: { id: string; name: string };
+  /** A routine: one saved workout, kept as a plan with a single day. */
+  routine?: boolean;
   sample?: boolean;
 }
 
@@ -70,6 +72,8 @@ export interface Settings {
   remindOn: boolean;
   remindDays: number;
   lastSentAt: number;
+  /** Off: only body weight is tracked. On: body fat and girths too. */
+  allMeasures: boolean;
 }
 
 export interface AppState {
@@ -82,6 +86,8 @@ export interface AppState {
   measures: Measure[];
   customExercises: Exercise[];
   clients: Client[];
+  /** Routine planned per day: local date key ("2026-12-31") to the routine's plan id. */
+  schedule: Record<string, string>;
   settings: Settings;
   hasSample: boolean;
 }
