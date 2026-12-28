@@ -6,7 +6,7 @@ import { buildReport, importPlan, mergeReport, planImportStatus, planToPayload }
 
 const base = (userId: string, name: string): AppState => ({
   v: 1, plans: [], sessions: [], active: null, restUntil: null, measures: [], customExercises: [], clients: [], schedule: {}, hasSample: false,
-  settings: { lang: "it", restOn: true, restSec: 90, name, userId, baseUrl: "", remindOn: false, remindDays: 7, lastSentAt: 0, allMeasures: false },
+  settings: { lang: "it", restOn: true, restSec: 90, name, userId, baseUrl: "", remindOn: false, remindDays: 7, lastSentAt: 0, allMeasures: false, ptOn: false },
 });
 
 const plan: Plan = {
@@ -84,6 +84,42 @@ describe("share links", () => {
     const b = buildReport({ ...base("c2", "Pippin"), sessions: [workout("s9", 5000)] }, 0, 6000);
     const t = mergeReport(mergeReport(base("t1", "Luca"), a).state, b).state;
     expect(t.clients.map((c) => [c.name, c.sessions.length])).toEqual([["Merry", 1], ["Pippin", 1]]);
+  });
+
+  test("workouts land on the client the trainer added by name, matched by the plan written for them", () => {
+    const trainer: AppState = {
+      ...base("t1", "Luca"),
+      plans: [{ ...plan, clientId: "local-mario" }],
+      clients: [
+        { id: "local-mario", name: "Mario", sessions: [], lastReceived: 0, local: true },
+        { id: "local-anna", name: "Anna", sessions: [], lastReceived: 0, local: true },
+      ],
+    };
+    const report = buildReport({ ...base("c7", "Super Mario"), sessions: [workout("s1", 5000)] }, 0, 6000);
+    const first = mergeReport(trainer, report);
+    expect(first.clientId).toBe("local-mario");
+    expect(first.state.clients).toHaveLength(2);
+    expect(first.state.clients[0]).toMatchObject({ id: "local-mario", name: "Mario", senderId: "c7" });
+    // Later reports, even without that plan, keep going to Mario.
+    const later = buildReport({ ...base("c7", "Super Mario"), sessions: [{ ...workout("s2", 8000), planShareId: undefined }] }, 6000, 9000);
+    const second = mergeReport(first.state, later);
+    expect(second.state.clients).toHaveLength(2);
+    expect(second.state.clients[0].sessions).toHaveLength(2);
+  });
+
+  test("a client added by name is matched by name; an unknown sender becomes a new client", () => {
+    const trainer: AppState = { ...base("t1", "Luca"), clients: [{ id: "local-mario", name: "Mario", sessions: [], lastReceived: 0, local: true }] };
+    const mario = buildReport({ ...base("c7", "mario "), sessions: [workout("s1", 5000)] }, 0, 6000);
+    const pippin = buildReport({ ...base("c8", "Pippin"), sessions: [workout("s9", 5000)] }, 0, 6000);
+    const t = mergeReport(mergeReport(trainer, mario).state, pippin).state;
+    expect(t.clients.map((c) => [c.id, c.name, c.sessions.length])).toEqual([["local-mario", "Mario", 1], ["c8", "Pippin", 1]]);
+  });
+
+  test("the trainer's copy of a client's plan stays that client's when its own link is opened again", () => {
+    const trainer: AppState = { ...base("t1", "Luca"), plans: [{ ...plan, clientId: "local-mario" }] };
+    const back = importPlan(trainer, planToPayload({ ...plan, updatedAt: 2000 }, trainer));
+    expect(back.plans).toHaveLength(1);
+    expect(back.plans[0].clientId).toBe("local-mario");
   });
 
   test("garbage is refused, a bare code and a ?d= link are accepted", () => {

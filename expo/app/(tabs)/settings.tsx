@@ -64,10 +64,19 @@ export default function SettingsScreen() {
         ) : null}
       </View>
 
-      <SectionTitle className="mb-stack">{L("Trainer", "Trainer")}</SectionTitle>
+      <SectionTitle className="mb-stack">{L("Personal trainer", "Personal trainer")}</SectionTitle>
+      <View className="mb-group px-margin">
+        <Toggle
+          label={L("Sezione PT", "PT section")}
+          detail={L("Per chi segue altre persone: aggiunge in basso la sezione PT, con i clienti, le schede che prepari per loro e i loro progressi", "For those who coach others: adds the PT section to the bottom bar, with your clients, the plans you write for them and their progress")}
+          value={s.ptOn}
+          onChange={(ptOn) => updateSettings({ ptOn })}
+        />
+      </View>
+
+      <SectionTitle className="mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
       <Group className="mb-item">
         <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${toSend} allenamenti dall'ultimo invio`, `${toSend} workouts since the last send`) : L("Niente di nuovo da inviare", "Nothing new to send")} onPress={send} chevron />
-        <Row title={L("Clienti", "Clients")} detail={L("Storico e progressi di chi segui", "History and progress of the people you coach")} onPress={() => router.push("/clients")} chevron />
         <Row title={L("Importa da link o file", "Import from a link or file")} onPress={() => router.push("/import")} chevron last />
       </Group>
       <View className="mb-group gap-item px-margin">

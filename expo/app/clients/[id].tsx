@@ -3,14 +3,14 @@ import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProgressBlocks } from "@/components/app/ProgressBlocks";
-import { Figure, Row, SectionTitle } from "@/components/app/ui";
+import { BigButton, Figure, Group, Row, SectionTitle } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { daysAgo, fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
-import { removeClient, renameClient, setState, useStore } from "@/lib/store";
+import { addPlan, removeClient, renameClient, setState, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
 
 export default function ClientScreen() {
@@ -21,11 +21,13 @@ export default function ClientScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const client = useStore((s) => s.clients.find((x) => x.id === id));
+  const all = useStore((s) => s.plans);
+  const plans = all.filter((p) => p.clientId === id);
   if (!client) {
     return (
       <View className="flex-1 bg-background">
         <Stack.Screen options={{ title: "" }} />
-        <EmptyState title={L("Cliente non trovato", "Client not found")} action={{ label: L("Tutti i clienti", "All clients"), onPress: () => router.replace("/clients") }} />
+        <EmptyState title={L("Cliente non trovato", "Client not found")} action={{ label: L("Tutti i clienti", "All clients"), onPress: () => router.replace("/pt") }} />
       </View>
     );
   }
@@ -43,7 +45,7 @@ export default function ClientScreen() {
             onPress: () => {
               removeClient(client.id);
               router.back();
-              toast.show({ message: L("Cliente eliminato", "Client deleted"), action: { label: L("Annulla", "Undo"), onPress: () => setState((s) => ({ ...s, clients: [...s.clients, client] })) } });
+              toast.show({ message: L("Cliente eliminato", "Client deleted"), action: { label: L("Annulla", "Undo"), onPress: () => setState((s) => ({ ...s, clients: [...s.clients, client], plans: [...plans, ...s.plans] })) } });
             },
           }],
         }]}
@@ -61,14 +63,48 @@ export default function ClientScreen() {
                 accessibilityLabel={L("Nome del cliente", "Client name")}
                 value={client.name}
                 onChangeText={(name) => renameClient(client.id, name)}
+                autoFocus={!client.name}
                 placeholder={L("Nome del cliente", "Client name")}
                 placeholderTextColor={c.mutedForeground}
                 style={{ fontFamily: display.bold, fontSize: 40, color: c.foreground, minHeight: 52, paddingVertical: 0 }}
               />
-              <Text variant="caption">{L("Ultimo invio", "Last sent")}: {daysAgo(client.lastReceived, Date.now(), lang)}</Text>
+              <Text variant="caption">
+                {client.lastReceived ? `${L("Ultimo invio", "Last sent")}: ${daysAgo(client.lastReceived, Date.now(), lang)}` : L("Non ha ancora inviato allenamenti.", "Hasn't sent any workouts yet.")}
+              </Text>
             </View>
-            <ProgressBlocks sessions={client.sessions} client={client.id} />
-            <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
+
+            <SectionTitle className="mb-stack">{L("Schede", "Plans")}</SectionTitle>
+            {plans.length > 0 ? (
+              <Group className="mb-item">
+                {plans.map((p, i) => {
+                  const n = p.days.reduce((a, d) => a + d.items.length, 0);
+                  return (
+                    <Row
+                      key={p.id}
+                      title={p.name || L("Scheda senza nome", "Untitled plan")}
+                      detail={L(`${p.days.length} ${p.days.length === 1 ? "giorno" : "giorni"} · ${n} esercizi · modificata ${fmtDate(p.updatedAt, lang)}`, `${p.days.length} ${p.days.length === 1 ? "day" : "days"} · ${n} exercises · edited ${fmtDate(p.updatedAt, lang)}`)}
+                      onPress={() => router.push(`/plan/${p.id}`)}
+                      chevron
+                      last={i === plans.length - 1}
+                    />
+                  );
+                })}
+              </Group>
+            ) : (
+              <View className="mb-item px-margin">
+                <Text variant="caption">{L("Prepara una scheda e mandala con il link: resta qui, separata dalle tue.", "Write a plan and send it with the link: it stays here, apart from your own.")}</Text>
+              </View>
+            )}
+            <View className="mb-group px-margin">
+              <BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={client.name ? L(`Nuova scheda per ${client.name}`, `New plan for ${client.name}`) : L("Nuova scheda", "New plan")} onPress={() => router.push(`/plan/${addPlan(L("Nuova scheda", "New plan"), false, client.id).id}`)} />
+            </View>
+
+            {client.sessions.length > 0 ? (
+              <>
+                <ProgressBlocks sessions={client.sessions} client={client.id} />
+                <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
+              </>
+            ) : null}
           </View>
         }
         renderItem={({ item, index }) => (

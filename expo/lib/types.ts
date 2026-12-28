@@ -38,6 +38,8 @@ export interface Plan {
   from?: { id: string; name: string };
   /** A routine: one saved workout, kept as a plan with a single day. */
   routine?: boolean;
+  /** A plan the trainer writes for this client: kept out of the trainer's own Training, Home and calendar. */
+  clientId?: string;
   sample?: boolean;
 }
 
@@ -63,7 +65,17 @@ export type Measure = { id: string; date: number; sample?: boolean } & Partial<R
 /** A workout put on a day: a routine (`planId`), a day of a plan (`planId` + `dayId`), or a free workout (neither). */
 export interface Slot { planId?: string; dayId?: string }
 
-export interface Client { id: string; name: string; sessions: Session[]; lastReceived: number }
+export interface Client {
+  id: string;
+  name: string;
+  sessions: Session[];
+  /** 0 until the first workouts arrive. */
+  lastReceived: number;
+  /** Added by the trainer by name, before anything arrived from that person. */
+  local?: boolean;
+  /** The sender's own id, once their first workouts were filed under a client added by name. */
+  senderId?: string;
+}
 
 export interface Settings {
   lang: "auto" | "it" | "en";
@@ -77,6 +89,8 @@ export interface Settings {
   lastSentAt: number;
   /** Off: only body weight is tracked. On: body fat and girths too. */
   allMeasures: boolean;
+  /** Shows the PT section: clients, their plans and the workouts they send back. */
+  ptOn: boolean;
 }
 
 export interface AppState {

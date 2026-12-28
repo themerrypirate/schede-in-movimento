@@ -48,6 +48,7 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
     note: payload.p.no,
     updatedAt: payload.p.u,
     ...(payload.p.r ? { routine: true } : {}),
+    ...(existing?.clientId ? { clientId: existing.clientId } : {}),
     from: mine ? undefined : { id: payload.tr.id, name: payload.tr.n },
     days: payload.p.d.map((d) => ({
       id: d.id,
@@ -104,9 +105,25 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings">, sinc
 
 export interface ReportResult { state: AppState; clientId: string; added: number; duplicates: number }
 
+/**
+ * The client a report belongs to: the one who sent before, else a client the trainer added by name
+ * who has not sent yet and either got one of the plans trained here or carries the sender's name.
+ */
+export function clientFor(state: Pick<AppState, "clients" | "plans">, payload: ReportPayload): Client | undefined {
+  const known = state.clients.find((c) => c.id === payload.c.id || c.senderId === payload.c.id);
+  if (known) return known;
+  const waiting = state.clients.filter((c) => c.local && !c.senderId);
+  const trained = new Set(payload.s.map((s) => s.ps).filter(Boolean));
+  const byPlan = waiting.filter((c) => state.plans.some((p) => p.clientId === c.id && trained.has(p.shareId)));
+  if (byPlan.length === 1) return byPlan[0];
+  const name = payload.c.n.trim().toLowerCase();
+  const byName = name ? waiting.filter((c) => c.name.trim().toLowerCase() === name) : [];
+  return byName.length === 1 ? byName[0] : undefined;
+}
+
 /** Files the workouts under the client who sent them; a workout already there is skipped. */
 export function mergeReport(state: AppState, payload: ReportPayload): ReportResult {
-  const existing = state.clients.find((c) => c.id === payload.c.id);
+  const existing = clientFor(state, payload);
   const have = new Set(existing?.sessions.map((s) => s.id));
   const fresh: Session[] = [];
   let duplicates = 0;
@@ -131,8 +148,11 @@ export function mergeReport(state: AppState, payload: ReportPayload): ReportResu
     });
   }
   const client: Client = {
-    id: payload.c.id,
-    name: payload.c.n || existing?.name || "",
+    ...existing,
+    id: existing?.id ?? payload.c.id,
+    ...(existing && existing.id !== payload.c.id ? { senderId: payload.c.id } : {}),
+    // The name the trainer gave stays; the sender's fills an empty one.
+    name: existing?.name || payload.c.n || "",
     sessions: [...(existing?.sessions ?? []), ...fresh].sort((a, b) => b.start - a.start),
     lastReceived: Math.max(existing?.lastReceived ?? 0, payload.at),
   };

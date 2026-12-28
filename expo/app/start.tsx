@@ -5,14 +5,14 @@ import { Group, Page, Row, SectionTitle } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { useL, useLang } from "@/lib/i18n";
 import { dayKey, nextDay } from "@/lib/stats";
-import { addPlan, setSchedule, startSession, useStore } from "@/lib/store";
+import { addPlan, myPlans, setSchedule, startSession, useStore } from "@/lib/store";
 import type { Plan, PlanDay } from "@/lib/types";
 
 /** Where a workout begins: from a routine, from a day of a plan, or free. */
 export default function StartScreen() {
   const L = useL();
   const lang = useLang();
-  const plans = useStore((s) => s.plans);
+  const plans = useStore(myPlans);
   const sessions = useStore((s) => s.sessions);
   const schedule = useStore((s) => s.schedule);
   const today = dayKey(Date.now());

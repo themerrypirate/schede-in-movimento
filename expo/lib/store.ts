@@ -6,7 +6,7 @@ import { findExercise } from "./exercises";
 import { newId } from "./id";
 import { sampleData } from "./sample";
 import { lastSets } from "./stats";
-import type { AppState, Exercise, Measure, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
+import type { AppState, Client, Exercise, Measure, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
 
@@ -33,6 +33,7 @@ function fresh(): AppState {
       remindDays: 7,
       lastSentAt: 0,
       allMeasures: false,
+      ptOn: false,
     },
   };
 }
@@ -74,7 +75,9 @@ export async function hydrate(): Promise<void> {
       const schedule = Object.fromEntries(
         Object.entries((saved.schedule ?? {}) as Record<string, Slot | string>).map(([k, v]) => [k, typeof v === "string" ? { planId: v } : v]),
       );
-      state = { ...base, ...saved, schedule, settings: { ...base.settings, ...saved.settings } };
+      // Saved before the PT section existed: whoever already has clients keeps seeing them.
+      const ptOn = saved.settings?.ptOn ?? (saved.clients?.length ?? 0) > 0;
+      state = { ...base, ...saved, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
     } else {
       // First launch: examples, so every screen has something to show. One tap clears them.
       state = { ...state, ...sampleData(Date.now()), hasSample: true };
@@ -94,6 +97,16 @@ function subscribe(l: () => void) {
 
 export function useStore<T>(selector: (s: AppState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state), () => selector(state));
+}
+let ownFrom: Plan[] | null = null;
+let own: Plan[] = [];
+/** The plans and routines the person trains with: those written for a client are left out. Same array until the plans change. */
+export function myPlans(s: AppState): Plan[] {
+  if (s.plans !== ownFrom) {
+    ownFrom = s.plans;
+    own = s.plans.some((p) => p.clientId) ? s.plans.filter((p) => !p.clientId) : s.plans;
+  }
+  return own;
 }
 export function useReady(): boolean {
   return useSyncExternalStore(subscribe, () => ready, () => ready);
@@ -115,8 +128,8 @@ export function clearSample() {
 }
 
 // ---- plans
-export function addPlan(name: string, routine = false): Plan {
-  const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now(), ...(routine ? { routine: true } : {}) };
+export function addPlan(name: string, routine = false, clientId?: string): Plan {
+  const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now(), ...(routine ? { routine: true } : {}), ...(clientId ? { clientId } : {}) };
   setState((s) => ({ ...s, plans: [plan, ...s.plans] }));
   return plan;
 }
@@ -255,8 +268,14 @@ export function removeMeasure(id: string) {
 }
 
 // ---- clients
+export function addClient(name: string): Client {
+  const client: Client = { id: newId(), name, sessions: [], lastReceived: 0, local: true };
+  setState((s) => ({ ...s, clients: [...s.clients, client] }));
+  return client;
+}
+/** Removes the client and the plans written for them. */
 export function removeClient(id: string) {
-  setState((s) => ({ ...s, clients: s.clients.filter((c) => c.id !== id) }));
+  setState((s) => ({ ...s, clients: s.clients.filter((c) => c.id !== id), plans: s.plans.filter((p) => p.clientId !== id) }));
 }
 export function renameClient(id: string, name: string) {
   setState((s) => ({ ...s, clients: s.clients.map((c) => (c.id === id ? { ...c, name } : c)) }));

@@ -29,6 +29,7 @@ export default function PlanScreen() {
   const toast = useToast();
   const ex = useExercises();
   const plan = useStore((s) => s.plans.find((p) => p.id === id));
+  const owner = useStore((s) => (plan?.clientId ? s.clients.find((x) => x.id === plan.clientId) : undefined));
   const [dayId, setDayId] = useState<string | null>(dayParam ?? null);
 
   if (!plan) {
@@ -79,7 +80,7 @@ export default function PlanScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
-      <Stack.Screen options={{ title: routine ? "Routine" : L("Scheda", "Plan") }} />
+      <Stack.Screen options={{ title: routine ? "Routine" : owner ? L(`Scheda per ${owner.name || "il cliente"}`, `Plan for ${owner.name || "the client"}`) : L("Scheda", "Plan") }} />
       <HeaderActions
         actions={[
           { icon: "square.and.arrow.up", label: L("Condividi", "Share"), onPress: share },
@@ -197,6 +198,12 @@ export default function PlanScreen() {
       />
       <View className="border-t-hairline border-border bg-background px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
         <View style={readable} className="flex-row gap-item">
+          {plan.clientId ? (
+            <View className="flex-1">
+              <BigButton label={owner?.name ? L(`Condividi con ${owner.name}`, `Share with ${owner.name}`) : L("Condividi", "Share")} onPress={share} />
+            </View>
+          ) : (
+          <>
           <View className="flex-1">
             {routine ? (
               <BigButton tone="quiet" label={L("Calendario", "Calendar")} onPress={() => router.push(`/calendar?routine=${plan.id}`)} />
@@ -207,6 +214,8 @@ export default function PlanScreen() {
           <View className="flex-1">
             <BigButton label={L("Inizia", "Start")} disabled={!day || day.items.length === 0} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
           </View>
+          </>
+          )}
         </View>
       </View>
     </KeyboardAvoidingView>

@@ -12,7 +12,7 @@ import { useToast } from "@/components/ui/Toast";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { dayKey, keyToTime, resolveSlot, sameSlot, sessionMinutes } from "@/lib/stats";
-import { addPlan, setSchedule, useStore } from "@/lib/store";
+import { addPlan, myPlans, setSchedule, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Slot } from "@/lib/types";
@@ -27,7 +27,7 @@ export default function CalendarScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const plans = useStore((s) => s.plans);
+  const plans = useStore(myPlans);
   const sessions = useStore((s) => s.sessions);
   const schedule = useStore((s) => s.schedule);
   const now = new Date();

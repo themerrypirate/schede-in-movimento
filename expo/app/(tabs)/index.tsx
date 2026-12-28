@@ -11,7 +11,7 @@ import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
 import { DAY, dayKey, plannedFor, resolveSlot, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
-import { clearSample, startSession, useStore } from "@/lib/store";
+import { clearSample, myPlans, startSession, useStore } from "@/lib/store";
 import { display, useThemeColors } from "@/lib/theme";
 
 export default function HomeScreen() {
@@ -20,12 +20,11 @@ export default function HomeScreen() {
   const c = useThemeColors();
   const pad = useTabInsets();
   const toast = useToast();
-  const plans = useStore((s) => s.plans);
+  const plans = useStore(myPlans);
   const sessions = useStore((s) => s.sessions);
   const schedule = useStore((s) => s.schedule);
   const active = useStore((s) => s.active);
   const hasSample = useStore((s) => s.hasSample);
-  const clients = useStore((s) => s.clients);
   const settings = useStore((s) => s.settings);
   const now = Date.now();
 
@@ -78,7 +77,6 @@ export default function HomeScreen() {
         right={
           <View className="flex-row">
             <IconButton icon="calendar" label={L("Calendario", "Calendar")} onPress={() => router.push("/calendar")} />
-            <IconButton icon="person.2" label={L("Clienti", "Clients")} onPress={() => router.push("/clients")} />
           </View>
         }
       >
@@ -192,14 +190,6 @@ export default function HomeScreen() {
         </>
       ) : null}
 
-      {clients.length > 0 ? (
-        <>
-          <SectionTitle className="mt-group mb-stack">{L("Clienti", "Clients")}</SectionTitle>
-          <Group>
-            <Row title={L(`${clients.length} persone seguite`, `${clients.length} people you coach`)} onPress={() => router.push("/clients")} chevron last />
-          </Group>
-        </>
-      ) : null}
 
       {hasSample ? (
         <View className="mt-group flex-row items-center gap-item px-margin">

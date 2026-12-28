@@ -11,7 +11,7 @@ import { useExercises } from "@/lib/hooks";
 import { EQUIP_NAMES, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { keyToTime, nextPlannedDay } from "@/lib/stats";
-import { addPlan, useStore } from "@/lib/store";
+import { addPlan, myPlans, useStore } from "@/lib/store";
 import type { Exercise, MuscleId, Plan } from "@/lib/types";
 
 type Part = "routines" | "plans" | "exercises";
@@ -26,7 +26,7 @@ export default function RoutineScreen() {
   const lang = useLang();
   const pad = useTabInsets();
   const ex = useExercises();
-  const plans = useStore((s) => s.plans);
+  const plans = useStore(myPlans);
   const schedule = useStore((s) => s.schedule);
   const [part, setPart] = useState<Part>("routines");
   const [q, setQ] = useState("");

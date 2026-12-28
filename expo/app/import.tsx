@@ -151,7 +151,7 @@ export default function ImportScreen() {
           label={fresh === 0 ? L("Apri il cliente", "Open the client") : L(android ? "Aggiungi qui nel browser" : "Aggiungi al cliente", android ? "Add here in the browser" : "Add to client")}
           onPress={() => {
             const r = mergeReport(getState(), payload);
-            setState(r.state);
+            setState({ ...r.state, settings: { ...r.state.settings, ptOn: true } });
             if (r.added > 0) toast.show({ message: L(`${r.added} allenamenti aggiunti`, `${r.added} workouts added`) });
             router.replace(`/clients/${r.clientId}`);
           }}
