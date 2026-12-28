@@ -4,6 +4,7 @@ import { FlatList, View } from "react-native";
 
 import { BodyMap } from "@/components/app/BodyMap";
 import { LineChart } from "@/components/app/LineChart";
+import { PhotoThumb } from "@/components/app/Photos";
 import { ProgressBlocks } from "@/components/app/ProgressBlocks";
 import { RadarChart } from "@/components/app/RadarChart";
 import { BigButton, Disclosure, Figure, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
@@ -27,6 +28,7 @@ export default function ProgressScreen() {
   const ex = useExercises();
   const sessions = useStore((s) => s.sessions);
   const measures = useStore((s) => s.measures);
+  const photos = useStore((s) => s.photos);
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>("30");
   const days = Number(period);
   const [history, setHistory] = useState(false);
@@ -128,6 +130,24 @@ export default function ProgressScreen() {
               <View className="mt-inset">
                 <BigButton tone="quiet" label={weights.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi il peso", "Add your weight")} onPress={() => router.push("/measures")} />
               </View>
+            </View>
+          </Disclosure>
+
+          <Disclosure className="mt-group" title={L("Foto", "Photos")} summary={photos.length ? `${photos.length}` : undefined}>
+            <View className="px-margin">
+              {photos.length ? (
+                <View className="mb-inset flex-row gap-stack">
+                  {photos.slice(0, 3).map((p) => (
+                    <View key={p.id} className="flex-1">
+                      <PhotoThumb photo={p} lang={lang} onPress={() => router.push(`/photo/${p.id}`)} />
+                    </View>
+                  ))}
+                  {photos.length < 3 ? Array.from({ length: 3 - photos.length }, (_, i) => <View key={i} className="flex-1" />) : null}
+                </View>
+              ) : (
+                <Text variant="caption" className="mb-inset">{L("Una foto ogni tanto mostra i cambiamenti che la bilancia non dice. Restano su questo dispositivo.", "A photo now and then shows the changes the scale doesn't. They stay on this device.")}</Text>
+              )}
+              <BigButton tone="quiet" label={photos.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi una foto", "Add a photo")} onPress={() => router.push("/photos")} />
             </View>
           </Disclosure>
 

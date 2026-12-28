@@ -5,9 +5,10 @@ import { trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
 import { findExercise } from "./exercises";
 import { newId } from "./id";
+import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
 import { lastSets } from "./stats";
-import type { AppState, Client, Exercise, Measure, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
+import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
 
@@ -22,6 +23,7 @@ function fresh(): AppState {
     customExercises: [],
     clients: [],
     schedule: {},
+    photos: [],
     hasSample: false,
     settings: {
       lang: "auto",
@@ -35,6 +37,7 @@ function fresh(): AppState {
       lastSentAt: 0,
       allMeasures: false,
       ptOn: false,
+      passOn: false,
     },
   };
 }
@@ -93,6 +96,8 @@ export async function hydrate(): Promise<void> {
   ready = true;
   emit();
   persist();
+  // Pictures whose photo or pass was removed (and not brought back with Undo) go now.
+  sweepPhotos([...state.photos.map((p) => p.file), ...(state.pass ? [state.pass] : [])]).catch(() => {});
 }
 
 function subscribe(l: () => void) {
@@ -271,6 +276,22 @@ export function saveMeasure(m: Omit<Measure, "id"> & { id?: string }) {
 }
 export function removeMeasure(id: string) {
   setState((s) => ({ ...s, measures: s.measures.filter((m) => m.id !== id) }));
+}
+
+// ---- photos and gym pass
+export function addPhoto(file: string): Photo {
+  const photo: Photo = { id: newId(), date: Date.now(), file };
+  setState((s) => ({ ...s, photos: [photo, ...s.photos] }));
+  return photo;
+}
+export function removePhoto(id: string) {
+  setState((s) => ({ ...s, photos: s.photos.filter((p) => p.id !== id) }));
+}
+export function restorePhoto(photo: Photo) {
+  setState((s) => ({ ...s, photos: [photo, ...s.photos.filter((p) => p.id !== photo.id)].sort((a, b) => b.date - a.date) }));
+}
+export function setPass(file: string | undefined) {
+  setState((s) => ({ ...s, pass: file }));
 }
 
 // ---- clients

@@ -76,6 +76,9 @@ export const MEASURE_KEYS = ["weight", "fat", "chest", "waist", "hips", "arm", "
 export type MeasureKey = (typeof MEASURE_KEYS)[number];
 export type Measure = { id: string; date: number; sample?: boolean } & Partial<Record<MeasureKey, number>>;
 
+/** A progress photo; the picture itself is kept by `lib/photos`, under `file`. */
+export interface Photo { id: string; date: number; file: string }
+
 /** A workout put on a day: a routine (`planId`), a day of a plan (`planId` + `dayId`), or a free workout (neither). */
 export interface Slot { planId?: string; dayId?: string }
 
@@ -107,6 +110,8 @@ export interface Settings {
   allMeasures: boolean;
   /** Shows the PT section: clients, their plans and the workouts they send back. */
   ptOn: boolean;
+  /** Shows the gym pass on Home. */
+  passOn: boolean;
 }
 
 export interface AppState {
@@ -121,6 +126,10 @@ export interface AppState {
   clients: Client[];
   /** The workout put on each day in the calendar, by local date key ("2026-12-31"). */
   schedule: Record<string, Slot>;
+  /** Progress photos, newest first. */
+  photos: Photo[];
+  /** The picture of the gym pass, as `lib/photos` keeps it. */
+  pass?: string;
   settings: Settings;
   hasSample: boolean;
   /** Example sets already added to this device, so each arrives once. */

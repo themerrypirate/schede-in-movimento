@@ -64,6 +64,16 @@ export default function SettingsScreen() {
         ) : null}
       </View>
 
+      <SectionTitle className="mb-stack">Home</SectionTitle>
+      <View className="mb-group px-margin">
+        <Toggle
+          label={L("Pass palestra", "Gym pass")}
+          detail={L("Aggiunge alla Home la foto della tessera o del codice d'ingresso, pronta da mostrare", "Adds a photo of your membership card or entry code to Home, ready to show")}
+          value={s.passOn}
+          onChange={(passOn) => updateSettings({ passOn })}
+        />
+      </View>
+
       <SectionTitle className="mb-stack">{L("Personal trainer", "Personal trainer")}</SectionTitle>
       <View className="mb-group px-margin">
         <Toggle
@@ -112,7 +122,7 @@ export default function SettingsScreen() {
       ) : null}
 
       <View className="px-margin">
-        <Text variant="caption">{L("Nessun account, nessun server: schede, allenamenti e misure restano su questo dispositivo.", "No account, no server: plans, workouts and measurements stay on this device.")}</Text>
+        <Text variant="caption">{L("Nessun account, nessun server: schede, allenamenti, misure e foto restano su questo dispositivo.", "No account, no server: plans, workouts, measurements and photos stay on this device.")}</Text>
       </View>
     </ScrollView>
     </KeyboardAvoidingView>

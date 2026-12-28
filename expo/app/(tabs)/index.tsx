@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { Pressable, ScrollView, Text as RNText, View } from "react-native";
 
 import { LiveTime } from "@/components/native";
@@ -12,6 +13,7 @@ import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
 import { DAY, dayKey, plannedFor, resolveSlot, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { clearSample, myPlans, startSession, useStore } from "@/lib/store";
+import { symbolProps } from "@/lib/symbols";
 import { display, useThemeColors } from "@/lib/theme";
 
 export default function HomeScreen() {
@@ -26,6 +28,7 @@ export default function HomeScreen() {
   const active = useStore((s) => s.active);
   const hasSample = useStore((s) => s.hasSample);
   const settings = useStore((s) => s.settings);
+  const pass = useStore((s) => s.pass);
   const now = Date.now();
 
   // What is up today: the routine put on today in the calendar, else the next day of the plan used last.
@@ -173,6 +176,19 @@ export default function HomeScreen() {
         <Pressable accessibilityRole="button" className="mt-stack min-h-[44px] items-center justify-center active:opacity-60" onPress={() => router.push("/start")}>
           <Text className="font-medium text-muted-foreground">{L("Altro allenamento: routine, scheda o libero", "Another workout: routine, plan or free")}</Text>
         </Pressable>
+      ) : null}
+
+      {settings.passOn ? (
+        <Group className="mt-group">
+          <Row
+            left={<SymbolView {...symbolProps("qrcode")} size={24} tintColor={c.foreground} />}
+            title={L("Pass palestra", "Gym pass")}
+            detail={pass ? L("Tocca per mostrarlo all'ingresso", "Tap to show it at the entrance") : L("Aggiungi la foto della tessera o del codice", "Add a photo of your card or code")}
+            onPress={() => router.push("/pass")}
+            chevron
+            last
+          />
+        </Group>
       ) : null}
 
       {toSend > 0 && (hasTrainer || overdue) ? (

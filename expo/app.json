@@ -29,7 +29,15 @@
       "expo-web-browser",
       "expo-image",
       "expo-font",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Scatta le foto dei tuoi progressi e del pass della palestra. Restano su questo dispositivo.",
+          "photosPermission": "Scegli dalla galleria le foto dei tuoi progressi e del pass della palestra. Restano su questo dispositivo.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "android": {
       "package": "app.schedeinmovimento.x59r8w"
