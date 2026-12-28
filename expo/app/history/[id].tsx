@@ -1,0 +1,114 @@
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { ScrollView, Text as RNText, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { BigButton, Figure, Page } from "@/components/app/ui";
+import { EmptyState, HeaderActions } from "@/components/native";
+import { Text } from "@/components/ui/Text";
+import { useToast } from "@/components/ui/Toast";
+import { useExercises } from "@/lib/hooks";
+import { fmtDate, useL, useLang } from "@/lib/i18n";
+import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
+import { removeSession, restoreSession, useStore } from "@/lib/store";
+import { display } from "@/lib/theme";
+
+export default function HistoryScreen() {
+  const { id, client, done } = useLocalSearchParams<{ id: string; client?: string; done?: string }>();
+  const L = useL();
+  const lang = useLang();
+  const toast = useToast();
+  const ex = useExercises();
+  useSafeAreaInsets();
+  const own = useStore((s) => s.sessions);
+  const clientRow = useStore((s) => s.clients.find((c) => c.id === client));
+  const all = client ? clientRow?.sessions ?? [] : own;
+  const session = all.find((s) => s.id === id);
+
+  if (!session) {
+    return (
+      <View className="flex-1 bg-background">
+        <Stack.Screen options={{ title: "" }} />
+        <EmptyState title={L("Allenamento non trovato", "Workout not found")} action={{ label: L("Torna a Oggi", "Back to Today"), onPress: () => router.replace("/") }} />
+      </View>
+    );
+  }
+
+  // A record: the heaviest set of an exercise beats every earlier workout.
+  const records = session.entries.filter((e) => {
+    const top = Math.max(0, ...e.sets.filter((x) => x.done).map((x) => x.w));
+    const before = all.filter((s) => s.start < session.start).flatMap((s) => s.entries.filter((x) => x.exId === e.exId).flatMap((x) => x.sets.filter((y) => y.done).map((y) => y.w)));
+    return top > 0 && before.length > 0 && top > Math.max(...before);
+  });
+
+  return (
+    <Page footer={done ? <BigButton label={L("Fatto", "Done")} onPress={() => router.replace("/")} /> : undefined}>
+      <Stack.Screen options={{ title: clientRow ? clientRow.name : done ? "" : L("Allenamento", "Workout") }} />
+      {!client && !done ? (
+        <HeaderActions
+          actions={[{
+            icon: "ellipsis.circle",
+            label: L("Altro", "More"),
+            menu: [{
+              label: L("Elimina allenamento", "Delete workout"),
+              icon: "trash",
+              destructive: true,
+              onPress: () => {
+                removeSession(session.id);
+                router.back();
+                toast.show({ message: L("Allenamento eliminato", "Workout deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restoreSession(session) } });
+              },
+            }],
+          }]}
+        />
+      ) : null}
+      <View className="px-margin">
+        {done ? (
+          <RNText className="text-primary" style={{ fontFamily: display.bold, fontSize: 56, lineHeight: 64, textTransform: "uppercase" }}>
+            {L("Fatto.", "Done.")}
+          </RNText>
+        ) : null}
+        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 30, lineHeight: 36 }}>
+          {session.title || L("Allenamento libero", "Free workout")}
+        </RNText>
+        <Text variant="caption" className="capitalize">{fmtDate(session.start, lang, true)}</Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-group px-margin pt-inset">
+        <View>
+          <Text variant="caption">{L("Volume", "Volume")}</Text>
+          <Figure value={fmtNum(sessionVolume(session))} unit="kg" size={40} />
+        </View>
+        <View>
+          <Text variant="caption">{L("Serie", "Sets")}</Text>
+          <Figure value={String(sessionSets(session))} size={40} />
+        </View>
+        <View>
+          <Text variant="caption">{L("Durata", "Time")}</Text>
+          <Figure value={String(sessionMinutes(session))} unit="min" size={40} />
+        </View>
+      </ScrollView>
+      {records.length > 0 ? (
+        <View className="mt-inset px-margin">
+          <Text className="font-semibold text-primary">{L("Nuovo record", "New record")}: {records.map((r) => ex.name(r.exId, r.exName)).join(", ")}</Text>
+        </View>
+      ) : null}
+      {session.note ? <View className="mt-inset px-margin"><Text>{session.note}</Text></View> : null}
+      <View className="mt-group px-margin">
+        {session.entries.map((e, i) => (
+          <View key={i} className="mb-inset">
+            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }}>{ex.name(e.exId, e.exName)}</RNText>
+            <View className="flex-row flex-wrap gap-x-inset gap-y-inline">
+              {e.sets.filter((x) => x.done).map((x, j) => (
+                <View key={j} className="flex-row items-baseline">
+                  <Figure value={fmtNum(x.w)} unit="kg" size={22} />
+                  <Text className="text-muted-foreground"> × </Text>
+                  <Figure value={String(x.r)} size={22} />
+                </View>
+              ))}
+            </View>
+            {e.note ? <Text variant="caption">{e.note}</Text> : null}
+          </View>
+        ))}
+      </View>
+    </Page>
+  );
+}

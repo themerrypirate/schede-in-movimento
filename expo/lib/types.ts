@@ -1,0 +1,87 @@
+export type MuscleId =
+  | "chest" | "back" | "shoulders" | "biceps" | "triceps" | "forearms"
+  | "abs" | "glutes" | "quads" | "hamstrings" | "calves";
+
+export type Equip = "barbell" | "dumbbell" | "machine" | "cable" | "body" | "other";
+
+export interface Exercise {
+  id: string;
+  /** Built-in exercises carry both names; a custom one only `name`. */
+  it?: string;
+  en?: string;
+  name?: string;
+  muscle: MuscleId;
+  second?: MuscleId[];
+  equip: Equip;
+  custom?: boolean;
+}
+
+export interface PlanItem {
+  id: string;
+  exId: string;
+  sets: number;
+  reps: string;
+  weight?: number;
+  rest?: number;
+  note?: string;
+}
+export interface PlanDay { id: string; name: string; items: PlanItem[] }
+export interface Plan {
+  id: string;
+  /** Stable across devices: the same shared plan keeps this id on every phone. */
+  shareId: string;
+  name: string;
+  note?: string;
+  days: PlanDay[];
+  updatedAt: number;
+  /** Set on a plan received from a trainer. */
+  from?: { id: string; name: string };
+  sample?: boolean;
+}
+
+export interface SetLog { w: number; r: number; done: boolean }
+export interface SessionEntry { exId: string; exName: string; note?: string; target?: string; rest?: number; sets: SetLog[] }
+export interface Session {
+  id: string;
+  title: string;
+  planId?: string;
+  planShareId?: string;
+  dayId?: string;
+  start: number;
+  end?: number;
+  note?: string;
+  entries: SessionEntry[];
+  sample?: boolean;
+}
+
+export const MEASURE_KEYS = ["weight", "fat", "chest", "waist", "hips", "arm", "thigh"] as const;
+export type MeasureKey = (typeof MEASURE_KEYS)[number];
+export type Measure = { id: string; date: number; sample?: boolean } & Partial<Record<MeasureKey, number>>;
+
+export interface Client { id: string; name: string; sessions: Session[]; lastReceived: number }
+
+export interface Settings {
+  lang: "auto" | "it" | "en";
+  restOn: boolean;
+  restSec: number;
+  name: string;
+  userId: string;
+  baseUrl: string;
+  remindOn: boolean;
+  remindDays: number;
+  lastSentAt: number;
+}
+
+export interface AppState {
+  v: 1;
+  plans: Plan[];
+  sessions: Session[];
+  active: Session | null;
+  /** Rest timer end, epoch ms; null when not resting. */
+  restUntil: number | null;
+  measures: Measure[];
+  customExercises: Exercise[];
+  clients: Client[];
+  settings: Settings;
+  hasSample: boolean;
+}

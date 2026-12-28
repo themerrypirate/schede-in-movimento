@@ -1,0 +1,34 @@
+import { useState } from "react";
+import { TextInput } from "react-native";
+
+import { fmtNum, parseNum } from "@/lib/stats";
+import { display, useThemeColors } from "@/lib/theme";
+
+/** A number typed the way people type it ("62,5"); empty shows as the placeholder dash. */
+export function NumField({ value, onChange, label, width = 76, dim }: { value: number; onChange: (n: number) => void; label: string; width?: number; dim?: boolean }) {
+  const c = useThemeColors();
+  const [text, setText] = useState("");
+  const [focused, setFocused] = useState(false);
+  const shown = focused ? text : value ? fmtNum(value) : "";
+  return (
+    <TextInput
+      accessibilityLabel={label}
+      value={shown}
+      placeholder="–"
+      placeholderTextColor={c.mutedForeground}
+      keyboardType="decimal-pad"
+      selectTextOnFocus
+      onFocus={() => {
+        setText(value ? fmtNum(value) : "");
+        setFocused(true);
+      }}
+      onBlur={() => setFocused(false)}
+      onChangeText={(t) => {
+        setText(t);
+        onChange(parseNum(t));
+      }}
+      className="rounded-control bg-input text-center"
+      style={{ width, minHeight: 44, paddingVertical: 4, fontFamily: display.bold, fontSize: 24, color: dim ? c.mutedForeground : c.foreground }}
+    />
+  );
+}

@@ -1,0 +1,70 @@
+import { newId } from "./id";
+import { DAY } from "./stats";
+import type { AppState, Measure, Plan, Session } from "./types";
+
+type Row = [exId: string, name: string, sets: number, reps: string, weight: number, rest: number];
+
+const A: Row[] = [
+  ["bench", "Panca piana", 4, "6-8", 60, 120],
+  ["row_bb", "Rematore bilanciere", 4, "8", 50, 120],
+  ["ohp_db", "Lento avanti manubri", 3, "10", 16, 90],
+  ["curl_db", "Curl manubri", 3, "12", 10, 60],
+  ["pushdown", "Push down ai cavi", 3, "12", 25, 60],
+];
+const B: Row[] = [
+  ["squat", "Squat", 4, "6-8", 80, 150],
+  ["rdl", "Stacco rumeno", 3, "10", 70, 120],
+  ["leg_press", "Leg press", 3, "12", 140, 90],
+  ["calf_stand", "Calf in piedi", 3, "15", 60, 60],
+  ["crunch_cable", "Crunch ai cavi", 3, "15", 30, 60],
+];
+
+/** Five weeks of believable workouts with an off day or two, so charts and history open with a past. */
+export function sampleData(now: number): Pick<AppState, "plans" | "sessions" | "measures"> {
+  const days = [A, B].map((rows, i) => ({
+    id: newId(),
+    name: i === 0 ? "A · Parte alta" : "B · Gambe",
+    items: rows.map(([exId, , sets, reps, weight, rest]) => ({ id: newId(), exId, sets, reps, weight, rest })),
+  }));
+  const plan: Plan = { id: newId(), shareId: newId(), name: "Forza A/B", note: "Scheda di esempio", days, updatedAt: now, sample: true };
+
+  const sessions: Session[] = [];
+  // Days ago, alternating A and B; a missed week in the middle.
+  const ago = [33, 31, 28, 26, 24, 19, 17, 12, 10, 7, 5, 2];
+  ago.forEach((d, n) => {
+    const which = n % 2;
+    const rows = which === 0 ? A : B;
+    const start = now - d * DAY - 3 * 3600_000;
+    const step = Math.floor(n / 2);
+    sessions.push({
+      id: newId(),
+      title: `Forza A/B · ${days[which].name}`,
+      planId: plan.id,
+      planShareId: plan.shareId,
+      dayId: days[which].id,
+      start,
+      end: start + (52 + (n % 3) * 6) * 60_000,
+      sample: true,
+      entries: rows.map(([exId, exName, sets, reps, weight]) => {
+        const inc = weight >= 50 ? 2.5 : 1;
+        const w = weight + inc * step - (n === 5 ? inc : 0);
+        const r = parseInt(reps, 10);
+        return {
+          exId,
+          exName,
+          sets: Array.from({ length: sets }, (_, i) => ({ w, r: Math.max(1, r - (i === sets - 1 ? 1 : 0)), done: true })),
+        };
+      }),
+    });
+  });
+
+  const measures: Measure[] = [35, 28, 21, 14, 7, 0].map((d, i) => ({
+    id: newId(),
+    date: now - d * DAY,
+    weight: Math.round((74.8 - i * 0.3 + (i === 3 ? 0.4 : 0)) * 10) / 10,
+    ...(i % 2 === 0 ? { waist: 84 - i * 0.4, chest: 100 + i * 0.2, arm: 34 + i * 0.1 } : {}),
+    sample: true,
+  }));
+
+  return { plans: [plan], sessions: sessions.sort((a, b) => b.start - a.start), measures: measures.sort((a, b) => b.date - a.date) };
+}

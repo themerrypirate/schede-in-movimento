@@ -1,11 +1,12 @@
 // Gesture handler must load before navigation modules (Expo Router requirement).
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
+import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold, useFonts } from "@expo-google-fonts/barlow-condensed";
 import Constants from "expo-constants";
-import { Stack, ThemeProvider } from "expo-router";
+import { router, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -17,7 +18,11 @@ import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
-import { navigationThemes, useAppColorScheme } from "../lib/theme";
+import { useL } from "../lib/i18n";
+import { installHomeScreenTags, readIncomingHash } from "../lib/share/incoming";
+import { setPending } from "../lib/share/pending";
+import { hydrate, useReady } from "../lib/store";
+import { navigationThemes, palette, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
@@ -57,6 +62,26 @@ export const unstable_settings = {
 export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
+  const [fontsLoaded, fontError] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
+  const ready = useReady();
+  const L = useL();
+  const colors = palette[scheme];
+
+  useEffect(() => {
+    installHomeScreenTags();
+    hydrate();
+  }, []);
+
+  const shown = entranceReady && ready && (fontsLoaded || fontError != null);
+  useEffect(() => {
+    if (!shown) return;
+    // The browser version: a shared link carries its data after "#".
+    const code = readIncomingHash();
+    if (code) {
+      setPending(code);
+      router.push("/import");
+    }
+  }, [shown]);
 
   useLayoutEffect(() => {
     // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.
@@ -71,7 +96,7 @@ export default function RootLayout() {
   }, [scheme]);
 
   // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
-  if (!entranceReady) return null;
+  if (!shown) return null;
 
   return (
     // Native gesture components need this root, and Expo Router does not provide it.
@@ -88,10 +113,21 @@ export default function RootLayout() {
                 <ExpandHost>
                   <Stack
                     screenOptions={{
-                      headerShown: false,
+                      headerShown: true,
+                      headerBackButtonDisplayMode: "minimal",
+                      headerShadowVisible: false,
+                      headerTintColor: colors.foreground,
+                      headerTitleStyle: { color: colors.foreground },
+                      headerStyle: Platform.OS === "web" ? { backgroundColor: colors.background } : undefined,
+                      contentStyle: { backgroundColor: colors.background },
                       ...platformStackOptions,
                     }}
-                  />
+                  >
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen name="session" options={{ title: L("Allenamento", "Workout"), gestureEnabled: true }} />
+                    <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />
+                    <Stack.Screen name="exercise-picker" options={{ title: L("Scegli esercizio", "Pick an exercise"), presentation: "modal" }} />
+                  </Stack>
                 </ExpandHost>
                 <ToastHost />
               </ThemeProvider>

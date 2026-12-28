@@ -1,0 +1,206 @@
+import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { NumField } from "@/components/app/NumField";
+import { BigButton, Figure } from "@/components/app/ui";
+import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
+import { Input } from "@/components/ui/Input";
+import { Text } from "@/components/ui/Text";
+import { useToast } from "@/components/ui/Toast";
+import { success, tick } from "@/lib/haptics";
+import { useL } from "@/lib/i18n";
+import { readable } from "@/lib/layout";
+import { fmtNum, lastSets, sessionSets, sessionVolume } from "@/lib/stats";
+import { discardActive, finishActive, getState, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
+import { symbolProps } from "@/lib/symbols";
+import { display, space, useThemeColors } from "@/lib/theme";
+import type { SessionEntry, SetLog } from "@/lib/types";
+
+export default function SessionScreen() {
+  const L = useL();
+  const c = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const active = useStore((s) => s.active);
+  const restUntil = useStore((s) => s.restUntil);
+  const restOn = useStore((s) => s.settings.restOn);
+  const restSec = useStore((s) => s.settings.restSec);
+  const sessions = useStore((s) => s.sessions);
+
+  if (!active) {
+    return (
+      <View className="flex-1 bg-background">
+        <EmptyState title={L("Nessun allenamento in corso", "No workout in progress")} action={{ label: L("Torna a Oggi", "Back to Today"), onPress: () => router.replace("/") }} />
+      </View>
+    );
+  }
+
+  const setEntry = (i: number, fn: (e: SessionEntry) => SessionEntry) =>
+    updateActive((a) => ({ ...a, entries: a.entries.map((e, n) => (n === i ? fn(e) : e)) }));
+  const setSet = (i: number, j: number, patch: Partial<SetLog>) =>
+    setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, ...patch } : x)) }));
+
+  const toggle = (i: number, j: number) => {
+    const entry = active.entries[i];
+    const done = !entry.sets[j].done;
+    setSet(i, j, { done });
+    tick();
+    // The rest timer is optional: it starts only while it is switched on.
+    if (done && restOn) setRest(Date.now() + (entry.rest ?? restSec) * 1000);
+  };
+
+  const finish = () => {
+    const done = finishActive();
+    success();
+    if (done && done.entries.length > 0) router.replace(`/history/${done.id}?done=1`);
+    else {
+      // Nothing was logged: there is no workout to keep.
+      if (done) setState((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== done.id) }));
+      router.replace("/");
+    }
+  };
+
+  const discard = () => {
+    const saved = getState().active;
+    discardActive();
+    router.replace("/");
+    toast.show({ message: L("Allenamento annullato", "Workout discarded"), action: { label: L("Ripristina", "Restore"), onPress: () => setState((s) => ({ ...s, active: saved })) } });
+  };
+
+  const resting = restOn && restUntil !== null && restUntil > Date.now();
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+      <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Annulla allenamento", "Discard workout"), icon: "trash", destructive: true, onPress: discard }] }]} />
+      <FlatList
+        data={active.entries}
+        keyExtractor={(_, i) => String(i)}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: space.group }]}
+        ListHeaderComponent={
+          <View className="mb-group px-margin">
+            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
+              {active.title || L("Allenamento libero", "Free workout")}
+            </RNText>
+            <View className="mb-item flex-row items-baseline gap-inset">
+              <LiveTime date={new Date(active.start)} format="timer" size={22} weight="bold" color={c.primary} />
+              <Text variant="caption">{sessionSets(active)} {L("serie", "sets")} · {fmtNum(sessionVolume(active))} kg</Text>
+            </View>
+            <Toggle
+              label={L("Timer di recupero", "Rest timer")}
+              detail={restOn ? L(`Parte dopo ogni serie · ${restSec} s`, `Starts after each set · ${restSec} s`) : L("Spento", "Off")}
+              value={restOn}
+              onChange={(v) => { updateSettings({ restOn: v }); if (!v) setRest(null); }}
+            />
+          </View>
+        }
+        ListEmptyComponent={
+          <View className="px-margin">
+            <Text variant="caption">{L("Aggiungi il primo esercizio per iniziare a segnare le serie.", "Add your first exercise to start logging sets.")}</Text>
+          </View>
+        }
+        renderItem={({ item: entry, index: i }) => {
+          const prev = lastSets(sessions, entry.exId);
+          return (
+            <View className="mb-group px-margin">
+              <View className="flex-row items-center">
+                <RNText className="flex-1 text-foreground" style={{ fontFamily: display.bold, fontSize: 26, lineHeight: 31 }} numberOfLines={2}>
+                  {entry.exName}
+                </RNText>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={L(`Rimuovi ${entry.exName}`, `Remove ${entry.exName}`)}
+                  onPress={() => {
+                    const saved = active.entries;
+                    updateActive((a) => ({ ...a, entries: a.entries.filter((_, n) => n !== i) }));
+                    toast.show({ message: L("Esercizio rimosso", "Exercise removed"), action: { label: L("Annulla", "Undo"), onPress: () => updateActive((a) => ({ ...a, entries: saved })) } });
+                  }}
+                  className="items-center justify-center rounded-full active:bg-secondary"
+                  style={{ width: 44, height: 44 }}
+                >
+                  <SymbolView {...symbolProps("xmark")} size={20} tintColor={c.mutedForeground} />
+                </Pressable>
+              </View>
+              <Text variant="caption" className="mb-stack">
+                {[entry.target ? `${L("Obiettivo", "Target")} ${entry.target}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map((x) => `${fmtNum(x.w)}×${x.r}`).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
+              </Text>
+              {entry.sets.map((set, j) => (
+                <View key={j} className="mb-stack flex-row items-center gap-stack">
+                  <View style={{ width: 28 }}>
+                    <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
+                  </View>
+                  <NumField value={set.w} onChange={(w) => setSet(i, j, { w })} label={L(`Peso serie ${j + 1}`, `Weight set ${j + 1}`)} width={92} dim={set.done} />
+                  <Text variant="caption">kg ×</Text>
+                  <NumField value={set.r} onChange={(r) => setSet(i, j, { r: Math.round(r) })} label={L(`Ripetizioni serie ${j + 1}`, `Reps set ${j + 1}`)} width={68} dim={set.done} />
+                  <View className="flex-1" />
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: set.done }}
+                    accessibilityLabel={L(`Serie ${j + 1} fatta`, `Set ${j + 1} done`)}
+                    onPress={() => toggle(i, j)}
+                    className={set.done ? "items-center justify-center rounded-control bg-primary active:opacity-80" : "items-center justify-center rounded-control bg-secondary active:opacity-70"}
+                    style={{ width: 56, height: 44 }}
+                  >
+                    <SymbolView {...symbolProps("checkmark")} size={24} tintColor={set.done ? c.primaryForeground : c.mutedForeground} />
+                  </Pressable>
+                </View>
+              ))}
+              <View className="flex-row gap-stack">
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setEntry(i, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { w: 0, r: 0 }), done: false }] }))}
+                  className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70"
+                >
+                  <Text className="text-[15px] font-semibold">+ {L("Serie", "Set")}</Text>
+                </Pressable>
+                {entry.sets.length > 1 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setEntry(i, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}
+                    className="min-h-[44px] justify-center rounded-control px-4 active:bg-secondary"
+                  >
+                    <Text className="text-[15px] font-medium text-muted-foreground">− {L("Serie", "Set")}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <Input
+                className="mt-stack"
+                placeholder={L("Nota", "Note")}
+                value={entry.note ?? ""}
+                onChangeText={(note) => setEntry(i, (e) => ({ ...e, note }))}
+              />
+            </View>
+          );
+        }}
+        ListFooterComponent={
+          <View className="gap-stack px-margin">
+            <BigButton tone="quiet" label={L("+ Esercizio", "+ Exercise")} onPress={() => router.push("/exercise-picker?mode=session")} />
+            <Input placeholder={L("Nota sull'allenamento", "Workout note")} value={active.note ?? ""} onChangeText={(note) => updateActive((a) => ({ ...a, note }))} />
+          </View>
+        }
+      />
+      <View className="border-t-hairline border-border bg-background px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
+        <View style={readable} className="gap-item">
+          {resting ? (
+            <View className="flex-row items-center gap-item rounded-control bg-card px-inset" style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
+              <Text variant="caption">{L("Recupero", "Rest")}</Text>
+              <View className="flex-1">
+                <Countdown to={new Date(restUntil)} size={28} weight="bold" color={c.primary} onEnd={() => { success(); setRest(null); }} />
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => setRest(restUntil + 30_000)} className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70">
+                <Text className="text-[15px] font-semibold">+30 s</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => setRest(null)} className="min-h-[44px] justify-center rounded-control px-2 active:bg-secondary">
+                <Text className="text-[15px] font-semibold">{L("Salta", "Skip")}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          <BigButton label={L("Termina allenamento", "Finish workout")} onPress={finish} />
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}

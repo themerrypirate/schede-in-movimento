@@ -1,0 +1,89 @@
+import { describe, expect, test } from "bun:test";
+
+import type { AppState, Plan, Session } from "../types";
+import { buildLink, decodePayload, encodePayload, extractCode } from "./codec";
+import { buildReport, importPlan, mergeReport, planImportStatus, planToPayload } from "./merge";
+
+const base = (userId: string, name: string): AppState => ({
+  v: 1, plans: [], sessions: [], active: null, restUntil: null, measures: [], customExercises: [], clients: [], hasSample: false,
+  settings: { lang: "it", restOn: true, restSec: 90, name, userId, baseUrl: "", remindOn: false, remindDays: 7, lastSentAt: 0 },
+});
+
+const plan: Plan = {
+  id: "local1", shareId: "share1", name: "Forza A/B", updatedAt: 1000,
+  days: [{ id: "d1", name: "Giorno A", items: [{ id: "i1", exId: "bench", sets: 4, reps: "6-8", weight: 60, rest: 120 }, { id: "i2", exId: "cx1", sets: 3, reps: "12" }] }],
+};
+
+const workout = (id: string, end: number): Session => ({
+  id, title: "Giorno A", planShareId: "share1", start: end - 3600_000, end,
+  entries: [{ exId: "bench", exName: "Panca piana", note: "ok", sets: [{ w: 60, r: 8, done: true }, { w: 62.5, r: 6, done: true }, { w: 65, r: 0, done: false }] }],
+});
+
+describe("share links", () => {
+  test("a plan survives the trip through a link", () => {
+    const trainer = { ...base("t1", "Luca"), plans: [plan], customExercises: [{ id: "cx1", name: "Tirate elastico", muscle: "back" as const, equip: "other" as const, custom: true }] };
+    const link = buildLink("https://x.github.io/app/", encodePayload(planToPayload(plan, trainer)));
+    expect(link.startsWith("https://x.github.io/app/#d=")).toBe(true);
+    const payload = decodePayload(link);
+    if (payload.t !== "p") throw new Error("wrong type");
+    const client = importPlan(base("c1", "Merry"), payload);
+    expect(client.plans).toHaveLength(1);
+    expect(client.plans[0].name).toBe("Forza A/B");
+    expect(client.plans[0].from).toEqual({ id: "t1", name: "Luca" });
+    expect(client.plans[0].days[0].items[0]).toMatchObject({ exId: "bench", sets: 4, reps: "6-8", weight: 60, rest: 120 });
+    expect(client.customExercises.map((e) => e.id)).toEqual(["cx1"]);
+  });
+
+  test("an updated plan replaces the old copy instead of duplicating it", () => {
+    const trainer = base("t1", "Luca");
+    let client = importPlan(base("c1", "Merry"), planToPayload(plan, trainer));
+    const localId = client.plans[0].id;
+    const edited: Plan = { ...plan, name: "Forza A/B v2", updatedAt: 2000 };
+    const payload = planToPayload(edited, trainer);
+    expect(planImportStatus(client, payload)).toBe("update");
+    client = importPlan(client, payload);
+    expect(client.plans).toHaveLength(1);
+    expect(client.plans[0].name).toBe("Forza A/B v2");
+    expect(client.plans[0].id).toBe(localId);
+    expect(planImportStatus(client, payload)).toBe("same");
+    expect(planImportStatus(client, planToPayload(plan, trainer))).toBe("older");
+  });
+
+  test("the report holds only workouts finished after the last send, done sets only", () => {
+    const client = { ...base("c1", "Merry"), sessions: [workout("s1", 5000), workout("s2", 9000), { ...workout("s3", 9500), sample: true }] };
+    const report = buildReport(client, 6000, 10000);
+    expect(report.s.map((s) => s.id)).toEqual(["s2"]);
+    expect(report.s[0].e[0][3]).toEqual([60, 8, 62.5, 6]);
+  });
+
+  test("the same period sent twice adds nothing the second time", () => {
+    const client = { ...base("c1", "Merry"), sessions: [workout("s1", 5000), workout("s2", 9000)] };
+    const code = encodePayload(buildReport(client, 0, 10000));
+    const payload = decodePayload(code);
+    if (payload.t !== "r") throw new Error("wrong type");
+    const first = mergeReport(base("t1", "Luca"), payload);
+    expect(first.added).toBe(2);
+    expect(first.state.clients[0]).toMatchObject({ id: "c1", name: "Merry" });
+    const second = mergeReport(first.state, payload);
+    expect(second.added).toBe(0);
+    expect(second.duplicates).toBe(2);
+    expect(second.state.clients).toHaveLength(1);
+    expect(second.state.clients[0].sessions).toHaveLength(2);
+    expect(second.state.clients[0].sessions[0].entries[0].sets).toEqual([{ w: 60, r: 8, done: true }, { w: 62.5, r: 6, done: true }]);
+  });
+
+  test("workouts from two clients stay apart", () => {
+    const a = buildReport({ ...base("c1", "Merry"), sessions: [workout("s1", 5000)] }, 0, 6000);
+    const b = buildReport({ ...base("c2", "Pippin"), sessions: [workout("s9", 5000)] }, 0, 6000);
+    const t = mergeReport(mergeReport(base("t1", "Luca"), a).state, b).state;
+    expect(t.clients.map((c) => [c.name, c.sessions.length])).toEqual([["Merry", 1], ["Pippin", 1]]);
+  });
+
+  test("garbage is refused, a bare code and a ?d= link are accepted", () => {
+    expect(() => decodePayload("ciao")).toThrow();
+    expect(() => decodePayload("https://x/#d=AAAAAAAAAAAA")).toThrow();
+    const code = encodePayload(planToPayload(plan, base("t1", "Luca")));
+    expect(extractCode(`app://import?d=${code}`)).toBe(code);
+    expect(decodePayload(code).t).toBe("p");
+  });
+});

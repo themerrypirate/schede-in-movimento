@@ -1,0 +1,224 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useSyncExternalStore } from "react";
+
+import { DEFAULT_SHARE_BASE_URL } from "./config";
+import { findExercise } from "./exercises";
+import { newId } from "./id";
+import { sampleData } from "./sample";
+import { lastSets } from "./stats";
+import type { AppState, Exercise, Measure, Plan, PlanDay, Session, SessionEntry, Settings } from "./types";
+
+const KEY = "allenamenti:v1";
+
+function fresh(): AppState {
+  return {
+    v: 1,
+    plans: [],
+    sessions: [],
+    active: null,
+    restUntil: null,
+    measures: [],
+    customExercises: [],
+    clients: [],
+    hasSample: false,
+    settings: {
+      lang: "auto",
+      restOn: true,
+      restSec: 90,
+      name: "",
+      userId: newId(),
+      baseUrl: DEFAULT_SHARE_BASE_URL,
+      remindOn: false,
+      remindDays: 7,
+      lastSentAt: 0,
+    },
+  };
+}
+
+let state: AppState = fresh();
+let ready = false;
+const listeners = new Set<() => void>();
+
+function emit() {
+  for (const l of listeners) l();
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function persist() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+  }, 150);
+}
+
+export function getState(): AppState {
+  return state;
+}
+
+export function setState(next: AppState | ((s: AppState) => AppState)) {
+  state = typeof next === "function" ? next(state) : next;
+  emit();
+  if (ready) persist();
+}
+
+export async function hydrate(): Promise<void> {
+  if (ready) return;
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as AppState;
+      const base = fresh();
+      state = { ...base, ...saved, settings: { ...base.settings, ...saved.settings } };
+    } else {
+      // First launch: examples, so every screen has something to show. One tap clears them.
+      state = { ...state, ...sampleData(Date.now()), hasSample: true };
+    }
+  } catch {
+    // Unreadable storage: start clean rather than crash.
+  }
+  ready = true;
+  emit();
+  persist();
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+export function useStore<T>(selector: (s: AppState) => T): T {
+  return useSyncExternalStore(subscribe, () => selector(state), () => selector(state));
+}
+export function useReady(): boolean {
+  return useSyncExternalStore(subscribe, () => ready, () => ready);
+}
+
+// ---- settings
+export function updateSettings(patch: Partial<Settings>) {
+  setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+}
+
+export function clearSample() {
+  setState((s) => ({
+    ...s,
+    plans: s.plans.filter((p) => !p.sample),
+    sessions: s.sessions.filter((x) => !x.sample),
+    measures: s.measures.filter((m) => !m.sample),
+    hasSample: false,
+  }));
+}
+
+// ---- plans
+export function addPlan(name: string): Plan {
+  const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now() };
+  setState((s) => ({ ...s, plans: [plan, ...s.plans] }));
+  return plan;
+}
+export function updatePlan(id: string, fn: (p: Plan) => Plan) {
+  setState((s) => ({ ...s, plans: s.plans.map((p) => (p.id === id ? { ...fn(p), updatedAt: Date.now(), sample: undefined } : p)) }));
+}
+export function updateDay(planId: string, dayId: string, fn: (d: PlanDay) => PlanDay) {
+  updatePlan(planId, (p) => ({ ...p, days: p.days.map((d) => (d.id === dayId ? fn(d) : d)) }));
+}
+export function removePlan(id: string) {
+  setState((s) => ({ ...s, plans: s.plans.filter((p) => p.id !== id) }));
+}
+export function restorePlan(plan: Plan) {
+  setState((s) => ({ ...s, plans: [plan, ...s.plans.filter((p) => p.id !== plan.id)] }));
+}
+
+// ---- exercises
+export function addCustomExercise(e: Omit<Exercise, "id" | "custom">): Exercise {
+  const ex: Exercise = { ...e, id: `c_${newId()}`, custom: true };
+  setState((s) => ({ ...s, customExercises: [...s.customExercises, ex] }));
+  return ex;
+}
+export function removeCustomExercise(id: string) {
+  setState((s) => ({ ...s, customExercises: s.customExercises.filter((e) => e.id !== id) }));
+}
+
+// ---- session
+function nameOf(exId: string, lang: "it" | "en"): string {
+  const e = findExercise(exId, state.customExercises);
+  return e?.name ?? (lang === "it" ? e?.it : e?.en) ?? exId;
+}
+
+function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string): SessionEntry {
+  // Start from last time's numbers, so most sets need one tap.
+  const prev = lastSets(state.sessions, exId);
+  const targetReps = parseInt(reps ?? "", 10) || 0;
+  const sets = Array.from({ length: Math.max(1, count) }, (_, i) => {
+    const p = prev[Math.min(i, prev.length - 1)];
+    return { w: p?.w ?? weight ?? 0, r: p?.r ?? targetReps, done: false };
+  });
+  return { exId, exName: nameOf(exId, lang), sets };
+}
+
+export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, title?: string) {
+  const session: Session = {
+    id: newId(),
+    title: day ? (plan && plan.days.length > 1 ? `${plan.name} · ${day.name}` : plan?.name ?? day.name) : title ?? "",
+    planId: plan?.id,
+    planShareId: plan?.shareId,
+    dayId: day?.id,
+    start: Date.now(),
+    entries: (day?.items ?? []).map((i) => ({
+      ...entryFor(i.exId, lang, i.sets, i.weight, i.reps),
+      target: `${i.sets} × ${i.reps}`,
+      rest: i.rest,
+      note: undefined,
+    })),
+  };
+  setState((s) => ({ ...s, active: session, restUntil: null }));
+}
+
+export function updateActive(fn: (a: Session) => Session) {
+  setState((s) => (s.active ? { ...s, active: fn(s.active) } : s));
+}
+export function addEntryToActive(exId: string, lang: "it" | "en") {
+  updateActive((a) => ({ ...a, entries: [...a.entries, entryFor(exId, lang, 3)] }));
+}
+export function setRest(until: number | null) {
+  setState((s) => ({ ...s, restUntil: until }));
+}
+export function discardActive() {
+  setState((s) => ({ ...s, active: null, restUntil: null }));
+}
+/** Saves the workout and returns it; exercises with no done set are dropped. */
+export function finishActive(): Session | null {
+  const a = state.active;
+  if (!a) return null;
+  const done: Session = {
+    ...a,
+    end: Date.now(),
+    entries: a.entries.filter((e) => e.sets.some((x) => x.done)).map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })),
+  };
+  setState((s) => ({ ...s, active: null, restUntil: null, sessions: [done, ...s.sessions] }));
+  return done;
+}
+export function removeSession(id: string) {
+  setState((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== id) }));
+}
+export function restoreSession(session: Session) {
+  setState((s) => ({ ...s, sessions: [session, ...s.sessions].sort((a, b) => b.start - a.start) }));
+}
+
+// ---- measures
+export function saveMeasure(m: Omit<Measure, "id"> & { id?: string }) {
+  const row: Measure = { ...m, id: m.id ?? newId() };
+  setState((s) => ({
+    ...s,
+    measures: [row, ...s.measures.filter((x) => x.id !== row.id)].sort((a, b) => b.date - a.date),
+  }));
+}
+export function removeMeasure(id: string) {
+  setState((s) => ({ ...s, measures: s.measures.filter((m) => m.id !== id) }));
+}
+
+// ---- clients
+export function removeClient(id: string) {
+  setState((s) => ({ ...s, clients: s.clients.filter((c) => c.id !== id) }));
+}
+export function renameClient(id: string, name: string) {
+  setState((s) => ({ ...s, clients: s.clients.map((c) => (c.id === id ? { ...c, name } : c)) }));
+}

@@ -1,0 +1,146 @@
+import { BUILTIN } from "../exercises";
+import { newId } from "../id";
+import type { AppState, Client, Exercise, Plan, Session } from "../types";
+import type { PlanPayload, ReportPayload } from "./codec";
+
+const builtinIds = new Set(BUILTIN.map((e) => e.id));
+
+export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises" | "settings">): PlanPayload {
+  const used = new Set(plan.days.flatMap((d) => d.items.map((i) => i.exId)));
+  return {
+    t: "p",
+    v: 1,
+    // A plan passed on keeps its first author, so the client's copy still names the trainer.
+    tr: plan.from ? { id: plan.from.id, n: plan.from.name } : { id: state.settings.userId, n: state.settings.name },
+    p: {
+      sid: plan.shareId,
+      n: plan.name,
+      ...(plan.note ? { no: plan.note } : {}),
+      u: plan.updatedAt,
+      d: plan.days.map((d) => ({
+        id: d.id,
+        n: d.name,
+        i: d.items.map((i) => [i.exId, i.sets, i.reps, i.weight ?? 0, i.rest ?? 0, i.note ?? ""]),
+      })),
+    },
+    cx: state.customExercises.filter((e) => used.has(e.id)).map((e) => [e.id, e.name ?? "", e.muscle, e.equip]),
+  };
+}
+
+export type PlanImportStatus = "new" | "update" | "same" | "older";
+
+export function planImportStatus(state: Pick<AppState, "plans">, payload: PlanPayload): PlanImportStatus {
+  const existing = state.plans.find((p) => p.shareId === payload.p.sid);
+  if (!existing) return "new";
+  if (existing.updatedAt === payload.p.u) return "same";
+  return existing.updatedAt > payload.p.u ? "older" : "update";
+}
+
+/** Adds the plan, or replaces the copy with the same shareId: never a duplicate. */
+export function importPlan(state: AppState, payload: PlanPayload): AppState {
+  const existing = state.plans.find((p) => p.shareId === payload.p.sid);
+  const mine = payload.tr.id === state.settings.userId;
+  const plan: Plan = {
+    id: existing?.id ?? newId(),
+    shareId: payload.p.sid,
+    name: payload.p.n,
+    note: payload.p.no,
+    updatedAt: payload.p.u,
+    from: mine ? undefined : { id: payload.tr.id, name: payload.tr.n },
+    days: payload.p.d.map((d) => ({
+      id: d.id,
+      name: d.n,
+      items: d.i.map(([exId, sets, reps, weight, rest, note]) => ({
+        id: newId(),
+        exId,
+        sets,
+        reps,
+        ...(weight ? { weight } : {}),
+        ...(rest ? { rest } : {}),
+        ...(note ? { note } : {}),
+      })),
+    })),
+  };
+  const known = new Set(state.customExercises.map((e) => e.id));
+  const added: Exercise[] = payload.cx
+    .filter(([id]) => !builtinIds.has(id) && !known.has(id))
+    .map(([id, name, muscle, equip]) => ({ id, name, muscle, equip, custom: true }));
+  return {
+    ...state,
+    plans: existing ? state.plans.map((p) => (p.id === existing.id ? plan : p)) : [plan, ...state.plans],
+    customExercises: added.length ? [...state.customExercises, ...added] : state.customExercises,
+  };
+}
+
+/** The client's finished workouts since `since`; examples are never sent. */
+export function buildReport(state: Pick<AppState, "sessions" | "settings">, since: number, now: number): ReportPayload {
+  return {
+    t: "r",
+    v: 1,
+    c: { id: state.settings.userId, n: state.settings.name },
+    at: now,
+    s: state.sessions
+      .filter((s) => s.end && s.end > since && !s.sample)
+      .map((s) => ({
+        id: s.id,
+        t: s.title,
+        ...(s.planShareId ? { ps: s.planShareId } : {}),
+        st: s.start,
+        en: s.end ?? s.start,
+        ...(s.note ? { no: s.note } : {}),
+        e: s.entries
+          .map((e): [string, string, string, number[]] => [
+            e.exId,
+            e.exName,
+            e.note ?? "",
+            e.sets.filter((x) => x.done).flatMap((x) => [x.w, x.r]),
+          ])
+          .filter((e) => e[3].length > 0 || e[2]),
+      })),
+  };
+}
+
+export interface ReportResult { state: AppState; clientId: string; added: number; duplicates: number }
+
+/** Files the workouts under the client who sent them; a workout already there is skipped. */
+export function mergeReport(state: AppState, payload: ReportPayload): ReportResult {
+  const existing = state.clients.find((c) => c.id === payload.c.id);
+  const have = new Set(existing?.sessions.map((s) => s.id));
+  const fresh: Session[] = [];
+  let duplicates = 0;
+  for (const s of payload.s) {
+    if (have.has(s.id)) {
+      duplicates++;
+      continue;
+    }
+    have.add(s.id);
+    fresh.push({
+      id: s.id,
+      title: s.t,
+      planShareId: s.ps,
+      start: s.st,
+      end: s.en,
+      note: s.no,
+      entries: s.e.map(([exId, exName, note, flat]) => {
+        const sets = [];
+        for (let i = 0; i + 1 < flat.length; i += 2) sets.push({ w: flat[i], r: flat[i + 1], done: true });
+        return { exId, exName, ...(note ? { note } : {}), sets };
+      }),
+    });
+  }
+  const client: Client = {
+    id: payload.c.id,
+    name: payload.c.n || existing?.name || "",
+    sessions: [...(existing?.sessions ?? []), ...fresh].sort((a, b) => b.start - a.start),
+    lastReceived: Math.max(existing?.lastReceived ?? 0, payload.at),
+  };
+  return {
+    state: {
+      ...state,
+      clients: existing ? state.clients.map((c) => (c.id === client.id ? client : c)) : [...state.clients, client],
+    },
+    clientId: client.id,
+    added: fresh.length,
+    duplicates,
+  };
+}

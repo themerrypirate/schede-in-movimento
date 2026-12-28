@@ -1,0 +1,139 @@
+import type { Exercise, MuscleId, Plan, PlanDay, Session, SetLog } from "./types";
+
+export const DAY = 86_400_000;
+
+export function sessionVolume(s: Session): number {
+  let v = 0;
+  for (const e of s.entries) for (const x of e.sets) if (x.done) v += x.w * x.r;
+  return Math.round(v);
+}
+export function sessionSets(s: Session): number {
+  let n = 0;
+  for (const e of s.entries) for (const x of e.sets) if (x.done) n++;
+  return n;
+}
+export function sessionMinutes(s: Session): number {
+  return Math.max(1, Math.round(((s.end ?? s.start) - s.start) / 60000));
+}
+
+/** Estimated one-rep max (Epley). */
+export function e1rm(w: number, r: number): number {
+  return r <= 1 ? w : w * (1 + r / 30);
+}
+
+export interface ExercisePoint { date: number; top: number; e1rm: number; volume: number }
+
+/** One point per workout that included the exercise, oldest first. */
+export function exerciseHistory(sessions: Session[], exId: string): ExercisePoint[] {
+  const out: ExercisePoint[] = [];
+  for (const s of sessions) {
+    if (!s.end) continue;
+    let top = 0, best = 0, volume = 0, any = false;
+    for (const e of s.entries) {
+      if (e.exId !== exId) continue;
+      for (const x of e.sets) {
+        if (!x.done) continue;
+        any = true;
+        top = Math.max(top, x.w);
+        best = Math.max(best, e1rm(x.w, x.r));
+        volume += x.w * x.r;
+      }
+    }
+    if (any) out.push({ date: s.start, top, e1rm: Math.round(best * 10) / 10, volume });
+  }
+  return out.sort((a, b) => a.date - b.date);
+}
+
+/** The sets logged the last time this exercise was done. */
+export function lastSets(sessions: Session[], exId: string): SetLog[] {
+  let latest: Session | undefined;
+  for (const s of sessions) {
+    if (!s.end || (latest && s.start < latest.start)) continue;
+    if (s.entries.some((e) => e.exId === exId && e.sets.some((x) => x.done))) latest = s;
+  }
+  return latest?.entries.find((e) => e.exId === exId)?.sets.filter((x) => x.done) ?? [];
+}
+
+/** Done sets per muscle since `since`: a primary muscle counts 1, a secondary 0.5. */
+export function muscleLoad(
+  sessions: Session[],
+  since: number,
+  find: (id: string) => Exercise | undefined,
+): Record<MuscleId, number> {
+  const load = { chest: 0, back: 0, shoulders: 0, biceps: 0, triceps: 0, forearms: 0, abs: 0, glutes: 0, quads: 0, hamstrings: 0, calves: 0 };
+  for (const s of sessions) {
+    if (!s.end || s.start < since) continue;
+    for (const e of s.entries) {
+      const ex = find(e.exId);
+      if (!ex) continue;
+      const n = e.sets.filter((x) => x.done).length;
+      load[ex.muscle] += n;
+      for (const m of ex.second ?? []) load[m] += n / 2;
+    }
+  }
+  return load;
+}
+
+/** The day after the one trained last on this plan; the first day when it was never used. */
+export function nextDay(plan: Plan, sessions: Session[]): PlanDay | undefined {
+  if (plan.days.length === 0) return undefined;
+  let latest: Session | undefined;
+  for (const s of sessions) if (s.planId === plan.id && s.end && (!latest || s.start > latest.start)) latest = s;
+  const i = latest ? plan.days.findIndex((d) => d.id === latest!.dayId) : -1;
+  return plan.days[(i + 1) % plan.days.length];
+}
+
+export function startOfDay(t: number): number {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/** Monday 00:00 of the week `t` falls in. */
+export function startOfWeek(t: number): number {
+  const d = new Date(startOfDay(t));
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
+}
+
+export function fmtNum(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
+}
+
+/** Takes "62,5" or "62.5 kg" as typed. */
+export function parseNum(text: string): number {
+  const n = parseFloat(text.replace(",", ".").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Total kg lifted per week for the last `weeks` weeks, oldest first; a week off is zero. */
+export function weeklyVolume(sessions: Session[], weeks: number, now: number): { x: number; y: number }[] {
+  const first = startOfWeek(now) - (weeks - 1) * 7 * DAY;
+  const out = Array.from({ length: weeks }, (_, i) => ({ x: first + i * 7 * DAY, y: 0 }));
+  for (const s of sessions) {
+    if (!s.end || s.start < first) continue;
+    const i = Math.min(weeks - 1, Math.floor((startOfWeek(s.start) - first) / (7 * DAY) + 0.5));
+    if (i >= 0) out[i].y += sessionVolume(s);
+  }
+  return out;
+}
+
+/** The exercises done most often, with where the estimated max started and where it is now. */
+export function topExercises(sessions: Session[], n: number): { exId: string; name: string; count: number; first: number; last: number }[] {
+  const count = new Map<string, { name: string; count: number }>();
+  for (const s of sessions) {
+    if (!s.end) continue;
+    for (const e of s.entries) {
+      const row = count.get(e.exId) ?? { name: e.exName, count: 0 };
+      row.count++;
+      count.set(e.exId, row);
+    }
+  }
+  return [...count.entries()]
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, n)
+    .map(([exId, row]) => {
+      const h = exerciseHistory(sessions, exId);
+      return { exId, name: row.name, count: row.count, first: h[0]?.e1rm ?? 0, last: h[h.length - 1]?.e1rm ?? 0 };
+    });
+}

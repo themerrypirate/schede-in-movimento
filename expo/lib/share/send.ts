@@ -1,0 +1,48 @@
+import { requireOptionalNativeModule } from "expo";
+import type * as PickerModule from "expo-document-picker";
+import { File, Paths } from "expo-file-system";
+import type * as SharingModule from "expo-sharing";
+import { Share } from "react-native";
+
+const Sharing: typeof SharingModule | null = requireOptionalNativeModule("ExpoSharing") ? require("expo-sharing") : null;
+const Picker: typeof PickerModule | null = requireOptionalNativeModule("ExpoDocumentPicker") ? require("expo-document-picker") : null;
+
+/** False until the installed app includes file sharing; the screens then say so. */
+export const filesAvailable = { share: Sharing !== null, pick: Picker !== null };
+
+export type ShareOutcome = "shared" | "copied" | "cancelled" | "unavailable";
+
+/** Opens the system share sheet with the link, WhatsApp included. */
+export async function shareText(text: string): Promise<ShareOutcome> {
+  try {
+    const r = await Share.share({ message: text });
+    return r.action === Share.dismissedAction ? "cancelled" : "shared";
+  } catch {
+    return "cancelled";
+  }
+}
+
+export async function shareFile(name: string, content: string): Promise<ShareOutcome> {
+  if (!Sharing) return "unavailable";
+  try {
+    const file = new File(Paths.cache, name);
+    file.create({ overwrite: true });
+    file.write(content);
+    await Sharing.shareAsync(file.uri, { mimeType: "text/plain", dialogTitle: name });
+    return "shared";
+  } catch {
+    return "cancelled";
+  }
+}
+
+/** The text of a file the person picks; null when they cancel. */
+export async function pickTextFile(): Promise<string | null> {
+  if (!Picker) return null;
+  try {
+    const r = await Picker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+    if (r.canceled || !r.assets?.[0]) return null;
+    return await new File(r.assets[0].uri).text();
+  } catch {
+    return null;
+  }
+}

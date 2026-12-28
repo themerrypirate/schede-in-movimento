@@ -1,0 +1,10 @@
+{
+  "name": "Schede in Movimento",
+  "short_name": "Schede",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#121416",
+  "theme_color": "#121416",
+  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }]
+}

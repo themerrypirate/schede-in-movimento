@@ -1,0 +1,63 @@
+import { router } from "expo-router";
+import { View } from "react-native";
+
+import { Text } from "@/components/ui/Text";
+import { useExercises } from "@/lib/hooks";
+import { useL } from "@/lib/i18n";
+import { DAY, fmtNum, sessionVolume, topExercises, weeklyVolume } from "@/lib/stats";
+import type { Session } from "@/lib/types";
+
+import { LineChart } from "./LineChart";
+import { Figure, Group, Row, SectionTitle } from "./ui";
+
+/** Figures, the weekly volume line and the most trained exercises: the same for the person and for each client. */
+export function ProgressBlocks({ sessions, client }: { sessions: Session[]; client?: string }) {
+  const L = useL();
+  const ex = useExercises();
+  const now = Date.now();
+  const done = sessions.filter((s) => s.end);
+  const month = done.filter((s) => s.start >= now - 30 * DAY);
+  const weeks = weeklyVolume(done, 8, now);
+  const top = topExercises(done, 5);
+  return (
+    <View>
+      <View className="flex-row gap-group px-margin">
+        <View>
+          <Text variant="caption">{L("Ultimi 30 giorni", "Last 30 days")}</Text>
+          <Figure value={String(month.length)} unit={L("allenamenti", "workouts")} size={40} />
+        </View>
+        <View>
+          <Text variant="caption">{L("Volume", "Volume")}</Text>
+          <Figure value={fmtNum(Math.round(month.reduce((a, s) => a + sessionVolume(s), 0) / 100) / 10)} unit="t" size={40} />
+        </View>
+      </View>
+      {done.length > 1 ? (
+        <View className="mt-inset px-margin">
+          <Text variant="caption" className="mb-inline">{L("Volume a settimana, ultime 8", "Volume per week, last 8")}</Text>
+          <LineChart data={weeks} format={(y) => `${fmtNum(Math.round(y / 100) / 10)} t`} label={L("Volume a settimana", "Volume per week")} height={120} />
+        </View>
+      ) : null}
+      {top.length > 0 ? (
+        <>
+          <SectionTitle className="mt-group mb-stack">{L("Massimale stimato", "Estimated max")}</SectionTitle>
+          <Group>
+            {top.map((t, i) => {
+              const delta = Math.round((t.last - t.first) * 10) / 10;
+              return (
+                <Row
+                  key={t.exId}
+                  title={ex.name(t.exId, t.name)}
+                  detail={`${t.count} ${L("volte", "times")}${delta ? ` · ${delta > 0 ? "+" : ""}${fmtNum(delta)} kg` : ""}`}
+                  right={<Figure value={fmtNum(Math.round(t.last))} unit="kg" size={22} />}
+                  onPress={() => router.push(`/exercise/${t.exId}${client ? `?client=${client}` : ""}`)}
+                  chevron
+                  last={i === top.length - 1}
+                />
+              );
+            })}
+          </Group>
+        </>
+      ) : null}
+    </View>
+  );
+}

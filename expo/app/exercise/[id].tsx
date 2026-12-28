@@ -1,0 +1,80 @@
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { ScrollView, Text as RNText, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { LineChart } from "@/components/app/LineChart";
+import { Figure, Group, Row, SectionTitle } from "@/components/app/ui";
+import { HeaderActions } from "@/components/native";
+import { Text } from "@/components/ui/Text";
+import { useExercises } from "@/lib/hooks";
+import { EQUIP_NAMES, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
+import { readable } from "@/lib/layout";
+import { exerciseHistory, fmtNum } from "@/lib/stats";
+import { removeCustomExercise, useStore } from "@/lib/store";
+import { display, space } from "@/lib/theme";
+
+export default function ExerciseScreen() {
+  const { id, client } = useLocalSearchParams<{ id: string; client?: string }>();
+  const L = useL();
+  const lang = useLang();
+  const insets = useSafeAreaInsets();
+  const ex = useExercises();
+  const own = useStore((s) => s.sessions);
+  const clientRow = useStore((s) => s.clients.find((c) => c.id === client));
+  const sessions = client ? clientRow?.sessions ?? [] : own;
+  const e = ex.find(id);
+  const fallback = sessions.flatMap((s) => s.entries).find((x) => x.exId === id)?.exName;
+  const name = ex.name(id, fallback ?? id);
+  const points = exerciseHistory(sessions, id);
+  const best = points.reduce((a, p) => Math.max(a, p.e1rm), 0);
+  const top = points.reduce((a, p) => Math.max(a, p.top), 0);
+  const recent = sessions.filter((s) => s.end && s.entries.some((x) => x.exId === id)).slice(0, 8);
+
+  return (
+    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
+      <Stack.Screen options={{ title: clientRow ? clientRow.name : L("Esercizio", "Exercise") }} />
+      {e?.custom && !client ? (
+        <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => { removeCustomExercise(id); router.back(); } }] }]} />
+      ) : null}
+      <View className="px-margin">
+        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }}>{name}</RNText>
+        {e ? <Text variant="caption">{pick(MUSCLE_NAMES[e.muscle], lang)}{e.second?.length ? `, ${e.second.map((m) => pick(MUSCLE_NAMES[m], lang).toLowerCase()).join(", ")}` : ""} · {pick(EQUIP_NAMES[e.equip], lang)}</Text> : null}
+      </View>
+      {points.length === 0 ? (
+        <View className="mt-group px-margin">
+          <Text variant="caption">{L("Ancora nessuna serie segnata. Dopo il primo allenamento qui trovi il grafico dei progressi.", "No sets logged yet. After the first workout your progress chart shows up here.")}</Text>
+        </View>
+      ) : (
+        <>
+          <View className="mt-group flex-row gap-group px-margin">
+            <View>
+              <Text variant="caption">{L("Peso massimo", "Top weight")}</Text>
+              <Figure value={fmtNum(top)} unit="kg" size={40} />
+            </View>
+            <View>
+              <Text variant="caption">{L("Massimale stimato", "Estimated 1RM")}</Text>
+              <Figure value={fmtNum(Math.round(best))} unit="kg" size={40} />
+            </View>
+          </View>
+          {points.length > 1 ? (
+            <View className="mt-inset px-margin">
+              <LineChart data={points.map((p) => ({ x: p.date, y: p.e1rm }))} format={(y) => `${fmtNum(Math.round(y))} kg`} label={L("Massimale stimato nel tempo", "Estimated 1RM over time")} />
+            </View>
+          ) : null}
+          <SectionTitle className="mt-group mb-stack">{L("Ultime volte", "Recent")}</SectionTitle>
+          <Group>
+            {recent.map((s, i) => (
+              <Row
+                key={s.id}
+                title={fmtDate(s.start, lang)}
+                detail={s.entries.filter((x) => x.exId === id).flatMap((x) => x.sets.filter((y) => y.done).map((y) => `${fmtNum(y.w)}×${y.r}`)).join("   ")}
+                onPress={() => router.push(`/history/${s.id}${client ? `?client=${client}` : ""}`)}
+                last={i === recent.length - 1}
+              />
+            ))}
+          </Group>
+        </>
+      )}
+    </ScrollView>
+  );
+}
