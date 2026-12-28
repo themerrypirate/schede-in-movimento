@@ -11,15 +11,13 @@ import { LineChart } from "./LineChart";
 import { Disclosure, Figure, Group, Row } from "./ui";
 
 /** Figures, the weekly volume line and the most trained exercises: the same for the person and for each client. */
-export function ProgressBlocks({ sessions, client, days = 30 }: { sessions: Session[]; client?: string; days?: number }) {
+export function ProgressBlocks({ sessions, client, days = 30, maxes = true }: { sessions: Session[]; client?: string; days?: number; maxes?: boolean }) {
   const L = useL();
-  const ex = useExercises();
   const now = Date.now();
   const done = sessions.filter((s) => s.end);
   const month = done.filter((s) => s.start >= now - days * DAY);
   const span = Math.max(4, Math.round(days / 7));
   const weeks = weeklyVolume(done, span, now);
-  const top = topExercises(done, 5);
   return (
     <View>
       <View className="flex-row gap-group px-margin">
@@ -38,26 +36,35 @@ export function ProgressBlocks({ sessions, client, days = 30 }: { sessions: Sess
           <LineChart data={weeks} format={(y) => `${fmtNum(Math.round(y / 100) / 10)} t`} label={L("Volume a settimana", "Volume per week")} height={120} />
         </View>
       ) : null}
-      {top.length > 0 ? (
-        <Disclosure className="mt-group" title={L("Massimali stimati", "Estimated maxes")} summary={L(`${top.length} esercizi`, `${top.length} exercises`)}>
-          <Group>
-            {top.map((t, i) => {
-              const delta = Math.round((t.last - t.first) * 10) / 10;
-              return (
-                <Row
-                  key={t.exId}
-                  title={ex.name(t.exId, t.name)}
-                  detail={`${t.count} ${L("volte", "times")}${delta ? ` · ${delta > 0 ? "+" : ""}${fmtNum(delta)} kg` : ""}`}
-                  right={<Figure value={fmtNum(Math.round(t.last))} unit="kg" size={22} />}
-                  onPress={() => router.push(`/exercise/${t.exId}${client ? `?client=${client}` : ""}`)}
-                  chevron
-                  last={i === top.length - 1}
-                />
-              );
-            })}
-          </Group>
-        </Disclosure>
-      ) : null}
+      {maxes ? <Maxes sessions={sessions} client={client} className="mt-group" /> : null}
     </View>
+  );
+}
+
+/** The most trained exercises with their estimated one-rep max, closed until tapped. */
+export function Maxes({ sessions, client, className }: { sessions: Session[]; client?: string; className?: string }) {
+  const L = useL();
+  const ex = useExercises();
+  const top = topExercises(sessions.filter((s) => s.end), 5);
+  if (top.length === 0) return null;
+  return (
+    <Disclosure className={className} title={L("Massimali stimati", "Estimated maxes")} summary={L(`${top.length} esercizi`, `${top.length} exercises`)}>
+      <Group>
+        {top.map((t, i) => {
+          const delta = Math.round((t.last - t.first) * 10) / 10;
+          return (
+            <Row
+              key={t.exId}
+              title={ex.name(t.exId, t.name)}
+              detail={`${t.count} ${L("volte", "times")}${delta ? ` · ${delta > 0 ? "+" : ""}${fmtNum(delta)} kg` : ""}`}
+              right={<Figure value={fmtNum(Math.round(t.last))} unit="kg" size={22} />}
+              onPress={() => router.push(`/exercise/${t.exId}${client ? `?client=${client}` : ""}`)}
+              chevron
+              last={i === top.length - 1}
+            />
+          );
+        })}
+      </Group>
+    </Disclosure>
   );
 }

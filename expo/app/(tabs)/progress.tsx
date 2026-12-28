@@ -5,8 +5,9 @@ import { FlatList, View } from "react-native";
 import { BodyMap } from "@/components/app/BodyMap";
 import { LineChart } from "@/components/app/LineChart";
 import { PhotoThumb } from "@/components/app/Photos";
-import { ProgressBlocks } from "@/components/app/ProgressBlocks";
+import { Maxes, ProgressBlocks } from "@/components/app/ProgressBlocks";
 import { RadarChart } from "@/components/app/RadarChart";
+import { Totals } from "@/components/app/Totals";
 import { BigButton, Disclosure, Figure, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
@@ -67,7 +68,10 @@ export default function ProgressScreen() {
               onChange={setPeriod}
             />
           </View>
-          <ProgressBlocks sessions={sessions} days={days} />
+          <ProgressBlocks sessions={sessions} days={days} maxes={false} />
+
+          <SectionTitle className="mt-group mb-stack">{L("Costanza", "Consistency")}</SectionTitle>
+          <Totals sessions={sessions} now={Date.now()} lang={lang} />
 
           <SectionTitle className="mt-group mb-stack">{L("Mappa muscolare", "Muscle map")}</SectionTitle>
           <BodyMap
@@ -99,6 +103,8 @@ export default function ProgressScreen() {
               />
             </View>
           )}
+
+          <Maxes sessions={sessions} className="mt-group" />
 
           <Disclosure
             className="mt-group"

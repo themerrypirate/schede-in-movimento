@@ -211,3 +211,26 @@ export function nextPlannedDay(schedule: Record<string, Slot>, now: number): Rec
   }
   return out;
 }
+
+/** Days in a row with a finished workout, ending today or, when today has none yet, yesterday. */
+export function streak(trained: Set<number>, now: number): number {
+  const d = new Date(startOfDay(now));
+  if (!trained.has(d.getTime())) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (trained.has(d.getTime())) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+/** All-time totals of the finished workouts. */
+export function totals(sessions: Session[]): { sessions: number; sets: number; minutes: number; volume: number } {
+  const done = sessions.filter((s) => s.end);
+  return {
+    sessions: done.length,
+    sets: done.reduce((a, s) => a + sessionSets(s), 0),
+    minutes: done.reduce((a, s) => a + sessionMinutes(s), 0),
+    volume: done.reduce((a, s) => a + sessionVolume(s), 0),
+  };
+}

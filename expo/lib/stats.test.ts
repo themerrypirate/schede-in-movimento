@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { dayKey, groupShares, nextPlannedDay, plannedFor, startOfDay, trainedDays } from "./stats";
+import { dayKey, groupShares, nextPlannedDay, plannedFor, startOfDay, streak, trainedDays } from "./stats";
 import type { Plan } from "./types";
 import type { Session } from "./types";
 
@@ -62,4 +62,13 @@ test("a day of a plan put on today is what today shows, not the plan's next day"
 
 test("a free workout put on today shows as free, with no plan", () => {
   expect(plannedFor([mk("scheda", false, ["A"])], { "2026-12-28": {} }, [], NOW)).toEqual({ kind: "free" });
+});
+
+test("streak counts days in a row up to today, or yesterday when today is still empty", () => {
+  const day = (n: number) => { const d = new Date(2026, 11, 28); d.setDate(d.getDate() - n); return d.getTime(); };
+  const now = day(0) + 10 * 3_600_000;
+  expect(streak(new Set([day(0), day(1), day(2), day(4)]), now)).toBe(3);
+  expect(streak(new Set([day(1), day(2)]), now)).toBe(2);
+  expect(streak(new Set([day(2), day(3)]), now)).toBe(0);
+  expect(streak(new Set(), now)).toBe(0);
 });
