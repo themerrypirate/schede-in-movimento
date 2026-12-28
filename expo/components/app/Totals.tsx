@@ -1,11 +1,10 @@
 import { View } from "react-native";
 
 import { Text } from "@/components/ui/Text";
-import { type Lang, useL } from "@/lib/i18n";
-import { fmtNum, startOfWeek, streak, totals, trainedDays } from "@/lib/stats";
+import { useL } from "@/lib/i18n";
+import { fmtNum, totals } from "@/lib/stats";
 import type { Session } from "@/lib/types";
 
-import { TrainingGrid } from "./TrainingGrid";
 import { Figure } from "./ui";
 
 function Tile({ label, value, unit }: { label: string; value: string; unit?: string }) {
@@ -17,27 +16,13 @@ function Tile({ label, value, unit }: { label: string; value: string; unit?: str
   );
 }
 
-/** Consistency squares with the current streak, then the all-time totals in four tiles. */
-export function Totals({ sessions, now, lang }: { sessions: Session[]; now: number; lang: Lang }) {
+/** The all-time totals in four tiles. */
+export function Totals({ sessions }: { sessions: Session[] }) {
   const L = useL();
-  const trained = trainedDays(sessions);
-  const run = streak(trained, now);
-  const week = startOfWeek(now);
-  const thisWeek = [...trained].filter((t) => t >= week).length;
   const t = totals(sessions);
   return (
     <View>
-      <TrainingGrid
-        trained={trained}
-        now={now}
-        lang={lang}
-        label={(n, w) => L(`${n} allenamenti nelle ultime ${w} settimane`, `${n} workouts in the last ${w} weeks`)}
-      />
-      <View className="mt-stack flex-row items-center px-margin">
-        <Text className="flex-1 font-semibold">{run === 1 ? L("Serie di 1 giorno", "1-day streak") : L(`Serie di ${run} giorni`, `${run}-day streak`)}</Text>
-        <Text variant="caption">{L(`${thisWeek} questa settimana`, `${thisWeek} this week`)}</Text>
-      </View>
-      <View className="mt-inset gap-stack px-margin">
+      <View className="gap-stack px-margin">
         <View className="flex-row gap-stack">
           <Tile label={L("Sessioni", "Sessions")} value={String(t.sessions)} />
           <Tile label={L("Serie", "Sets")} value={String(t.sets)} />

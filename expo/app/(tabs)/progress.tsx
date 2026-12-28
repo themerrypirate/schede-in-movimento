@@ -70,8 +70,8 @@ export default function ProgressScreen() {
           </View>
           <ProgressBlocks sessions={sessions} days={days} maxes={false} />
 
-          <SectionTitle className="mt-group mb-stack">{L("Costanza", "Consistency")}</SectionTitle>
-          <Totals sessions={sessions} now={Date.now()} lang={lang} />
+          <SectionTitle className="mt-group mb-stack">{L("Totali", "Totals")}</SectionTitle>
+          <Totals sessions={sessions} />
 
           <SectionTitle className="mt-group mb-stack">{L("Mappa muscolare", "Muscle map")}</SectionTitle>
           <BodyMap
