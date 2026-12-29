@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text as RNText, View } from "react-native";
 
 import { LiveTime } from "@/components/native";
 import { TrainingGrid } from "@/components/app/TrainingGrid";
-import { BigButton, Group, IconButton, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { fmtDate, fmtDayShort, useL, useLang } from "@/lib/i18n";
@@ -14,7 +14,7 @@ import { pendingReportCount, sendReport } from "@/lib/share/actions";
 import { DAY, dayKey, plannedFor, resolveSlot, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { clearSample, myPlans, startSession, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
-import { display, useThemeColors } from "@/lib/theme";
+import { display, space, useThemeColors } from "@/lib/theme";
 
 export default function HomeScreen() {
   const L = useL();
@@ -87,7 +87,7 @@ export default function HomeScreen() {
       </ScreenTitle>
 
       {/* The week so far: one mark per day, filled where a workout was done. */}
-      <View className="mt-item flex-row justify-between px-margin" >
+      <Panel className="mt-item flex-row justify-between px-stack">
         {Array.from({ length: 7 }, (_, i) => {
           const t = week + i * DAY;
           const done = trained.has(t);
@@ -113,20 +113,21 @@ export default function HomeScreen() {
             </Pressable>
           );
         })}
-      </View>
+      </Panel>
 
-      <View className="mt-group">
+      <Panel className="mt-item">
         <TrainingGrid
+          inset={space.inset}
           trained={trained}
           now={now}
           lang={lang}
           label={(n, w) => L(`${n} allenamenti nelle ultime ${w} settimane`, `${n} workouts in the last ${w} weeks`)}
         />
-      </View>
+      </Panel>
 
       <SectionTitle className="mt-group mb-stack">{L("Oggi", "Today")}</SectionTitle>
       {active ? (
-        <View className="px-margin">
+        <Panel>
           <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
             {active.title || L("Allenamento libero", "Free workout")}
           </RNText>
@@ -135,9 +136,9 @@ export default function HomeScreen() {
             <Text variant="caption">{L(`${sessionSets(active)} serie fatte`, `${sessionSets(active)} sets done`)}</Text>
           </View>
           <BigButton label={L("Riprendi", "Resume")} onPress={() => router.push("/session")} />
-        </View>
+        </Panel>
       ) : doneToday ? (
-        <Group>
+        <Group className="border-hairline border-border">
           <Row
             title={doneToday.title || L("Allenamento libero", "Free workout")}
             detail={L(`Fatto · ${sessionMinutes(doneToday)} min`, `Done · ${sessionMinutes(doneToday)} min`)}
@@ -147,7 +148,7 @@ export default function HomeScreen() {
           />
         </Group>
       ) : planned?.kind === "free" ? (
-        <View className="gap-item px-margin">
+        <Panel className="gap-item">
           <View>
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
               {L("Allenamento libero", "Free workout")}
@@ -155,9 +156,9 @@ export default function HomeScreen() {
             <Text variant="caption">{L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go")}</Text>
           </View>
           <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }} />
-        </View>
+        </Panel>
       ) : plan && day ? (
-        <View className="gap-item px-margin">
+        <Panel className="gap-item">
           <Pressable accessibilityRole="button" accessibilityHint={planned?.kind === "routine" ? L("Apre la routine", "Opens the routine") : L("Apre la scheda", "Opens the plan")} className="active:opacity-60" onPress={() => router.push(`/plan/${plan.id}${planned?.kind === "plan" ? `?day=${day.id}` : ""}`)}>
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
               {planned?.kind === "routine" ? plan.name : day.name}
@@ -165,12 +166,12 @@ export default function HomeScreen() {
             <Text variant="caption">{planned?.kind === "routine" ? L(`Routine · ${day.items.length} esercizi`, `Routine · ${day.items.length} exercises`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}</Text>
           </Pressable>
           <BigButton label={L("Inizia", "Start")} disabled={day.items.length === 0} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
-        </View>
+        </Panel>
       ) : (
-        <View className="gap-item px-margin">
+        <Panel className="gap-item">
           <Text variant="caption">{L("Niente in programma.", "Nothing planned.")}</Text>
           <BigButton label={L("Inizia allenamento", "Start a workout")} onPress={() => router.push("/start")} />
-        </View>
+        </Panel>
       )}
       {!active && (doneToday || planned) ? (
         <Pressable accessibilityRole="button" className="mt-stack min-h-[44px] items-center justify-center active:opacity-60" onPress={() => router.push("/start")}>
@@ -179,7 +180,7 @@ export default function HomeScreen() {
       ) : null}
 
       {settings.passOn ? (
-        <Group className="mt-group">
+        <Group className="mt-group border-hairline border-border">
           <Row
             left={<SymbolView {...symbolProps("qrcode")} size={24} tintColor={c.foreground} />}
             title={L("Pass palestra", "Gym pass")}
@@ -194,7 +195,7 @@ export default function HomeScreen() {
       {toSend > 0 && (hasTrainer || overdue) ? (
         <>
           <SectionTitle className="mt-group mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
-          <Group>
+          <Group className="border-hairline border-border">
             <Row
               title={overdue ? L(`Non mandi i tuoi allenamenti da ${Math.floor((now - lastMark) / DAY)} giorni`, `You haven't sent your workouts for ${Math.floor((now - lastMark) / DAY)} days`) : L("Invia al trainer", "Send to trainer")}
               detail={L(`${toSend} allenamenti da inviare`, `${toSend} workouts to send`)}
@@ -208,12 +209,12 @@ export default function HomeScreen() {
 
 
       {hasSample ? (
-        <View className="mt-group flex-row items-center gap-item px-margin">
+        <Panel className="mt-group flex-row items-center gap-item">
           <Text variant="caption" className="flex-1">{L("Scheda e allenamenti di esempio.", "Example plan and workouts.")}</Text>
           <Pressable accessibilityRole="button" onPress={clearSample} className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70">
             <Text className="text-[15px] font-semibold">{L("Cancella esempi", "Clear examples")}</Text>
           </Pressable>
-        </View>
+        </Panel>
       ) : null}
     </ScrollView>
   );

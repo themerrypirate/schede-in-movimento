@@ -132,6 +132,15 @@ export function Group({ children, className, ...rest }: ViewProps) {
   );
 }
 
+/** One element of a section in its own outlined box, so neighbours read as separate things. */
+export function Panel({ children, className, ...rest }: ViewProps) {
+  return (
+    <View className={cn("mx-margin rounded-card border-hairline border-border bg-card p-inset", className)} {...rest}>
+      {children}
+    </View>
+  );
+}
+
 /** A pushed screen that scrolls and keeps its fields above the keyboard. */
 export function Page({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();

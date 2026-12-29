@@ -14,10 +14,11 @@ function monthLabel(t: number, lang: Lang) {
 }
 
 /** The past weeks as small squares, one column per week, Monday on top; a square lights up on a day with a workout. */
-export function TrainingGrid({ trained, now, lang, label }: { trained: Set<number>; now: number; lang: Lang; label: (count: number, weeks: number) => string }) {
+/** `inset` is the padding of the box it sits in, taken off the width; without one it keeps the screen margin itself. */
+export function TrainingGrid({ trained, now, lang, label, inset = 0 }: { trained: Set<number>; now: number; lang: Lang; label: (count: number, weeks: number) => string; inset?: number }) {
   const c = useThemeColors();
   const win = useWindowDimensions();
-  const width = Math.min(win.width, READABLE_WIDTH) - space.margin * 2;
+  const width = Math.min(win.width, READABLE_WIDTH) - space.margin * 2 - inset * 2;
   const cols = Math.max(8, Math.min(26, Math.floor((width + GAP) / (TARGET + GAP))));
   const cell = Math.floor((width - GAP * (cols - 1)) / cols);
   const today = startOfDay(now);
@@ -40,7 +41,7 @@ export function TrainingGrid({ trained, now, lang, label }: { trained: Set<numbe
   );
 
   return (
-    <View className="px-margin" accessible accessibilityLabel={label(count, cols)}>
+    <View className={inset ? undefined : "px-margin"} accessible accessibilityLabel={label(count, cols)}>
       <View style={{ height: 20 }}>
         {columns.map((week, col) => {
           const first = week.find((d) => new Date(d.t).getDate() === 1);
