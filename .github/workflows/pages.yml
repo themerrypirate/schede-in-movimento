@@ -1,6 +1,7 @@
 # Pubblica la versione browser (per iPhone) su GitHub Pages.
 # Una sola volta, nel repository su GitHub: Settings → Pages → Source: "GitHub Actions".
 # Poi ogni modifica sul ramo main ripubblica il sito da sola.
+# Si può anche avviare a mano: scheda Actions → questo nome → Run workflow.
 name: Pubblica su GitHub Pages
 
 on:
