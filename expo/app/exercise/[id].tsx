@@ -7,7 +7,7 @@ import { Figure, Group, Row, SectionTitle } from "@/components/app/ui";
 import { HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
-import { EQUIP_NAMES, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
+import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { exerciseHistory, fmtNum } from "@/lib/stats";
 import { removeCustomExercise, useStore } from "@/lib/store";
@@ -34,11 +34,11 @@ export default function ExerciseScreen() {
     <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
       <Stack.Screen options={{ title: clientRow ? clientRow.name : L("Esercizio", "Exercise") }} />
       {e?.custom && !client ? (
-        <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => { removeCustomExercise(id); router.back(); } }] }]} />
+        <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Modifica esercizio", "Edit exercise"), icon: "pencil", onPress: () => router.push(`/exercise-new?id=${id}`) }, { label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => { removeCustomExercise(id); router.back(); } }] }]} />
       ) : null}
       <View className="px-margin">
         <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }}>{name}</RNText>
-        {e ? <Text variant="caption">{pick(MUSCLE_NAMES[e.muscle], lang)}{e.second?.length ? `, ${e.second.map((m) => pick(MUSCLE_NAMES[m], lang).toLowerCase()).join(", ")}` : ""} · {pick(EQUIP_NAMES[e.equip], lang)}</Text> : null}
+        {e ? <Text variant="caption">{pick(MUSCLE_NAMES[e.muscle], lang)}{e.second?.length ? `, ${e.second.map((m) => pick(MUSCLE_NAMES[m], lang).toLowerCase()).join(", ")}` : ""} · {equipLabel(e, lang)}</Text> : null}
       </View>
       {points.length === 0 ? (
         <View className="mt-group px-margin">

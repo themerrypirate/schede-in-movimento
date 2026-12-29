@@ -55,9 +55,20 @@ export const EQUIP_NAMES: Record<Equip, [string, string]> = {
   dumbbell: ["Manubri", "Dumbbells"],
   machine: ["Macchina", "Machine"],
   cable: ["Cavi", "Cable"],
+  band: ["Elastico", "Resistance band"],
+  kettlebell: ["Kettlebell", "Kettlebell"],
   body: ["Corpo libero", "Bodyweight"],
   other: ["Altro", "Other"],
 };
+/** One tool by name: a known one in the current language, the person's own as they wrote it. */
+export function toolName(tool: string, lang: "it" | "en"): string {
+  const known = EQUIP_NAMES[tool as Equip];
+  return known ? pick(known, lang) : tool;
+}
+/** The tools of an exercise, as one line. */
+export function equipLabel(e: { equip: Equip; tools?: string[] }, lang: "it" | "en"): string {
+  return (e.tools?.length ? e.tools : [e.equip]).map((t) => toolName(t, lang)).join(", ");
+}
 export const MEASURE_NAMES: Record<MeasureKey, [string, string, string]> = {
   weight: ["Peso", "Weight", "kg"],
   fat: ["Massa grassa", "Body fat", "%"],

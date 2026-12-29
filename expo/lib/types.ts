@@ -2,7 +2,7 @@ export type MuscleId =
   | "chest" | "back" | "shoulders" | "biceps" | "triceps" | "forearms"
   | "abs" | "glutes" | "quads" | "hamstrings" | "calves";
 
-export type Equip = "barbell" | "dumbbell" | "machine" | "cable" | "body" | "other";
+export type Equip = "barbell" | "dumbbell" | "machine" | "cable" | "band" | "kettlebell" | "body" | "other";
 
 export interface Exercise {
   id: string;
@@ -13,6 +13,8 @@ export interface Exercise {
   muscle: MuscleId;
   second?: MuscleId[];
   equip: Equip;
+  /** Everything a custom exercise needs: `Equip` keys or the person's own words ("Fitball"). `equip` stays the first known one. */
+  tools?: string[];
   custom?: boolean;
 }
 

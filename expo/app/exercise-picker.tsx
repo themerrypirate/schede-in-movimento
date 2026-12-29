@@ -8,7 +8,7 @@ import { Row } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { exerciseName } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
-import { EQUIP_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
+import { equipLabel, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
 import { addToCircuit } from "@/lib/circuits";
@@ -51,7 +51,7 @@ export default function ExercisePicker() {
         renderItem={({ item }) => (
           <Row
             title={exerciseName(item, lang)}
-            detail={`${pick(MUSCLE_NAMES[item.muscle], lang)} · ${pick(EQUIP_NAMES[item.equip], lang)}`}
+            detail={`${pick(MUSCLE_NAMES[item.muscle], lang)} · ${equipLabel(item, lang)}`}
             onPress={() => choose(item.id)}
           />
         )}

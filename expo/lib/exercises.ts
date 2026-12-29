@@ -79,7 +79,7 @@ const rows: Row[] = [
   ["jump_squat", "Squat con salto", "Jump squat", "quads", "body", ["glutes", "calves"]],
   ["burpee", "Burpee", "Burpee", "quads", "body", ["chest", "shoulders"]],
   ["mountain", "Mountain climber", "Mountain climber", "abs", "body", ["shoulders"]],
-  ["kb_swing", "Kettlebell swing", "Kettlebell swing", "glutes", "other", ["hamstrings", "back"]],
+  ["kb_swing", "Kettlebell swing", "Kettlebell swing", "glutes", "kettlebell", ["hamstrings", "back"]],
   ["calf_stand", "Calf in piedi", "Standing calf raise", "calves", "machine"],
   ["calf_seat", "Calf seduto", "Seated calf raise", "calves", "machine"],
   ["calf_press", "Calf alla pressa", "Leg press calf raise", "calves", "machine"],

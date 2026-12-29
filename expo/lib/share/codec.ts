@@ -17,7 +17,8 @@ export interface PlanPayload {
     /** `i[][6]` is the id of the exercise's circuit, when it has one; `c` lists the day's circuits. */
     d: { id: string; n: string; i: [exId: string, sets: number, reps: string, weight: number, rest: number, note: string, circuit?: string][]; c?: [id: string, rounds: number, rest: number][] }[];
   };
-  cx: [id: string, name: string, muscle: MuscleId, equip: Equip][];
+  /** `cx[][4]` lists every tool of a custom exercise, when it names more than its main one. */
+  cx: [id: string, name: string, muscle: MuscleId, equip: Equip, tools?: string[]][];
 }
 
 /** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets. */

@@ -8,7 +8,7 @@ import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { exerciseName } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
-import { EQUIP_NAMES, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
+import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { keyToTime, nextPlannedDay } from "@/lib/stats";
 import { addPlan, myPlans, useStore } from "@/lib/store";
@@ -75,7 +75,14 @@ export default function RoutineScreen() {
                 onChange={setPart}
               />
             </View>
-            {part === "exercises" ? <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} /> : undefined}
+            {part === "exercises" ? (
+              <>
+                <View className="mb-inset px-margin">
+                  <BigButton tone="quiet" label={L("Crea un esercizio tuo", "Create your own exercise")} onPress={() => router.push(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
+                </View>
+                <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} />
+              </>
+            ) : undefined}
           </View>
         }
         renderItem={({ item }) => {
@@ -126,7 +133,7 @@ export default function RoutineScreen() {
           return (
             <Row
               title={exerciseName(item.ex, lang)}
-              detail={`${pick(MUSCLE_NAMES[item.ex.muscle], lang)} · ${pick(EQUIP_NAMES[item.ex.equip], lang)}${item.ex.custom ? ` · ${L("tuo", "yours")}` : ""}`}
+              detail={`${pick(MUSCLE_NAMES[item.ex.muscle], lang)} · ${equipLabel(item.ex, lang)}${item.ex.custom ? ` · ${L("tuo", "yours")}` : ""}`}
               onPress={() => router.push(`/exercise/${item.ex.id}`)}
               chevron
               last={item.last}
@@ -150,9 +157,7 @@ export default function RoutineScreen() {
               <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova routine", "New routine")} onPress={() => router.push(`/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} />
             ) : part === "plans" ? (
               <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova scheda", "New plan")} onPress={() => router.push(`/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} />
-            ) : (
-              <BigButton tone="quiet" label={L("Nuovo esercizio", "New exercise")} onPress={() => router.push(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
-            )}
+            ) : undefined}
           </View>
         }
       />

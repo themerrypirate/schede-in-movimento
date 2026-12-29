@@ -195,6 +195,9 @@ export function addCustomExercise(e: Omit<Exercise, "id" | "custom">): Exercise 
   setState((s) => ({ ...s, customExercises: [...s.customExercises, ex] }));
   return ex;
 }
+export function updateCustomExercise(id: string, patch: Pick<Exercise, "name" | "muscle" | "equip" | "tools">) {
+  setState((s) => ({ ...s, customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
+}
 export function removeCustomExercise(id: string) {
   setState((s) => ({ ...s, customExercises: s.customExercises.filter((e) => e.id !== id) }));
 }

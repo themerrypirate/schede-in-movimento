@@ -25,7 +25,7 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
         ...(d.circuits?.length ? { c: d.circuits.map((c): [string, number, number] => [c.id, c.rounds, c.rest ?? 0]) } : {}),
       })),
     },
-    cx: state.customExercises.filter((e) => used.has(e.id)).map((e) => [e.id, e.name ?? "", e.muscle, e.equip]),
+    cx: state.customExercises.filter((e) => used.has(e.id)).map((e): PlanPayload["cx"][number] => (e.tools?.length ? [e.id, e.name ?? "", e.muscle, e.equip, e.tools] : [e.id, e.name ?? "", e.muscle, e.equip])),
   };
 }
 
@@ -70,7 +70,10 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
   const known = new Set(state.customExercises.map((e) => e.id));
   const added: Exercise[] = payload.cx
     .filter(([id]) => !builtinIds.has(id) && !known.has(id))
-    .map(([id, name, muscle, equip]) => ({ id, name, muscle, equip, custom: true }));
+    .map(([id, name, muscle, equip, tools]) => {
+      const list = Array.isArray(tools) ? tools.filter((t) => typeof t === "string" && t).slice(0, 12) : [];
+      return { id, name, muscle, equip, ...(list.length ? { tools: list } : {}), custom: true };
+    });
   return {
     ...state,
     plans: existing ? state.plans.map((p) => (p.id === existing.id ? plan : p)) : [plan, ...state.plans],
