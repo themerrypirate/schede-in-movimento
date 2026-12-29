@@ -58,6 +58,25 @@ export const figure = {
   dark: { body: "rgba(255,255,255,0.16)", bodyLow: "rgba(255,255,255,0.07)", edge: "rgba(255,255,255,0.4)", rest: "rgba(255,255,255,0.14)", detail: "rgba(255,255,255,0.07)", hi: "#ffd95a", lo: "#f09a0a" },
 } as const;
 
+// The heat scale of the muscle map: little work is yellow, more is orange, the most is red.
+export const heatStops = ["#ffd23f", "#ff8c1a", "#e3262e"] as const;
+
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** Blends two "#rrggbb" colours; `t` 0 gives the first, 1 the second. */
+export function mix(a: string, b: string, t: number): string {
+  const [x, y] = [channels(a), channels(b)];
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+/** The colour of a muscle that got `t` (0 to 1) of the most worked one's sets. */
+export function heat(t: number): string {
+  const at = Math.min(1, Math.max(0, t)) * (heatStops.length - 1);
+  const i = Math.min(heatStops.length - 2, Math.floor(at));
+  return mix(heatStops[i], heatStops[i + 1], at - i);
+}
+
+/** The lighter top of a worked muscle, so it reads as rounded rather than flat. */
+export const heatTop = (color: string) => mix(color, "#ffffff", 0.3);
+
 // Display face: the heavy condensed figures cast into a weight plate.
 export const display = { bold: "BarlowCondensed_700Bold", semi: "BarlowCondensed_600SemiBold" } as const;
 

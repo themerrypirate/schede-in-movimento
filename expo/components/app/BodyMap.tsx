@@ -1,8 +1,8 @@
 import { View } from "react-native";
-import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import { Text } from "@/components/ui/Text";
-import { figure, useAppColorScheme, useThemeColors } from "@/lib/theme";
+import { figure, heat, heatStops, heatTop, useAppColorScheme, useThemeColors } from "@/lib/theme";
 import type { MuscleId } from "@/lib/types";
 
 import { BACK, BACK_DETAIL, BODY, FIGURE_BOX, FRONT, FRONT_DETAIL, HEAD } from "./figure";
@@ -14,8 +14,10 @@ function Side({
   selected,
   onSelect,
   names,
+  heat: scale,
 }: {
   side: "front" | "back";
+  heat?: readonly [string, string];
   load: Record<MuscleId, number>;
   max: number;
   selected: MuscleId | null;
@@ -50,14 +52,25 @@ function Side({
       {(Object.keys(shapes) as MuscleId[]).map((m) => {
         const worked = load[m] > 0;
         const t = max > 0 ? Math.min(1, load[m] / max) : 0;
+        // On the heat scale the colour says how much, so it stays solid; otherwise amber fades in with the load.
+        const hot = worked && scale ? heat(t) : null;
+        const own = `${lit}-${m}`;
         return (
           <G key={m}>
+            {hot ? (
+              <Defs>
+                <LinearGradient id={own} x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={heatTop(hot)} />
+                  <Stop offset="1" stopColor={hot} />
+                </LinearGradient>
+              </Defs>
+            ) : null}
             {shapes[m]!.map((d, i) => (
               <Path
                 key={i}
                 d={d}
-                fill={worked ? `url(#${lit})` : f.rest}
-                fillOpacity={worked ? 0.3 + 0.7 * t : 1}
+                fill={hot ? `url(#${own})` : worked ? `url(#${lit})` : f.rest}
+                fillOpacity={worked && !hot ? 0.3 + 0.7 * t : 1}
                 stroke={selected === m ? c.foreground : undefined}
                 strokeWidth={selected === m ? 1.8 : 0}
                 onPress={() => onSelect(m)}
@@ -83,9 +96,11 @@ export function BodyMap(props: {
   compact?: boolean;
   /** Inside a box that already has its own padding. */
   flush?: boolean;
+  /** Colour the worked muscles on the heat scale and show its legend, with these words for its two ends. */
+  heat?: readonly [low: string, high: string];
 }) {
   const max = Math.max(...Object.values(props.load), 1);
-  return (
+  const figures = (
     <View className={props.flush ? "flex-row gap-inset" : "flex-row gap-inset px-margin"} style={props.compact ? { width: "100%", maxWidth: 300, alignSelf: "center" } : undefined}>
       <View className="flex-1 items-center gap-stack">
         <Side side="front" max={max} {...props} />
@@ -94,6 +109,26 @@ export function BodyMap(props: {
       <View className="flex-1 items-center gap-stack">
         <Side side="back" max={max} {...props} />
         <Text variant="caption">{props.backLabel}</Text>
+      </View>
+    </View>
+  );
+  if (!props.heat) return figures;
+  return (
+    <View className="gap-item">
+      {figures}
+      <View className={props.flush ? "flex-row items-center justify-center gap-stack" : "flex-row items-center justify-center gap-stack px-margin"}>
+        <Text variant="caption">{props.heat[0]}</Text>
+        <Svg width={120} height={8}>
+          <Defs>
+            <LinearGradient id="figure-heat-scale" x1="0" y1="0" x2="1" y2="0">
+              {heatStops.map((color, i) => (
+                <Stop key={color} offset={i / (heatStops.length - 1)} stopColor={color} />
+              ))}
+            </LinearGradient>
+          </Defs>
+          <Rect width={120} height={8} rx={4} fill="url(#figure-heat-scale)" />
+        </Svg>
+        <Text variant="caption">{props.heat[1]}</Text>
       </View>
     </View>
   );

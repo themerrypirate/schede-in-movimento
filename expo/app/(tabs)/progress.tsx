@@ -78,6 +78,7 @@ export default function ProgressScreen() {
           <Panel>
           <BodyMap
             flush
+            heat={[L("Poco", "Little"), L("Tanto", "A lot")]}
             load={load}
             selected={muscle}
             onSelect={(m) => setMuscle(muscle === m ? null : m)}
