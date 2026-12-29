@@ -35,7 +35,7 @@ export function FloatingTabBar({
   const insets = useSafeAreaInsets();
   useToastClearance(BAR_HEIGHT + BAR_GAP);
   const glass = {
-    backgroundColor: dark ? "rgba(36,36,38,0.82)" : "rgba(255,255,255,0.86)",
+    backgroundColor: dark ? "rgba(48,52,59,0.86)" : "rgba(255,255,255,0.86)",
     borderWidth: 0.5,
     borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.06)",
     ...(Platform.OS === "web"

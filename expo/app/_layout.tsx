@@ -21,7 +21,7 @@ import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { useL } from "../lib/i18n";
 import { installHomeScreenTags, readIncomingHash } from "../lib/share/incoming";
 import { setPending } from "../lib/share/pending";
-import { hydrate, useReady } from "../lib/store";
+import { hydrate, useReady, useStore } from "../lib/store";
 import { navigationThemes, palette, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 
@@ -83,11 +83,13 @@ export default function RootLayout() {
     }
   }, [shown]);
 
+  const theme = useStore((s) => s.settings.theme) ?? "auto";
   useLayoutEffect(() => {
-    // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.
-    if (Platform.OS !== "web") return;
-    colorScheme.set(userInterfaceStyle === "automatic" ? "system" : userInterfaceStyle);
-  }, []);
+    // The choice in Options wins. Left on automatic, native follows app.json's userInterfaceStyle by itself;
+    // on web nothing reads it, so seed NativeWind's store.
+    if (theme !== "auto") colorScheme.set(theme);
+    else colorScheme.set(Platform.OS !== "web" || userInterfaceStyle === "automatic" ? "system" : userInterfaceStyle);
+  }, [theme]);
 
   useLayoutEffect(() => {
     // NativeWind's web store follows the OS while unpinned but only toggles <html>'s `dark` class from set().

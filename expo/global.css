@@ -22,20 +22,20 @@
   }
 
   .dark:root {
-    --background: 18 20 22;
+    --background: 30 33 38;
     --foreground: 242 241 236;
-    --card: 28 31 34;
+    --card: 40 44 50;
     --card-foreground: 242 241 236;
     --primary: 245 184 28;
     --primary-foreground: 23 19 10;
-    --secondary: 40 44 48;
+    --secondary: 54 59 66;
     --secondary-foreground: 242 241 236;
-    --muted: 40 44 48;
-    --muted-foreground: 163 167 171;
+    --muted: 54 59 66;
+    --muted-foreground: 176 181 187;
     --destructive: 255 105 97;
     --destructive-foreground: 23 19 10;
-    --border: 48 52 57;
-    --input: 40 44 48;
+    --border: 68 74 82;
+    --input: 54 59 66;
   }
 }
 

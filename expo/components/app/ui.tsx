@@ -126,7 +126,7 @@ export function Row({
 /** A group of rows on one surface. */
 export function Group({ children, className, ...rest }: ViewProps) {
   return (
-    <View className={cn("mx-margin overflow-hidden rounded-card bg-card", className)} {...rest}>
+    <View className={cn("mx-margin overflow-hidden rounded-card border-hairline border-border bg-card", className)} {...rest}>
       {children}
     </View>
   );

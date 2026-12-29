@@ -38,6 +38,7 @@ function fresh(): AppState {
       allMeasures: false,
       ptOn: false,
       passOn: false,
+      theme: "auto",
     },
   };
 }

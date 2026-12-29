@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 
 import { ExerciseFilter, filterExercises } from "@/components/app/ExerciseFilter";
-import { BigButton, Group, IconButton, Row, ScreenTitle, useTabInsets } from "@/components/app/ui";
+import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { exerciseName, startLabel } from "@/lib/exercises";
@@ -13,12 +13,17 @@ import { readable } from "@/lib/layout";
 import { fmtNum, keyToTime, nextPlannedDay } from "@/lib/stats";
 import { addPlan, myPlans, useStore } from "@/lib/store";
 import type { Exercise, MuscleId, Plan } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/** One row of a list drawn as a single outlined box, although the list renders its rows one by one. */
+const strip = (first: boolean, last: boolean) =>
+  cn("mx-margin overflow-hidden border-x-hairline border-border bg-card", first && "rounded-t-card border-t-hairline", last && "rounded-b-card border-b-hairline");
 
 type Part = "routines" | "plans" | "exercises";
 type Item =
-  | { kind: "routine"; id: string; plan: Plan; last: boolean }
+  | { kind: "routine"; id: string; plan: Plan; first: boolean; last: boolean }
   | { kind: "plan"; id: string; plan: Plan }
-  | { kind: "exercise"; id: string; ex: Exercise; last: boolean };
+  | { kind: "exercise"; id: string; ex: Exercise; first: boolean; last: boolean };
 
 /** Three parts: the routines saved one at a time, the structured plans, and the exercise library. */
 export default function RoutineScreen() {
@@ -36,11 +41,11 @@ export default function RoutineScreen() {
   const items = useMemo<Item[]>(() => {
     if (part === "routines") {
       const list = plans.filter((p) => p.routine);
-      return list.map((plan, i) => ({ kind: "routine", id: plan.id, plan, last: i === list.length - 1 }));
+      return list.map((plan, i) => ({ kind: "routine", id: plan.id, plan, first: i === 0, last: i === list.length - 1 }));
     }
     if (part === "plans") return plans.filter((p) => !p.routine).map((plan) => ({ kind: "plan", id: plan.id, plan }));
     const list = filterExercises(ex.all, q, muscle, lang);
-    return list.map((e, i) => ({ kind: "exercise", id: e.id, ex: e, last: i === list.length - 1 }));
+    return list.map((e, i) => ({ kind: "exercise", id: e.id, ex: e, first: i === 0, last: i === list.length - 1 }));
   }, [part, plans, ex, q, muscle, lang]);
 
   const count = (n: number) => L(`${n} ${n === 1 ? "esercizio" : "esercizi"}`, `${n} ${n === 1 ? "exercise" : "exercises"}`);
@@ -80,7 +85,9 @@ export default function RoutineScreen() {
                 <View className="mb-inset px-margin">
                   <BigButton tone="quiet" label={L("Crea personalizzato", "Create custom")} onPress={() => router.push(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
                 </View>
-                <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} />
+                <View className="mx-margin mb-item rounded-card border-hairline border-border bg-card pt-inset">
+                  <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} />
+                </View>
               </>
             ) : undefined}
           </View>
@@ -90,6 +97,7 @@ export default function RoutineScreen() {
             const p = item.plan;
             const day = planned[p.id];
             return (
+              <View className={strip(item.first, item.last)}>
               <Row
                 title={p.name || L("Routine senza nome", "Untitled routine")}
                 detail={[
@@ -101,6 +109,7 @@ export default function RoutineScreen() {
                 chevron
                 last={item.last}
               />
+              </View>
             );
           }
           if (item.kind === "plan") {
@@ -131,6 +140,7 @@ export default function RoutineScreen() {
             );
           }
           return (
+            <View className={strip(item.first, item.last)}>
             <Row
               title={exerciseName(item.ex, lang)}
               detail={`${pick(MUSCLE_NAMES[item.ex.muscle], lang)} · ${equipLabel(item.ex, lang)}${item.ex.custom ? ` · ${startLabel(item.ex, fmtNum) || L("tuo", "yours")}` : ""}`}
@@ -138,10 +148,11 @@ export default function RoutineScreen() {
               chevron
               last={item.last}
             />
+            </View>
           );
         }}
         ListEmptyComponent={
-          <View className="px-margin pb-item">
+          <Panel>
             <Text variant="caption">
               {part === "routines"
                 ? L("Le routine sono singoli allenamenti che salvi e riusi: mettile su un giorno del calendario o scegline una quando inizi.", "Routines are single workouts you save and reuse: put one on a calendar day, or pick one when you start.")
@@ -149,7 +160,7 @@ export default function RoutineScreen() {
                   ? L("Le schede hanno più giorni. Creane una oppure apri il link che ti ha mandato il trainer.", "Plans have several days. Create one, or open the link your trainer sent you.")
                   : L("Nessun esercizio trovato.", "No exercise found.")}
             </Text>
-          </View>
+          </Panel>
         }
         ListFooterComponent={
           <View className="px-margin pt-item">
