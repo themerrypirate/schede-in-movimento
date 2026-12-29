@@ -52,6 +52,12 @@ export const glow = {
   dark: { a: { color: "#f5b81c", opacity: 0.55 }, b: { color: "#4682dc", opacity: 0.5 }, c: { color: "#be5ac8", opacity: 0.4 } },
 } as const;
 
+// The figure of the muscle map (components/app/BodyMap.tsx): a glass body, resting muscles a shade off it, worked ones in amber.
+export const figure = {
+  light: { body: "rgba(255,255,255,0.9)", bodyLow: "rgba(255,255,255,0.55)", edge: "rgba(21,23,26,0.22)", rest: "rgba(21,23,26,0.10)", detail: "rgba(21,23,26,0.05)", hi: "#d9960f", lo: "#9a6200" },
+  dark: { body: "rgba(255,255,255,0.16)", bodyLow: "rgba(255,255,255,0.07)", edge: "rgba(255,255,255,0.4)", rest: "rgba(255,255,255,0.14)", detail: "rgba(255,255,255,0.07)", hi: "#ffd95a", lo: "#f09a0a" },
+} as const;
+
 // Display face: the heavy condensed figures cast into a weight plate.
 export const display = { bold: "BarlowCondensed_700Bold", semi: "BarlowCondensed_600SemiBold" } as const;
 

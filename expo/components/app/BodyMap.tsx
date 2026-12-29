@@ -1,57 +1,21 @@
 import { View } from "react-native";
-import Svg, { Ellipse, G, Rect } from "react-native-svg";
+import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 
 import { Text } from "@/components/ui/Text";
-import { useThemeColors } from "@/lib/theme";
+import { figure, useAppColorScheme, useThemeColors } from "@/lib/theme";
 import type { MuscleId } from "@/lib/types";
 
-type Shape = ["e", cx: number, cy: number, rx: number, ry: number] | ["r", x: number, y: number, w: number, h: number, r: number];
-
-// A schematic figure 120 wide; shapes left of centre are mirrored to the right.
-const pair = (cx: number, cy: number, rx: number, ry: number): Shape[] => [["e", cx, cy, rx, ry], ["e", 120 - cx, cy, rx, ry]];
-
-const FRONT: Partial<Record<MuscleId, Shape[]>> = {
-  shoulders: pair(34, 49, 10, 8),
-  chest: [["r", 40, 44, 19, 21, 7], ["r", 61, 44, 19, 21, 7]],
-  biceps: pair(27, 72, 6.5, 13),
-  forearms: pair(21, 102, 5.5, 15),
-  abs: [["r", 47, 68, 26, 36, 8]],
-  quads: pair(49, 147, 10.5, 27),
-  calves: pair(48, 207, 7, 22),
-};
-const BACK: Partial<Record<MuscleId, Shape[]>> = {
-  shoulders: pair(34, 49, 10, 8),
-  back: [["r", 45, 39, 30, 14, 6], ["r", 40, 55, 40, 31, 9], ["r", 48, 88, 24, 15, 6]],
-  triceps: pair(27, 72, 6.5, 13),
-  forearms: pair(21, 102, 5.5, 15),
-  glutes: pair(50, 117, 10, 11),
-  hamstrings: pair(49, 156, 10.5, 23),
-  calves: pair(48, 208, 8, 22),
-};
-const NEUTRAL: Shape[] = [
-  ["e", 60, 18, 11, 13],
-  ["r", 54, 29, 12, 10, 3],
-  ["r", 40, 42, 40, 66, 10],
-  ["r", 41, 100, 38, 20, 8],
-  ...pair(18, 123, 5, 6),
-  ...pair(49, 178, 7, 7),
-  ...pair(47, 236, 8, 4.5),
-];
-
-function Draw({ s, fill, stroke, onPress, label }: { s: Shape; fill: string; stroke?: string; onPress?: () => void; label?: string }) {
-  const common = { fill, stroke, strokeWidth: stroke ? 1.5 : 0, onPress, accessibilityLabel: label };
-  return s[0] === "e" ? <Ellipse cx={s[1]} cy={s[2]} rx={s[3]} ry={s[4]} {...common} /> : <Rect x={s[1]} y={s[2]} width={s[3]} height={s[4]} rx={s[5]} {...common} />;
-}
+import { BACK, BACK_DETAIL, BODY, FIGURE_BOX, FRONT, FRONT_DETAIL, HEAD } from "./figure";
 
 function Side({
-  shapes,
+  side,
   load,
   max,
   selected,
   onSelect,
   names,
 }: {
-  shapes: Partial<Record<MuscleId, Shape[]>>;
+  side: "front" | "back";
   load: Record<MuscleId, number>;
   max: number;
   selected: MuscleId | null;
@@ -59,23 +23,45 @@ function Side({
   names: (m: MuscleId) => string;
 }) {
   const c = useThemeColors();
+  const scheme = useAppColorScheme();
+  const f = figure[scheme];
+  const shapes = side === "front" ? FRONT : BACK;
+  const detail = side === "front" ? FRONT_DETAIL : BACK_DETAIL;
+  // Each drawing keeps its own gradient names: two on one page must not share them.
+  const skin = `figure-skin-${scheme}-${side}`;
+  const lit = `figure-lit-${scheme}-${side}`;
   return (
-    <Svg viewBox="0 0 120 246" style={{ flex: 1, aspectRatio: 120 / 246 }}>
-      {NEUTRAL.map((s, i) => (
-        <Draw key={i} s={s} fill={c.secondary} />
+    <Svg viewBox={`0 0 ${FIGURE_BOX.width} ${FIGURE_BOX.height}`} style={{ flex: 1, aspectRatio: FIGURE_BOX.width / FIGURE_BOX.height }}>
+      <Defs>
+        <LinearGradient id={skin} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={f.body} />
+          <Stop offset="1" stopColor={f.bodyLow} />
+        </LinearGradient>
+        <LinearGradient id={lit} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={f.hi} />
+          <Stop offset="1" stopColor={f.lo} />
+        </LinearGradient>
+      </Defs>
+      <Path d={BODY} fill={`url(#${skin})`} stroke={f.edge} strokeWidth={1.2} />
+      <Path d={HEAD} fill={f.body} stroke={f.edge} strokeWidth={1.2} />
+      {detail.map((d, i) => (
+        <Path key={i} d={d} fill={f.detail} />
       ))}
       {(Object.keys(shapes) as MuscleId[]).map((m) => {
+        const worked = load[m] > 0;
         const t = max > 0 ? Math.min(1, load[m] / max) : 0;
         return (
-          <G key={m} opacity={load[m] > 0 ? 0.3 + 0.7 * t : 1}>
-            {shapes[m]!.map((s, i) => (
-              <Draw
+          <G key={m}>
+            {shapes[m]!.map((d, i) => (
+              <Path
                 key={i}
-                s={s}
-                fill={load[m] > 0 ? c.primary : c.border}
+                d={d}
+                fill={worked ? `url(#${lit})` : f.rest}
+                fillOpacity={worked ? 0.3 + 0.7 * t : 1}
                 stroke={selected === m ? c.foreground : undefined}
+                strokeWidth={selected === m ? 1.8 : 0}
                 onPress={() => onSelect(m)}
-                label={names(m)}
+                accessibilityLabel={names(m)}
               />
             ))}
           </G>
@@ -102,11 +88,11 @@ export function BodyMap(props: {
   return (
     <View className={props.flush ? "flex-row gap-inset" : "flex-row gap-inset px-margin"} style={props.compact ? { width: "100%", maxWidth: 300, alignSelf: "center" } : undefined}>
       <View className="flex-1 items-center gap-stack">
-        <Side shapes={FRONT} max={max} {...props} />
+        <Side side="front" max={max} {...props} />
         <Text variant="caption">{props.frontLabel}</Text>
       </View>
       <View className="flex-1 items-center gap-stack">
-        <Side shapes={BACK} max={max} {...props} />
+        <Side side="back" max={max} {...props} />
         <Text variant="caption">{props.backLabel}</Text>
       </View>
     </View>
