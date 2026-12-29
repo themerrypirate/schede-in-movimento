@@ -26,7 +26,8 @@ export default function NewExercise() {
   const [tools, setTools] = useState<string[]>(editing ? editing.tools ?? (editing.equip === "other" ? [] : [editing.equip]) : []);
   const [extra, setExtra] = useState("");
   const [sets, setSets] = useState(editing?.sets ?? 0);
-  const [reps, setReps] = useState(editing?.reps ?? 0);
+  const [timed, setTimed] = useState(!!editing?.minutes);
+  const [reps, setReps] = useState(editing?.minutes ?? editing?.reps ?? 0);
   const [weight, setWeight] = useState(editing?.weight ?? 0);
 
   // Tools written for other exercises come back as chips, so each is typed once.
@@ -43,7 +44,7 @@ export default function NewExercise() {
 
   const save = () => {
     const equip = (tools.find(isKnown) as Equip | undefined) ?? "other";
-    const data = { name: name.trim(), muscle, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: Math.round(reps) || undefined, weight: weight || undefined };
+    const data = { name: name.trim(), muscle, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: timed ? undefined : Math.round(reps) || undefined, minutes: timed ? Math.round(reps) || undefined : undefined, weight: weight || undefined };
     if (editing) updateCustomExercise(editing.id, data);
     else addCustomExercise(data);
     router.back();
@@ -74,15 +75,19 @@ export default function NewExercise() {
         </View>
         {extra.trim() ? <Chip label={L("Aggiungi", "Add")} onPress={addExtra} /> : null}
       </View>
-      <FieldLabel>{L("Serie, ripetizioni e chili", "Sets, reps and kilos")}</FieldLabel>
+      <FieldLabel>{L("Serie, ripetizioni o minuti, chili", "Sets, reps or minutes, kilos")}</FieldLabel>
+      <View className="mb-stack flex-row gap-stack px-margin">
+        <Chip label={L("A ripetizioni", "By reps")} selected={!timed} onPress={() => setTimed(false)} />
+        <Chip label={L("A minuti", "By minutes")} selected={timed} onPress={() => setTimed(true)} />
+      </View>
       <View className="flex-row gap-inset px-margin">
         <View className="items-center gap-inline">
           <NumField value={sets} onChange={setSets} label={L("Serie", "Sets")} width={84} />
           <Text variant="caption">{L("Serie", "Sets")}</Text>
         </View>
         <View className="items-center gap-inline">
-          <NumField value={reps} onChange={setReps} label={L("Ripetizioni", "Reps")} width={84} />
-          <Text variant="caption">{L("Ripetizioni", "Reps")}</Text>
+          <NumField value={reps} onChange={setReps} label={timed ? L("Minuti", "Minutes") : L("Ripetizioni", "Reps")} width={84} />
+          <Text variant="caption">{timed ? L("Minuti", "Minutes") : L("Ripetizioni", "Reps")}</Text>
         </View>
         <View className="items-center gap-inline">
           <NumField value={weight} onChange={setWeight} label={L("Chili", "Kilos")} width={84} />

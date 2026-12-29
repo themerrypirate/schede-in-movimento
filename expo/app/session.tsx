@@ -3,6 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { isTimed } from "@/lib/exercises";
 import { NumField } from "@/components/app/NumField";
 import { BigButton, Figure } from "@/components/app/ui";
 import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
@@ -147,8 +148,14 @@ export default function SessionScreen() {
                     <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
                   </View>
                   <NumField value={set.w} onChange={(w) => setSet(i, j, { w })} label={L(`Peso serie ${j + 1}`, `Weight set ${j + 1}`)} width={92} dim={set.done} />
-                  <Text variant="caption">kg ×</Text>
-                  <NumField value={set.r} onChange={(r) => setSet(i, j, { r: Math.round(r) })} label={L(`Ripetizioni serie ${j + 1}`, `Reps set ${j + 1}`)} width={68} dim={set.done} />
+                  {isTimed(entry.target) ? (
+                    <Text variant="caption">kg · {entry.target?.split("×").pop()?.trim()}</Text>
+                  ) : (
+                    <>
+                      <Text variant="caption">kg ×</Text>
+                      <NumField value={set.r} onChange={(r) => setSet(i, j, { r: Math.round(r) })} label={L(`Ripetizioni serie ${j + 1}`, `Reps set ${j + 1}`)} width={68} dim={set.done} />
+                    </>
+                  )}
                   <View className="flex-1" />
                   <Pressable
                     accessibilityRole="checkbox"

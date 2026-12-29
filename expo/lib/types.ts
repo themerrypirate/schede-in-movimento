@@ -18,6 +18,8 @@ export interface Exercise {
   /** The numbers a custom exercise starts with when it is added to a workout; each is optional. */
   sets?: number;
   reps?: number;
+  /** Set instead of `reps` on an exercise done for a time: minutes per set. */
+  minutes?: number;
   weight?: number;
   custom?: boolean;
 }

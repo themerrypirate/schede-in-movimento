@@ -94,13 +94,18 @@ export function findExercise(id: string, custom: Exercise[]): Exercise | undefin
 
 /** The sets, reps and kilos an exercise starts with when added to a workout: its own, else 3 × 10 with no weight. */
 export function startOf(e: Exercise | undefined): { sets: number; reps: string; weight?: number } {
-  return { sets: e?.sets || 3, reps: String(e?.reps || 10), ...(e?.weight ? { weight: e.weight } : {}) };
+  return { sets: e?.sets || 3, reps: e?.minutes ? `${e.minutes} min` : String(e?.reps || 10), ...(e?.weight ? { weight: e.weight } : {}) };
 }
 /** The same numbers as one line ("3 × 12 · 4 kg"); empty when the exercise has none of its own. */
 export function startLabel(e: Exercise | undefined, num: (n: number) => string): string {
-  if (!e || !(e.sets || e.reps || e.weight)) return "";
+  if (!e || !(e.sets || e.reps || e.minutes || e.weight)) return "";
   const s = startOf(e);
-  return [e.sets || e.reps ? `${s.sets} × ${s.reps}` : "", s.weight ? `${num(s.weight)} kg` : ""].filter(Boolean).join(" · ");
+  return [e.sets || e.reps || e.minutes ? `${s.sets} × ${s.reps}` : "", s.weight ? `${num(s.weight)} kg` : ""].filter(Boolean).join(" · ");
+}
+
+/** True when a target such as "3 × 5 min" counts time, not repetitions. */
+export function isTimed(reps: string | undefined): boolean {
+  return /\bmin\b/i.test(reps ?? "");
 }
 
 export function exerciseName(e: Exercise | undefined, lang: "it" | "en", fallback = "?"): string {

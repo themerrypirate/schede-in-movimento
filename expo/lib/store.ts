@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 
 import { trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
-import { findExercise, startOf } from "./exercises";
+import { findExercise, isTimed, startOf } from "./exercises";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
@@ -195,7 +195,7 @@ export function addCustomExercise(e: Omit<Exercise, "id" | "custom">): Exercise 
   setState((s) => ({ ...s, customExercises: [...s.customExercises, ex] }));
   return ex;
 }
-export function updateCustomExercise(id: string, patch: Pick<Exercise, "name" | "muscle" | "equip" | "tools" | "sets" | "reps" | "weight">) {
+export function updateCustomExercise(id: string, patch: Pick<Exercise, "name" | "muscle" | "equip" | "tools" | "sets" | "reps" | "minutes" | "weight">) {
   setState((s) => ({ ...s, customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
 }
 export function removeCustomExercise(id: string) {
@@ -211,7 +211,8 @@ function nameOf(exId: string, lang: "it" | "en"): string {
 function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string): SessionEntry {
   // Start from last time's numbers, so most sets need one tap.
   const prev = lastSets(state.sessions, exId);
-  const targetReps = parseInt(reps ?? "", 10) || 0;
+  // A timed set ("5 min") has no repetitions to count.
+  const targetReps = isTimed(reps) ? 0 : parseInt(reps ?? "", 10) || 0;
   const sets = Array.from({ length: Math.max(1, count) }, (_, i) => {
     const p = prev[Math.min(i, prev.length - 1)];
     return { w: p?.w ?? weight ?? 0, r: p?.r ?? targetReps, done: false };
@@ -242,7 +243,12 @@ export function updateActive(fn: (a: Session) => Session) {
   setState((s) => (s.active ? { ...s, active: fn(s.active) } : s));
 }
 export function addEntryToActive(exId: string, lang: "it" | "en") {
-  updateActive((a) => ({ ...a, entries: [...a.entries, (() => { const s = startOf(findExercise(exId, state.customExercises)); return entryFor(exId, lang, s.sets, s.weight, s.reps); })()] }));
+  updateActive((a) => ({ ...a, entries: [...a.entries, (() => {
+    const e = findExercise(exId, state.customExercises);
+    const s = startOf(e);
+    const own = e && (e.sets || e.reps || e.minutes);
+    return { ...entryFor(exId, lang, s.sets, s.weight, s.reps), ...(own ? { target: `${s.sets} × ${s.reps}` } : {}) };
+  })()] }));
 }
 export function setRest(until: number | null) {
   setState((s) => ({ ...s, restUntil: until }));
