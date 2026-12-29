@@ -14,7 +14,7 @@ import type { Equip, MuscleId } from "@/lib/types";
 const KNOWN = (Object.keys(EQUIP_NAMES) as Equip[]).filter((e) => e !== "other");
 const isKnown = (t: string) => t in EQUIP_NAMES;
 
-/** Creates an exercise of the person's own, or edits one (`id`): name, main muscle and every tool it needs. */
+/** Creates an exercise of the person's own, or edits one (`id`): name, main and secondary muscles and every tool it needs. */
 export default function NewExercise() {
   const L = useL();
   const lang = useLang();
@@ -23,6 +23,7 @@ export default function NewExercise() {
   const editing = custom.find((e) => e.id === params.id);
   const [name, setName] = useState(editing?.name ?? params.name ?? "");
   const [muscle, setMuscle] = useState<MuscleId>(editing?.muscle ?? params.muscle ?? "chest");
+  const [second, setSecond] = useState<MuscleId[]>(editing?.second ?? []);
   const [tools, setTools] = useState<string[]>(editing ? editing.tools ?? (editing.equip === "other" ? [] : [editing.equip]) : []);
   const [extra, setExtra] = useState("");
   const [sets, setSets] = useState(editing?.sets ?? 0);
@@ -44,7 +45,8 @@ export default function NewExercise() {
 
   const save = () => {
     const equip = (tools.find(isKnown) as Equip | undefined) ?? "other";
-    const data = { name: name.trim(), muscle, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: timed ? undefined : Math.round(reps) || undefined, minutes: timed ? Math.round(reps) || undefined : undefined, weight: weight || undefined };
+    const helpers = second.filter((m) => m !== muscle);
+    const data = { name: name.trim(), muscle, second: helpers.length ? helpers : undefined, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: timed ? undefined : Math.round(reps) || undefined, minutes: timed ? Math.round(reps) || undefined : undefined, weight: weight || undefined };
     if (editing) updateCustomExercise(editing.id, data);
     else addCustomExercise(data);
     router.back();
@@ -62,6 +64,15 @@ export default function NewExercise() {
         {MUSCLES.map((m) => (
           <Chip key={m} label={pick(MUSCLE_NAMES[m], lang)} selected={muscle === m} onPress={() => setMuscle(m)} />
         ))}
+      </View>
+      <FieldLabel>{L("Muscoli secondari (facoltativi)", "Secondary muscles (optional)")}</FieldLabel>
+      <View className="mb-stack flex-row flex-wrap gap-stack px-margin">
+        {MUSCLES.filter((m) => m !== muscle).map((m) => (
+          <Chip key={m} label={pick(MUSCLE_NAMES[m], lang)} selected={second.includes(m)} onPress={() => setSecond((list) => (list.includes(m) ? list.filter((x) => x !== m) : [...list, m]))} />
+        ))}
+      </View>
+      <View className="mb-group px-margin">
+        <Text variant="caption">{L("Lavorano anche loro, ma meno: nella mappa e nelle proporzioni ogni serie vale metà.", "They work too, but less: on the map and in the proportions each set counts half.")}</Text>
       </View>
       <FieldLabel>{L("Attrezzi (anche più di uno)", "Equipment (one or more)")}</FieldLabel>
       <View className="mb-stack flex-row flex-wrap gap-stack px-margin">

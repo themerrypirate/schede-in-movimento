@@ -21,7 +21,7 @@ const workout = (id: string, end: number): Session => ({
 
 describe("share links", () => {
   test("a plan survives the trip through a link", () => {
-    const trainer = { ...base("t1", "Luca"), plans: [plan], customExercises: [{ id: "cx1", name: "Tirate elastico", muscle: "back" as const, equip: "band" as const, tools: ["band", "Fitball"], custom: true }] };
+    const trainer = { ...base("t1", "Luca"), plans: [plan], customExercises: [{ id: "cx1", name: "Tirate elastico", muscle: "back" as const, equip: "band" as const, tools: ["band", "Fitball"], second: ["biceps" as const, "shoulders" as const], custom: true }] };
     const link = buildLink("https://x.github.io/app/", encodePayload(planToPayload(plan, trainer)));
     expect(link.startsWith("https://x.github.io/app/#d=")).toBe(true);
     const payload = decodePayload(link);
@@ -32,7 +32,7 @@ describe("share links", () => {
     expect(client.plans[0].from).toEqual({ id: "t1", name: "Luca" });
     expect(client.plans[0].days[0].items[0]).toMatchObject({ exId: "bench", sets: 4, reps: "6-8", weight: 60, rest: 120 });
     expect(client.customExercises.map((e) => e.id)).toEqual(["cx1"]);
-    expect(client.customExercises[0]).toMatchObject({ equip: "band", tools: ["band", "Fitball"] });
+    expect(client.customExercises[0]).toMatchObject({ equip: "band", tools: ["band", "Fitball"], second: ["biceps", "shoulders"] });
   });
 
   test("a routine stays a routine on the phone that receives it", () => {

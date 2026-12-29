@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { dayKey, groupShares, nextPlannedDay, plannedFor, startOfDay, trainedDays } from "./stats";
+import { dayKey, groupShares, muscleLoad, nextPlannedDay, plannedFor, startOfDay, trainedDays } from "./stats";
 import type { Plan } from "./types";
 import type { Session } from "./types";
 
@@ -62,4 +62,11 @@ test("a day of a plan put on today is what today shows, not the plan's next day"
 
 test("a free workout put on today shows as free, with no plan", () => {
   expect(plannedFor([mk("scheda", false, ["A"])], { "2026-12-28": {} }, [], NOW)).toEqual({ kind: "free" });
+});
+
+test("a secondary muscle counts half of each done set, whatever the weight", () => {
+  const band = { id: "c1", name: "Tirate elastico", muscle: "back" as const, second: ["biceps" as const, "shoulders" as const], equip: "band" as const, custom: true };
+  const session: Session = { id: "s", title: "", start: 10, end: 20, entries: [{ exId: "c1", exName: "", sets: [{ w: 0, r: 15, done: true }, { w: 0, r: 15, done: true }, { w: 0, r: 15, done: false }] }] };
+  const load = muscleLoad([session], 0, (id) => (id === "c1" ? band : undefined));
+  expect(load).toEqual({ ...zero, back: 2, biceps: 1, shoulders: 1 });
 });
