@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { BigButton, Chip, FieldLabel, Page } from "@/components/app/ui";
+import { BigButton, Chip, Disclosure, FieldLabel, Page } from "@/components/app/ui";
 import { NumField } from "@/components/app/NumField";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -31,6 +31,8 @@ export default function NewExercise() {
   const [reps, setReps] = useState(editing?.minutes ?? editing?.reps ?? 0);
   const [weight, setWeight] = useState(editing?.weight ?? 0);
 
+  const chosen = second.filter((m) => m !== muscle);
+
   // Tools written for other exercises come back as chips, so each is typed once.
   const own = [...new Set([...custom.flatMap((e) => e.tools ?? []), ...tools].filter((t) => !isKnown(t)))];
   const toggle = (t: string) => setTools((list) => (list.includes(t) ? list.filter((x) => x !== t) : [...list, t]));
@@ -45,8 +47,7 @@ export default function NewExercise() {
 
   const save = () => {
     const equip = (tools.find(isKnown) as Equip | undefined) ?? "other";
-    const helpers = second.filter((m) => m !== muscle);
-    const data = { name: name.trim(), muscle, second: helpers.length ? helpers : undefined, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: timed ? undefined : Math.round(reps) || undefined, minutes: timed ? Math.round(reps) || undefined : undefined, weight: weight || undefined };
+    const data = { name: name.trim(), muscle, second: chosen.length ? chosen : undefined, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: timed ? undefined : Math.round(reps) || undefined, minutes: timed ? Math.round(reps) || undefined : undefined, weight: weight || undefined };
     if (editing) updateCustomExercise(editing.id, data);
     else addCustomExercise(data);
     router.back();
@@ -65,15 +66,20 @@ export default function NewExercise() {
           <Chip key={m} label={pick(MUSCLE_NAMES[m], lang)} selected={muscle === m} onPress={() => setMuscle(m)} />
         ))}
       </View>
-      <FieldLabel>{L("Muscoli secondari (facoltativi)", "Secondary muscles (optional)")}</FieldLabel>
-      <View className="mb-stack flex-row flex-wrap gap-stack px-margin">
-        {MUSCLES.filter((m) => m !== muscle).map((m) => (
-          <Chip key={m} label={pick(MUSCLE_NAMES[m], lang)} selected={second.includes(m)} onPress={() => setSecond((list) => (list.includes(m) ? list.filter((x) => x !== m) : [...list, m]))} />
-        ))}
-      </View>
-      <View className="mb-group px-margin">
-        <Text variant="caption">{L("Lavorano anche loro, ma meno: nella mappa e nelle proporzioni ogni serie vale metà.", "They work too, but less: on the map and in the proportions each set counts half.")}</Text>
-      </View>
+      <Disclosure
+        className="mb-group"
+        title={L("Muscoli secondari", "Secondary muscles")}
+        summary={chosen.length === 0 ? undefined : chosen.length <= 2 ? chosen.map((m) => pick(MUSCLE_NAMES[m], lang)).join(", ") : L(`${chosen.length} scelti`, `${chosen.length} chosen`)}
+      >
+        <View className="mb-stack flex-row flex-wrap gap-stack px-margin">
+          {MUSCLES.filter((m) => m !== muscle).map((m) => (
+            <Chip key={m} label={pick(MUSCLE_NAMES[m], lang)} selected={second.includes(m)} onPress={() => setSecond((list) => (list.includes(m) ? list.filter((x) => x !== m) : [...list, m]))} />
+          ))}
+        </View>
+        <View className="px-margin">
+          <Text variant="caption">{L("Facoltativi. Lavorano anche loro, ma meno: nella mappa e nelle proporzioni ogni serie vale metà.", "Optional. They work too, but less: on the map and in the proportions each set counts half.")}</Text>
+        </View>
+      </Disclosure>
       <FieldLabel>{L("Attrezzi (anche più di uno)", "Equipment (one or more)")}</FieldLabel>
       <View className="mb-stack flex-row flex-wrap gap-stack px-margin">
         {[...KNOWN, ...own].map((t) => (
