@@ -120,6 +120,8 @@ export interface Settings {
   ptOn: boolean;
   /** Shows the gym pass on Home. */
   passOn: boolean;
+  /** When the last backup file was saved, epoch ms. */
+  lastBackupAt?: number;
 }
 
 export interface AppState {

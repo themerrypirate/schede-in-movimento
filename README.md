@@ -1,47 +1,34 @@
 # Schede in Movimento
 
-Vorrei che mi creassi un'app Android per gli allenamenti. Ne ho una che mi piace ma ha troppe cose: la vorrei più "pulita" e adatta alle mie esigenze, senza le funzioni che non mi interessano. Questa è l'app che uso e che vorrei prendere come impronta: https://github.com/InlitX/GymMane/releases/tag/v2.10.0 (GymMane, gym log offline per Android).
+A clean, offline workout log for Android and the browser. No account, no server: everything you log stays on your device.
 
-Decisioni prese:
-- App Android **nativa**, da installare sul telefono senza pubblicarla sullo store (Install → Try on Android).
-- Versione per **iPhone da browser**, installabile nella schermata Home. In futuro la pubblicherò gratis su GitHub Pages con il mio account GitHub, quindi niente che la leghi al backend di Lovable.
-- **Nessun account**, nessun server: i dati restano sul telefono.
-- Lingue: **italiano e inglese**.
+## What it does
 
-Funzioni da tenere:
-- Schede di allenamento
-- Mappa dei muscoli
-- Libreria esercizi
-- Sessione con timer di recupero, ma deve essere un'opzione **on/off**
-- Progressi e storico
-- Misure corporee
+- **Plans and routines**: build multi-day plans or single reusable routines, with circuits.
+- **Workouts**: run a workout from a plan, a routine or freely, with an optional rest timer.
+- **Exercise library**: pick exercises by muscle on a body map or by typing; add your own, with equipment, secondary muscles, and sets, reps, minutes and weight to start from.
+- **Calendar**: assign a workout to any day.
+- **Progress**: totals, muscle map, balance between muscle groups, estimated maxes, body measurements, progress photos and history.
+- **Personal trainer mode**: write plans for clients and share them as a link; clients send their workouts back the same way.
+- **Backup**: save everything to one file and restore it on another device.
+- Italian and English.
 
-Funzioni da NON includere: alimentazione e tutto il resto di GymMane (diario, luoghi, widget, smartwatch, ecc.).
+## Privacy
 
-Funzione personal trainer (senza account e senza server, anche per più trainer, nessuno dipende dal mio account GitHub):
-- Il trainer scarica l'app, prepara la scheda, preme "Condividi" e manda un link al cliente, per esempio su WhatsApp. La scheda è compressa dentro il link (nella parte dopo il #, che non arriva a nessun server).
-- Su Android il link apre l'app e chiede di importare la scheda. Su iPhone apre la versione browser, che la importa allo stesso modo.
-- Se il trainer modifica la scheda e manda un nuovo link, l'app riconosce che è la stessa scheda aggiornata e la sostituisce, senza duplicarla.
-- Monitoraggio: il cliente preme "Invia al trainer" e manda un link con gli allenamenti fatti dall'ultimo invio (esercizi, serie, pesi, ripetizioni, note). L'app del trainer li aggiunge al cliente giusto e mostra storico e progressi per ogni persona che segue, senza doppioni se lo stesso periodo arriva due volte. Se i dati sono troppi per un link, si inviano come file. Promemoria facoltativo tipo "Non mandi i tuoi allenamenti da 7 giorni".
-- L'indirizzo base dei link punta alla versione browser che pubblicherò su GitHub Pages: rendilo facile da configurare.
+Your data lives only on your device. Shared plans and workout reports travel inside the link itself, in the part after the `#`, which is never sent to a server. A backup is a file you keep wherever you choose.
 
-This project was built with [Lovable](https://lovable.dev).
+## How it is built
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/02f6064b-fb59-4d35-9fa0-800e95aa0f0a).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+One [Expo](https://expo.dev) app in `expo/` is both the Android app and the browser version. The browser version is a static site, published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`. On iPhone, open the site in Safari and add it to the Home Screen.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+cd expo
+bun install
+bun run start   # development server
+bun test        # tests
+bun run lint
 ```
+
+Built with [Lovable](https://lovable.dev).

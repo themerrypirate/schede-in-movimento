@@ -68,20 +68,35 @@ export function setState(next: AppState | ((s: AppState) => AppState)) {
   if (ready) persist();
 }
 
+/** Saved data, from this device or a backup file, brought up to today's shape. */
+function adopt(saved: AppState): AppState {
+  const base = fresh();
+  // Before plans and free workouts could go on the calendar, a day held just a routine's id.
+  const schedule = Object.fromEntries(
+    Object.entries((saved.schedule ?? {}) as Record<string, Slot | string>).map(([k, v]) => [k, typeof v === "string" ? { planId: v } : v]),
+  );
+  // Saved before the PT section existed: whoever already has clients keeps seeing them.
+  const ptOn = saved.settings?.ptOn ?? (saved.clients?.length ?? 0) > 0;
+  return { ...base, ...saved, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
+}
+
+/** Replaces everything on this device with a backup's data; returns what was there, for Undo. */
+export function restoreBackup(saved: AppState): AppState {
+  const before = state;
+  const next = adopt(saved);
+  // The examples are not added again on top of a backup.
+  setState({ ...next, restUntil: null, seeded: [...new Set([...(next.seeded ?? []), "circuits"])] });
+  // Written at once: closing the app right after a restore must not lose it.
+  AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+  return before;
+}
+
 export async function hydrate(): Promise<void> {
   if (ready) return;
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
-      const saved = JSON.parse(raw) as AppState;
-      const base = fresh();
-      // Before plans and free workouts could go on the calendar, a day held just a routine's id.
-      const schedule = Object.fromEntries(
-        Object.entries((saved.schedule ?? {}) as Record<string, Slot | string>).map(([k, v]) => [k, typeof v === "string" ? { planId: v } : v]),
-      );
-      // Saved before the PT section existed: whoever already has clients keeps seeing them.
-      const ptOn = saved.settings?.ptOn ?? (saved.clients?.length ?? 0) > 0;
-      state = { ...base, ...saved, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
+      state = adopt(JSON.parse(raw) as AppState);
       // Circuits arrived after this device was set up: add their two examples once, cleared with the others.
       if (!state.seeded?.includes("circuits")) {
         state = { ...state, plans: [...state.plans, ...circuitSamples(Date.now())], hasSample: true, seeded: [...(state.seeded ?? []), "circuits"] };

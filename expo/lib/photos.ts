@@ -58,6 +58,23 @@ export function usePhotoUri(file: string | undefined): string | null {
   return file ? new File(Paths.document, "photos", file).uri : null;
 }
 
+/** A saved picture as base64, for the backup file; null when it is gone. */
+export async function readPhoto(name: string): Promise<string | null> {
+  try {
+    const f = new File(Paths.document, "photos", name);
+    return f.exists ? await f.base64() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Puts a picture from a backup file back under its name. */
+export async function writePhoto(name: string, base64: string): Promise<void> {
+  const f = new File(folder(), name);
+  if (!f.exists) f.create({ overwrite: true });
+  await f.write(base64, { encoding: "base64" });
+}
+
 /** Deletes every saved picture whose name is not in `keep`. */
 export async function sweepPhotos(keep: string[]): Promise<void> {
   const dir = new Directory(Paths.document, "photos");

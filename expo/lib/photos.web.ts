@@ -85,6 +85,28 @@ export function usePhotoUri(file: string | undefined): string | null {
   return uri;
 }
 
+export async function readPhoto(name: string): Promise<string | null> {
+  try {
+    const blob = await run<Blob | undefined>("readonly", (s) => s.get(name));
+    if (!blob) return null;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  } catch {
+    return null;
+  }
+}
+
+export async function writePhoto(name: string, base64: string): Promise<void> {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: "image/jpeg" });
+  await run("readwrite", (s) => s.put(blob, name));
+  urls.delete(name);
+}
+
 export async function sweepPhotos(keep: string[]): Promise<void> {
   const names = await run("readonly", (s) => s.getAllKeys());
   for (const n of names) if (typeof n === "string" && !keep.includes(n)) await run("readwrite", (s) => s.delete(n));

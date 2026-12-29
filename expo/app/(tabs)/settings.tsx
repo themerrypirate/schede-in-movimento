@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { DEFAULT_SHARE_BASE_URL, isPlaceholderBase } from "@/lib/config";
-import { useL } from "@/lib/i18n";
+import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { askNotificationPermission } from "@/lib/os/notifications";
 import { pendingReportCount, sendReport, shareBase } from "@/lib/share/actions";
@@ -15,6 +15,7 @@ import { clearSample, updateSettings, useStore } from "@/lib/store";
 
 export default function SettingsScreen() {
   const L = useL();
+  const lang = useLang();
   const toast = useToast();
   const pad = useTabInsets();
   const s = useStore((x) => x.settings);
@@ -113,6 +114,17 @@ export default function SettingsScreen() {
             : L("I link che condividi iniziano con questo indirizzo. I dati stanno dopo il #, quindi non arrivano a nessun server.", "The links you share start with this address. The data sits after the #, so it reaches no server.")}
         </Text>
       </View>
+
+      <SectionTitle className="mb-stack">{L("I tuoi dati", "Your data")}</SectionTitle>
+      <Group className="mb-group">
+        <Row
+          title="Backup"
+          detail={s.lastBackupAt ? L(`Ultimo: ${fmtDate(s.lastBackupAt, lang)}`, `Last: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva tutto in un file, o ripristina da un file", "Save everything to a file, or restore from one")}
+          onPress={() => router.push("/backup")}
+          chevron
+          last
+        />
+      </Group>
 
       {hasSample ? (
         <View className="mb-group gap-stack px-margin">

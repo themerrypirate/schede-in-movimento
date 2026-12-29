@@ -27,7 +27,7 @@ export async function shareFile(name: string, content: string): Promise<ShareOut
   try {
     const file = new File(Paths.cache, name);
     file.create({ overwrite: true });
-    file.write(content);
+    await file.write(content);
     await Sharing.shareAsync(file.uri, { mimeType: "text/plain", dialogTitle: name });
     return "shared";
   } catch {
