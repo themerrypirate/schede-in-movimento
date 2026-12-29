@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router/js-tabs";
 import { SymbolView } from "expo-symbols";
 
+import { Ground } from "@/components/app/Backdrop";
 import { FloatingTabBar } from "@/components/floating-tab-bar";
 import { useL } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -12,7 +13,8 @@ export default function TabsLayout() {
   const L = useL();
   const ptOn = useStore((s) => s.settings.ptOn);
   return (
-    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "transparent" }, tabBarActiveTintColor: c.primary }} tabBar={(props) => <FloatingTabBar {...props} />}>
+    // Sections that are not showing stay mounted underneath, so each one carries its own ground to cover them.
+    <Tabs screenLayout={({ children }) => <Ground>{children}</Ground>} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "transparent" }, tabBarActiveTintColor: c.primary }} tabBar={(props) => <FloatingTabBar {...props} />}>
       {tabs.map((tab) => (
         <Tabs.Screen
           key={tab.name}
