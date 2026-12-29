@@ -173,7 +173,7 @@ export default function ProgressScreen() {
         </View>
       }
       renderItem={({ item, index }) => (
-        <View className={cn("mx-margin border-x-hairline", glassFill, index === done.length - 1 && "overflow-hidden rounded-b-card border-b-hairline")}>
+        <View className={cn("mx-margin border-x", glassFill, index === done.length - 1 && "overflow-hidden rounded-b-card border-b")}>
         <Row
           title={item.title || L("Allenamento libero", "Free workout")}
           detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${sessionSets(item)} ${L("serie", "sets")}`}
@@ -185,7 +185,7 @@ export default function ProgressScreen() {
       )}
       ListEmptyComponent={
         !history ? undefined : (
-        <View className={cn("mx-margin rounded-b-card border-x-hairline border-b-hairline px-inset pb-inset", glassFill)}>
+        <View className={cn("mx-margin rounded-b-card border-x border-b px-inset pb-inset", glassFill)}>
           <Text variant="caption">{L("Gli allenamenti finiti compaiono qui.", "Finished workouts show up here.")}</Text>
         </View>
         )

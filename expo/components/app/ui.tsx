@@ -80,9 +80,9 @@ export function SectionTitle({ children, right, className }: { children: string;
 }
 
 /** The glass every box is made of: a translucent fill with a light edge; the browser adds blur and shadow (lib/glass.css). */
-export const glass = "glass border-hairline border-white/90 bg-white/60 dark:border-white/25 dark:bg-white/10";
+export const glass = "glass border border-white bg-white/45 dark:border-white/30 dark:bg-white/10";
 /** The same glass for strips stacked into one box: the caller draws the edges, and there is no shadow between strips. */
-export const glassFill = "glass-flat border-white/90 bg-white/60 dark:border-white/25 dark:bg-white/10";
+export const glassFill = "glass-flat border-white bg-white/45 dark:border-white/30 dark:bg-white/10";
 
 /** One list row: the whole row is the target. */
 export function Row({

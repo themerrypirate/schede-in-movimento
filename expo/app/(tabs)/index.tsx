@@ -138,7 +138,7 @@ export default function HomeScreen() {
           <BigButton label={L("Riprendi", "Resume")} onPress={() => router.push("/session")} />
         </Panel>
       ) : doneToday ? (
-        <Group className="border-hairline border-border">
+        <Group>
           <Row
             title={doneToday.title || L("Allenamento libero", "Free workout")}
             detail={L(`Fatto · ${sessionMinutes(doneToday)} min`, `Done · ${sessionMinutes(doneToday)} min`)}
@@ -180,7 +180,7 @@ export default function HomeScreen() {
       ) : null}
 
       {settings.passOn ? (
-        <Group className="mt-group border-hairline border-border">
+        <Group className="mt-group">
           <Row
             left={<SymbolView {...symbolProps("qrcode")} size={24} tintColor={c.foreground} />}
             title={L("Pass palestra", "Gym pass")}
@@ -195,7 +195,7 @@ export default function HomeScreen() {
       {toSend > 0 && (hasTrainer || overdue) ? (
         <>
           <SectionTitle className="mt-group mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
-          <Group className="border-hairline border-border">
+          <Group>
             <Row
               title={overdue ? L(`Non mandi i tuoi allenamenti da ${Math.floor((now - lastMark) / DAY)} giorni`, `You haven't sent your workouts for ${Math.floor((now - lastMark) / DAY)} days`) : L("Invia al trainer", "Send to trainer")}
               detail={L(`${toSend} allenamenti da inviare`, `${toSend} workouts to send`)}

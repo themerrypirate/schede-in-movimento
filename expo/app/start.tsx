@@ -44,7 +44,7 @@ export default function StartScreen() {
           programs.map((p) => {
             const next = nextDay(p, sessions);
             return (
-              <Group key={p.id} className="border-hairline border-border">
+              <Group key={p.id}>
                 {p.days.map((d, i) => (
                   <Row
                     key={d.id}
@@ -64,7 +64,7 @@ export default function StartScreen() {
           <BigButton tone={open === "routine" ? "primary" : "quiet"} label="Routine" onPress={() => setOpen(open === "routine" ? null : "routine")} />
         </View>
         {open !== "routine" ? null : (
-          <Group className="border-hairline border-border">
+          <Group>
             {routines.map((p) => (
               <Row
                 key={p.id}

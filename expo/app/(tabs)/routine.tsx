@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 /** One row of a list drawn as a single outlined box, although the list renders its rows one by one. */
 const strip = (first: boolean, last: boolean) =>
-  cn("mx-margin overflow-hidden border-x-hairline", glassFill, first && "rounded-t-card border-t-hairline", last && "rounded-b-card border-b-hairline");
+  cn("mx-margin overflow-hidden border-x", glassFill, first && "rounded-t-card border-t", last && "rounded-b-card border-b");
 
 type Part = "routines" | "plans" | "exercises";
 type Item =
