@@ -6,11 +6,11 @@ import { ExerciseFilter, filterExercises } from "@/components/app/ExerciseFilter
 import { BigButton, Group, IconButton, Row, ScreenTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
-import { exerciseName } from "@/lib/exercises";
+import { exerciseName, startLabel } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { keyToTime, nextPlannedDay } from "@/lib/stats";
+import { fmtNum, keyToTime, nextPlannedDay } from "@/lib/stats";
 import { addPlan, myPlans, useStore } from "@/lib/store";
 import type { Exercise, MuscleId, Plan } from "@/lib/types";
 
@@ -69,7 +69,7 @@ export default function RoutineScreen() {
                 options={[
                   { label: "Routine", value: "routines" },
                   { label: L("Schede", "Plans"), value: "plans" },
-                  { label: L("Esercizi", "Exercises"), value: "exercises" },
+                  { label: L("Libero", "Free"), value: "exercises" },
                 ]}
                 value={part}
                 onChange={setPart}
@@ -78,7 +78,7 @@ export default function RoutineScreen() {
             {part === "exercises" ? (
               <>
                 <View className="mb-inset px-margin">
-                  <BigButton tone="quiet" label={L("Crea un esercizio tuo", "Create your own exercise")} onPress={() => router.push(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
+                  <BigButton tone="quiet" label={L("Crea personalizzato", "Create custom")} onPress={() => router.push(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
                 </View>
                 <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} />
               </>
@@ -133,7 +133,7 @@ export default function RoutineScreen() {
           return (
             <Row
               title={exerciseName(item.ex, lang)}
-              detail={`${pick(MUSCLE_NAMES[item.ex.muscle], lang)} · ${equipLabel(item.ex, lang)}${item.ex.custom ? ` · ${L("tuo", "yours")}` : ""}`}
+              detail={`${pick(MUSCLE_NAMES[item.ex.muscle], lang)} · ${equipLabel(item.ex, lang)}${item.ex.custom ? ` · ${startLabel(item.ex, fmtNum) || L("tuo", "yours")}` : ""}`}
               onPress={() => router.push(`/exercise/${item.ex.id}`)}
               chevron
               last={item.last}

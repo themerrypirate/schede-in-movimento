@@ -3,7 +3,9 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { BigButton, Chip, FieldLabel, Page } from "@/components/app/ui";
+import { NumField } from "@/components/app/NumField";
 import { Input } from "@/components/ui/Input";
+import { Text } from "@/components/ui/Text";
 import { MUSCLES } from "@/lib/exercises";
 import { EQUIP_NAMES, MUSCLE_NAMES, pick, toolName, useL, useLang } from "@/lib/i18n";
 import { addCustomExercise, updateCustomExercise, useStore } from "@/lib/store";
@@ -23,6 +25,9 @@ export default function NewExercise() {
   const [muscle, setMuscle] = useState<MuscleId>(editing?.muscle ?? params.muscle ?? "chest");
   const [tools, setTools] = useState<string[]>(editing ? editing.tools ?? (editing.equip === "other" ? [] : [editing.equip]) : []);
   const [extra, setExtra] = useState("");
+  const [sets, setSets] = useState(editing?.sets ?? 0);
+  const [reps, setReps] = useState(editing?.reps ?? 0);
+  const [weight, setWeight] = useState(editing?.weight ?? 0);
 
   // Tools written for other exercises come back as chips, so each is typed once.
   const own = [...new Set([...custom.flatMap((e) => e.tools ?? []), ...tools].filter((t) => !isKnown(t)))];
@@ -38,7 +43,7 @@ export default function NewExercise() {
 
   const save = () => {
     const equip = (tools.find(isKnown) as Equip | undefined) ?? "other";
-    const data = { name: name.trim(), muscle, equip, tools: tools.length ? tools : undefined };
+    const data = { name: name.trim(), muscle, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: Math.round(reps) || undefined, weight: weight || undefined };
     if (editing) updateCustomExercise(editing.id, data);
     else addCustomExercise(data);
     router.back();
@@ -63,11 +68,29 @@ export default function NewExercise() {
           <Chip key={t} label={toolName(t, lang)} selected={tools.includes(t)} onPress={() => toggle(t)} />
         ))}
       </View>
-      <View className="flex-row items-center gap-stack px-margin">
+      <View className="mb-group flex-row items-center gap-stack px-margin">
         <View className="flex-1">
           <Input value={extra} onChangeText={setExtra} placeholder={L("Altro attrezzo, es. Fitball", "Another tool, e.g. Swiss ball")} onSubmitEditing={addExtra} returnKeyType="done" maxLength={30} />
         </View>
         {extra.trim() ? <Chip label={L("Aggiungi", "Add")} onPress={addExtra} /> : null}
+      </View>
+      <FieldLabel>{L("Serie, ripetizioni e chili", "Sets, reps and kilos")}</FieldLabel>
+      <View className="flex-row gap-inset px-margin">
+        <View className="items-center gap-inline">
+          <NumField value={sets} onChange={setSets} label={L("Serie", "Sets")} width={84} />
+          <Text variant="caption">{L("Serie", "Sets")}</Text>
+        </View>
+        <View className="items-center gap-inline">
+          <NumField value={reps} onChange={setReps} label={L("Ripetizioni", "Reps")} width={84} />
+          <Text variant="caption">{L("Ripetizioni", "Reps")}</Text>
+        </View>
+        <View className="items-center gap-inline">
+          <NumField value={weight} onChange={setWeight} label={L("Chili", "Kilos")} width={84} />
+          <Text variant="caption">kg</Text>
+        </View>
+      </View>
+      <View className="mt-stack px-margin">
+        <Text variant="caption">{L("Facoltativi: quando aggiungi l'esercizio a un allenamento parte da questi numeri, e lì puoi sempre cambiarli.", "Optional: the exercise starts from these numbers when you add it to a workout, where you can still change them.")}</Text>
       </View>
     </Page>
   );

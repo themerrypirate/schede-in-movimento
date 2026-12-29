@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 
 import { trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
-import { findExercise } from "./exercises";
+import { findExercise, startOf } from "./exercises";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
@@ -195,7 +195,7 @@ export function addCustomExercise(e: Omit<Exercise, "id" | "custom">): Exercise 
   setState((s) => ({ ...s, customExercises: [...s.customExercises, ex] }));
   return ex;
 }
-export function updateCustomExercise(id: string, patch: Pick<Exercise, "name" | "muscle" | "equip" | "tools">) {
+export function updateCustomExercise(id: string, patch: Pick<Exercise, "name" | "muscle" | "equip" | "tools" | "sets" | "reps" | "weight">) {
   setState((s) => ({ ...s, customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
 }
 export function removeCustomExercise(id: string) {
@@ -242,7 +242,7 @@ export function updateActive(fn: (a: Session) => Session) {
   setState((s) => (s.active ? { ...s, active: fn(s.active) } : s));
 }
 export function addEntryToActive(exId: string, lang: "it" | "en") {
-  updateActive((a) => ({ ...a, entries: [...a.entries, entryFor(exId, lang, 3)] }));
+  updateActive((a) => ({ ...a, entries: [...a.entries, (() => { const s = startOf(findExercise(exId, state.customExercises)); return entryFor(exId, lang, s.sets, s.weight, s.reps); })()] }));
 }
 export function setRest(until: number | null) {
   setState((s) => ({ ...s, restUntil: until }));

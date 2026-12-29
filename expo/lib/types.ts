@@ -15,6 +15,10 @@ export interface Exercise {
   equip: Equip;
   /** Everything a custom exercise needs: `Equip` keys or the person's own words ("Fitball"). `equip` stays the first known one. */
   tools?: string[];
+  /** The numbers a custom exercise starts with when it is added to a workout; each is optional. */
+  sets?: number;
+  reps?: number;
+  weight?: number;
   custom?: boolean;
 }
 

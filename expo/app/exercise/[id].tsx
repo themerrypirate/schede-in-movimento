@@ -6,6 +6,7 @@ import { LineChart } from "@/components/app/LineChart";
 import { Figure, Group, Row, SectionTitle } from "@/components/app/ui";
 import { HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
+import { startLabel } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
@@ -39,6 +40,7 @@ export default function ExerciseScreen() {
       <View className="px-margin">
         <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }}>{name}</RNText>
         {e ? <Text variant="caption">{pick(MUSCLE_NAMES[e.muscle], lang)}{e.second?.length ? `, ${e.second.map((m) => pick(MUSCLE_NAMES[m], lang).toLowerCase()).join(", ")}` : ""} · {equipLabel(e, lang)}</Text> : null}
+        {startLabel(e, fmtNum) ? <Text variant="caption">{L("Si parte da", "Starts at")} {startLabel(e, fmtNum)}</Text> : null}
       </View>
       {points.length === 0 ? (
         <View className="mt-group px-margin">

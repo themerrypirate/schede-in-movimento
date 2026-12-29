@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExerciseFilter, filterExercises } from "@/components/app/ExerciseFilter";
 import { Row } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
-import { exerciseName } from "@/lib/exercises";
+import { exerciseName, startOf } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { newId } from "@/lib/id";
@@ -31,7 +31,7 @@ export default function ExercisePicker() {
 
   const choose = (exId: string) => {
     if (mode === "plan" && planId && dayId) {
-      const item = { id: newId(), exId, sets: 3, reps: "10" };
+      const item = { id: newId(), exId, ...startOf(ex.find(exId)) };
       updateDay(planId, dayId, (d) => (circuit ? addToCircuit(d, circuit, item) : { ...d, items: [...d.items, item] }));
     } else addEntryToActive(exId, lang);
     router.back();
@@ -62,7 +62,7 @@ export default function ExercisePicker() {
         }
         ListFooterComponent={
           <Row
-            title={needle ? L(`Crea «${q.trim()}»`, `Create "${q.trim()}"`) : L("Crea un esercizio tuo", "Create your own exercise")}
+            title={needle ? L(`Crea «${q.trim()}»`, `Create "${q.trim()}"`) : L("Crea personalizzato", "Create custom")}
             onPress={() => router.push(`/exercise-new?name=${encodeURIComponent(q.trim())}${muscle ? `&muscle=${muscle}` : ""}`)}
             chevron
             last
