@@ -174,9 +174,9 @@ export default function HomeScreen() {
         </Panel>
       )}
       {!active && (doneToday || planned) ? (
-        <Pressable accessibilityRole="button" className="mt-stack min-h-[44px] items-center justify-center active:opacity-60" onPress={() => router.push("/start")}>
-          <Text className="font-medium text-muted-foreground">{L("Altro allenamento: routine, scheda o libero", "Another workout: routine, plan or free")}</Text>
-        </Pressable>
+        <View className="mt-item px-margin">
+          <BigButton tone="quiet" label={L("Altro allenamento", "Another workout")} onPress={() => router.push("/start")} />
+        </View>
       ) : null}
 
       {settings.passOn ? (
