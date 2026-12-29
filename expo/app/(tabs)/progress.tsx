@@ -8,7 +8,7 @@ import { PhotoThumb } from "@/components/app/Photos";
 import { Maxes, ProgressBlocks } from "@/components/app/ProgressBlocks";
 import { RadarChart } from "@/components/app/RadarChart";
 import { Totals } from "@/components/app/Totals";
-import { BigButton, Disclosure, Figure, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { BigButton, Disclosure, Figure, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
@@ -68,13 +68,15 @@ export default function ProgressScreen() {
               onChange={setPeriod}
             />
           </View>
-          <ProgressBlocks sessions={sessions} days={days} maxes={false} />
+          <ProgressBlocks sessions={sessions} days={days} maxes={false} boxed />
 
           <SectionTitle className="mt-group mb-stack">{L("Totali", "Totals")}</SectionTitle>
           <Totals sessions={sessions} />
 
           <SectionTitle className="mt-group mb-stack">{L("Mappa muscolare", "Muscle map")}</SectionTitle>
+          <Panel>
           <BodyMap
+            flush
             load={load}
             selected={muscle}
             onSelect={(m) => setMuscle(muscle === m ? null : m)}
@@ -82,18 +84,19 @@ export default function ProgressScreen() {
             frontLabel={L("Davanti", "Front")}
             backLabel={L("Dietro", "Back")}
           />
-          <View className="mt-item flex-row items-center px-margin" style={{ minHeight: 44 }}>
+          <View className="mt-item flex-row items-center" style={{ minHeight: 44 }}>
             <Text className="flex-1 text-lg font-semibold">{muscle ? pick(MUSCLE_NAMES[muscle], lang) : L("Tutto il corpo", "Whole body")}</Text>
             <Figure value={round(muscle ? load[muscle] : total)} unit={L("serie", "sets")} size={28} />
           </View>
+          </Panel>
 
           <SectionTitle className="mt-group mb-stack">{L("Proporzioni", "Balance")}</SectionTitle>
           {shares.length === 0 ? (
-            <View className="px-margin">
+            <Panel>
               <Text variant="caption">{L("Nessun allenamento in questo periodo.", "No workouts in this period.")}</Text>
-            </View>
+            </Panel>
           ) : (
-            <View className="px-margin">
+            <Panel>
               <RadarChart
                 label={L("Proporzioni tra le sezioni muscolari", "Balance between muscle sections")}
                 axes={RADAR_ORDER.map((g) => {
@@ -101,17 +104,18 @@ export default function ProgressScreen() {
                   return { label: pick(GROUP_NAMES[g], lang), value: share, text: `${Math.round(share * 100)}%` };
                 })}
               />
-            </View>
+            </Panel>
           )}
 
-          <Maxes sessions={sessions} className="mt-group" />
+          <Maxes sessions={sessions} className="mt-group" boxed />
 
           <Disclosure
-            className="mt-group"
+            boxed
+            className="mt-item"
             title={L("Misurazioni", "Measurements")}
             summary={weights.length ? `${fmtNum(weights[weights.length - 1].y)} kg` : undefined}
           >
-            <View className="px-margin">
+            <View className="px-inset pb-inset">
               {weights.length ? (
                 <>
                   <Figure value={fmtNum(weights[weights.length - 1].y)} unit="kg" size={48} />
@@ -139,8 +143,8 @@ export default function ProgressScreen() {
             </View>
           </Disclosure>
 
-          <Disclosure className="mt-group" title={L("Foto", "Photos")} summary={photos.length ? `${photos.length}` : undefined}>
-            <View className="px-margin">
+          <Disclosure boxed className="mt-item" title={L("Foto", "Photos")} summary={photos.length ? `${photos.length}` : undefined}>
+            <View className="px-inset pb-inset">
               {photos.length ? (
                 <View className="mb-inset flex-row gap-stack">
                   {photos.slice(0, 3).map((p) => (
@@ -158,7 +162,8 @@ export default function ProgressScreen() {
           </Disclosure>
 
           <Disclosure
-            className="mt-group"
+            boxed
+            className={history ? "mt-item rounded-b-none border-b-0" : "mt-item"}
             title={L("Storico", "History")}
             summary={done.length ? L(`${done.length} allenamenti`, `${done.length} workouts`) : undefined}
             open={history}
@@ -167,6 +172,7 @@ export default function ProgressScreen() {
         </View>
       }
       renderItem={({ item, index }) => (
+        <View className={index === done.length - 1 ? "mx-margin overflow-hidden rounded-b-card border-x-hairline border-b-hairline border-border bg-card" : "mx-margin border-x-hairline border-border bg-card"}>
         <Row
           title={item.title || L("Allenamento libero", "Free workout")}
           detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${sessionSets(item)} ${L("serie", "sets")}`}
@@ -174,10 +180,11 @@ export default function ProgressScreen() {
           onPress={() => router.push(`/history/${item.id}`)}
           last={index === done.length - 1}
         />
+        </View>
       )}
       ListEmptyComponent={
         !history ? undefined : (
-        <View className="px-margin">
+        <View className="mx-margin rounded-b-card border-x-hairline border-b-hairline border-border bg-card px-inset pb-inset">
           <Text variant="caption">{L("Gli allenamenti finiti compaiono qui.", "Finished workouts show up here.")}</Text>
         </View>
         )

@@ -207,19 +207,20 @@ export function FieldLabel({ children }: { children: string }) {
 }
 
 /** A section that stays folded until its title is tapped; folded, it shows one figure that sums it up. */
-export function Disclosure({ title, summary, children, className, defaultOpen = false, open: held, onToggle }: { title: string; summary?: string; children?: ReactNode; className?: string; defaultOpen?: boolean; open?: boolean; onToggle?: (open: boolean) => void }) {
+/** `boxed` draws it as an outlined box of its own; its content then pads itself with the box inset. */
+export function Disclosure({ title, summary, children, className, defaultOpen = false, open: held, onToggle, boxed }: { title: string; summary?: string; children?: ReactNode; className?: string; defaultOpen?: boolean; open?: boolean; onToggle?: (open: boolean) => void; boxed?: boolean }) {
   const c = useThemeColors();
   const [own, setOwn] = useState(defaultOpen);
   const open = held ?? own;
   const setOpen = (fn: (o: boolean) => boolean) => (onToggle ? onToggle(fn(open)) : setOwn(fn));
   return (
-    <View className={className}>
+    <View className={cn(boxed && "mx-margin overflow-hidden rounded-card border-hairline border-border bg-card", className)}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={title}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((o) => !o)}
-        className="min-h-[48px] flex-row items-center gap-stack px-margin active:opacity-60"
+        className={cn("min-h-[48px] flex-row items-center gap-stack active:opacity-60", boxed ? "px-inset" : "px-margin")}
       >
         <RNText className="flex-1 text-muted-foreground" style={{ fontFamily: display.semi, fontSize: 17, letterSpacing: 1, textTransform: "uppercase" }} numberOfLines={1}>
           {title}
@@ -227,7 +228,7 @@ export function Disclosure({ title, summary, children, className, defaultOpen = 
         {summary && !open ? <Text className="font-semibold">{summary}</Text> : null}
         <SymbolView {...symbolProps(open ? "chevron.up" : "chevron.down")} size={18} tintColor={c.mutedForeground} />
       </Pressable>
-      {open && children ? <View className="pt-stack">{children}</View> : null}
+      {open && children ? <View className={boxed ? undefined : "pt-stack"}>{children}</View> : null}
     </View>
   );
 }

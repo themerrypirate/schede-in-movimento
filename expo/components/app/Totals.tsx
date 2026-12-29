@@ -9,7 +9,7 @@ import { Figure } from "./ui";
 
 function Tile({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (
-    <View className="flex-1 rounded-card bg-card p-inset" accessible accessibilityLabel={`${label}: ${value}${unit ? ` ${unit}` : ""}`}>
+    <View className="flex-1 rounded-card border-hairline border-border bg-card p-inset" accessible accessibilityLabel={`${label}: ${value}${unit ? ` ${unit}` : ""}`}>
       <Text variant="caption" className="mb-inline uppercase" style={{ letterSpacing: 1.5 }}>{label}</Text>
       <Figure value={value} unit={unit} size={36} />
     </View>
