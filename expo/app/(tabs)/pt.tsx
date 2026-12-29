@@ -18,7 +18,7 @@ export default function PtScreen() {
   const add = () => router.push(`/clients/${addClient("").id}`);
   return (
     <FlatList
-      className="flex-1 bg-background"
+      className="flex-1"
       data={clients}
       keyExtractor={(c) => c.id}
       contentContainerStyle={[readable, pad]}

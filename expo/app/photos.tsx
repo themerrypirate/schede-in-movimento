@@ -20,7 +20,7 @@ export default function PhotosScreen() {
 
   return (
     <FlatList
-      className="flex-1 bg-background"
+      className="flex-1"
       data={photos}
       keyExtractor={(p) => p.id}
       numColumns={3}

@@ -20,7 +20,7 @@ export default function PhotoScreen() {
   const photo = useStore((s) => s.photos.find((p) => p.id === id));
 
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: insets.bottom + space.group }]}>
+    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: insets.bottom + space.group }]}>
       <Stack.Screen options={{ title: photo ? fmtDate(photo.date, lang) : L("Foto", "Photo") }} />
       {photo ? (
         <View className="gap-group px-margin">

@@ -1,0 +1,21 @@
+/* Browser only: what NativeWind classes cannot say on a phone. The translucent fills themselves are in components/app/ui.tsx. */
+.glass,
+.glass-flat {
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+.glass {
+  box-shadow: 0 8px 28px rgba(20, 23, 28, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.dark .glass {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+/* Quiet fills (chips, grey buttons, empty squares) become ink mixed into the glass instead of a flat grey. */
+:root .bg-secondary,
+:root .bg-muted {
+  background-color: rgba(21, 23, 26, 0.08);
+}
+.dark:root .bg-secondary,
+.dark:root .bg-muted {
+  background-color: rgba(255, 255, 255, 0.14);
+}

@@ -72,7 +72,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerStyle={[readable, pad]}>
+    <ScrollView className="flex-1" contentContainerStyle={[readable, pad]}>
       <View className="px-margin">
         <Text variant="caption" className="capitalize">{fmtDate(now, lang, true)}</Text>
       </View>

@@ -35,7 +35,7 @@ export default function PlanScreen() {
 
   if (!plan) {
     return (
-      <View className="flex-1 bg-background">
+      <View className="flex-1">
         <Stack.Screen options={{ title: "" }} />
         <EmptyState title={L("Scheda non trovata", "Plan not found")} action={{ label: L("Tutte le schede", "All plans"), onPress: () => router.replace("/routine") }} />
       </View>
@@ -79,7 +79,7 @@ export default function PlanScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Stack.Screen options={{ title: routine ? "Routine" : owner ? L(`Scheda per ${owner.name || "il cliente"}`, `Plan for ${owner.name || "the client"}`) : L("Scheda", "Plan") }} />
       <HeaderActions
         actions={[
@@ -258,7 +258,7 @@ export default function PlanScreen() {
           ) : undefined
         }
       />
-      <View className="border-t-hairline border-border bg-background px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
+      <View className="border-t-hairline border-border px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
         <View style={readable} className="flex-row gap-item">
           {plan.clientId ? (
             <View className="flex-1">

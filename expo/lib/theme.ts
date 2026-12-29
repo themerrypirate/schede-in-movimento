@@ -13,7 +13,7 @@ export const hairline = StyleSheet.hairlineWidth;
 // Hex mirror of the RGB channels in global.css — change a token in both places.
 export const palette = {
   light: {
-    background: "#f6f6f7",
+    background: "#eef0f4",
     foreground: "#15171a",
     card: "#ffffff",
     cardForeground: "#15171a",
@@ -29,7 +29,7 @@ export const palette = {
     input: "#e8e9eb",
   },
   dark: {
-    background: "#191c21",
+    background: "#14171c",
     foreground: "#f2f1ec",
     card: "#2d323a",
     cardForeground: "#f2f1ec",
@@ -44,6 +44,12 @@ export const palette = {
     border: "#5a626d",
     input: "#414750",
   },
+} as const;
+
+// The three soft glows behind the glass (components/app/Backdrop.tsx): amber, blue, violet.
+export const glow = {
+  light: { a: { color: "#f5b81c", opacity: 0.6 }, b: { color: "#5a96f0", opacity: 0.5 }, c: { color: "#dc78c8", opacity: 0.4 } },
+  dark: { a: { color: "#f5b81c", opacity: 0.55 }, b: { color: "#4682dc", opacity: 0.5 }, c: { color: "#be5ac8", opacity: 0.4 } },
 } as const;
 
 // Display face: the heavy condensed figures cast into a weight plate.

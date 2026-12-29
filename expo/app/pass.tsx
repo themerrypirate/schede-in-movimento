@@ -17,7 +17,7 @@ export default function PassScreen() {
   const pass = useStore((s) => s.pass);
 
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: insets.bottom + space.group }]}>
+    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: insets.bottom + space.group }]}>
       {pass ? (
         <View className="gap-group px-margin">
           {/* On white in both appearances: a code on a dark ground may not scan. */}

@@ -26,7 +26,7 @@ export default function HistoryScreen() {
 
   if (!session) {
     return (
-      <View className="flex-1 bg-background">
+      <View className="flex-1">
         <Stack.Screen options={{ title: "" }} />
         <EmptyState title={L("Allenamento non trovato", "Workout not found")} action={{ label: L("Torna alla Home", "Back to Home"), onPress: () => router.replace("/") }} />
       </View>

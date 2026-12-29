@@ -48,7 +48,7 @@ export default function MeasuresScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Stack.Screen options={{ title: all ? L("Misure corporee", "Body measurements") : L("Peso", "Weight") }} />
       <FlatList
         data={all ? measures : measures.filter((m) => m.weight != null)}

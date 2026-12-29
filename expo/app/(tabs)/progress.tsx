@@ -8,7 +8,8 @@ import { PhotoThumb } from "@/components/app/Photos";
 import { Maxes, ProgressBlocks } from "@/components/app/ProgressBlocks";
 import { RadarChart } from "@/components/app/RadarChart";
 import { Totals } from "@/components/app/Totals";
-import { BigButton, Disclosure, Figure, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { cn } from "@/lib/utils";
+import { BigButton, Disclosure, Figure, glassFill, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
@@ -47,7 +48,7 @@ export default function ProgressScreen() {
 
   return (
     <FlatList
-      className="flex-1 bg-background"
+      className="flex-1"
       data={history ? done : []}
       keyExtractor={(s) => s.id}
       contentContainerStyle={[readable, pad]}
@@ -172,7 +173,7 @@ export default function ProgressScreen() {
         </View>
       }
       renderItem={({ item, index }) => (
-        <View className={index === done.length - 1 ? "mx-margin overflow-hidden rounded-b-card border-x-hairline border-b-hairline border-border bg-card" : "mx-margin border-x-hairline border-border bg-card"}>
+        <View className={cn("mx-margin border-x-hairline", glassFill, index === done.length - 1 && "overflow-hidden rounded-b-card border-b-hairline")}>
         <Row
           title={item.title || L("Allenamento libero", "Free workout")}
           detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${sessionSets(item)} ${L("serie", "sets")}`}
@@ -184,7 +185,7 @@ export default function ProgressScreen() {
       )}
       ListEmptyComponent={
         !history ? undefined : (
-        <View className="mx-margin rounded-b-card border-x-hairline border-b-hairline border-border bg-card px-inset pb-inset">
+        <View className={cn("mx-margin rounded-b-card border-x-hairline border-b-hairline px-inset pb-inset", glassFill)}>
           <Text variant="caption">{L("Gli allenamenti finiti compaiono qui.", "Finished workouts show up here.")}</Text>
         </View>
         )

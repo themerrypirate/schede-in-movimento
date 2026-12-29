@@ -12,7 +12,7 @@ export default function TabsLayout() {
   const L = useL();
   const ptOn = useStore((s) => s.settings.ptOn);
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: c.primary }} tabBar={(props) => <FloatingTabBar {...props} />}>
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: "transparent" }, tabBarActiveTintColor: c.primary }} tabBar={(props) => <FloatingTabBar {...props} />}>
       {tabs.map((tab) => (
         <Tabs.Screen
           key={tab.name}

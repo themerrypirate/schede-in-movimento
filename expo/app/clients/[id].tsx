@@ -26,14 +26,14 @@ export default function ClientScreen() {
   const plans = all.filter((p) => p.clientId === id);
   if (!client) {
     return (
-      <View className="flex-1 bg-background">
+      <View className="flex-1">
         <Stack.Screen options={{ title: "" }} />
         <EmptyState title={L("Cliente non trovato", "Client not found")} action={{ label: L("Tutti i clienti", "All clients"), onPress: () => router.replace("/pt") }} />
       </View>
     );
   }
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Stack.Screen options={{ title: L("Cliente", "Client") }} />
       <HeaderActions
         actions={[{

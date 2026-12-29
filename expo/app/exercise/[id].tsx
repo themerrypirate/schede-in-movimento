@@ -32,7 +32,7 @@ export default function ExerciseScreen() {
   const recent = sessions.filter((s) => s.end && s.entries.some((x) => x.exId === id)).slice(0, 8);
 
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
+    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
       <Stack.Screen options={{ title: clientRow ? clientRow.name : L("Esercizio", "Exercise") }} />
       {e?.custom && !client ? (
         <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Modifica esercizio", "Edit exercise"), icon: "pencil", onPress: () => router.push(`/exercise-new?id=${id}`) }, { label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => { removeCustomExercise(id); router.back(); } }] }]} />

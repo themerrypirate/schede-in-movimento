@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 
 import { ExerciseFilter, filterExercises } from "@/components/app/ExerciseFilter";
-import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, useTabInsets } from "@/components/app/ui";
+import { BigButton, glass, glassFill, Group, IconButton, Panel, Row, ScreenTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { exerciseName, startLabel } from "@/lib/exercises";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 /** One row of a list drawn as a single outlined box, although the list renders its rows one by one. */
 const strip = (first: boolean, last: boolean) =>
-  cn("mx-margin overflow-hidden border-x-hairline border-border bg-card", first && "rounded-t-card border-t-hairline", last && "rounded-b-card border-b-hairline");
+  cn("mx-margin overflow-hidden border-x-hairline", glassFill, first && "rounded-t-card border-t-hairline", last && "rounded-b-card border-b-hairline");
 
 type Part = "routines" | "plans" | "exercises";
 type Item =
@@ -51,7 +51,7 @@ export default function RoutineScreen() {
   const count = (n: number) => L(`${n} ${n === 1 ? "esercizio" : "esercizi"}`, `${n} ${n === 1 ? "exercise" : "exercises"}`);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <FlatList
         data={items}
         keyExtractor={(i) => `${i.kind}-${i.id}`}
@@ -85,7 +85,7 @@ export default function RoutineScreen() {
                 <View className="mb-inset px-margin">
                   <BigButton tone="quiet" label={L("Crea personalizzato", "Create custom")} onPress={() => router.push(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
                 </View>
-                <View className="mx-margin mb-item rounded-card border-hairline border-border bg-card pt-inset">
+                <View className={cn("mx-margin mb-item rounded-card pt-inset", glass)}>
                   <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} />
                 </View>
               </>

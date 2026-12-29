@@ -101,7 +101,7 @@ export default function CalendarScreen() {
   const shown = new Date(keyToTime(sel));
 
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
+    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
       <Stack.Screen options={{ title: L("Calendario", "Calendar") }} />
       {assigning ? (
         <View className="mb-item px-margin">

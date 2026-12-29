@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { isTimed } from "@/lib/exercises";
 import { NumField } from "@/components/app/NumField";
-import { BigButton, Figure } from "@/components/app/ui";
+import { BigButton, Figure, glass } from "@/components/app/ui";
+import { cn } from "@/lib/utils";
 import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -32,7 +33,7 @@ export default function SessionScreen() {
 
   if (!active) {
     return (
-      <View className="flex-1 bg-background">
+      <View className="flex-1">
         <EmptyState title={L("Nessun allenamento in corso", "No workout in progress")} action={{ label: L("Torna alla Home", "Back to Home"), onPress: () => router.replace("/") }} />
       </View>
     );
@@ -75,7 +76,7 @@ export default function SessionScreen() {
   const resting = restOn && restUntil !== null && restUntil > Date.now();
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Annulla allenamento", "Discard workout"), icon: "trash", destructive: true, onPress: discard }] }]} />
       <FlatList
         data={active.entries}
@@ -204,10 +205,10 @@ export default function SessionScreen() {
           </View>
         }
       />
-      <View className="border-t-hairline border-border bg-background px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
+      <View className="border-t-hairline border-border px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
         <View style={readable} className="gap-item">
           {resting ? (
-            <View className="flex-row items-center gap-item rounded-control bg-card px-inset" style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
+            <View className={cn("flex-row items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
               <Text variant="caption">{L("Recupero", "Rest")}</Text>
               <View className="flex-1">
                 <Countdown to={new Date(restUntil)} size={28} weight="bold" color={c.primary} onEnd={() => { success(); setRest(null); }} />

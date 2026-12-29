@@ -37,7 +37,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[readable, pad]}>
       <View className="mb-item">
         <ScreenTitle>{L("Opzioni", "Options")}</ScreenTitle>

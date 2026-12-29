@@ -79,6 +79,11 @@ export function SectionTitle({ children, right, className }: { children: string;
   );
 }
 
+/** The glass every box is made of: a translucent fill with a light edge; the browser adds blur and shadow (lib/glass.css). */
+export const glass = "glass border-hairline border-white/90 bg-white/60 dark:border-white/25 dark:bg-white/10";
+/** The same glass for strips stacked into one box: the caller draws the edges, and there is no shadow between strips. */
+export const glassFill = "glass-flat border-white/90 bg-white/60 dark:border-white/25 dark:bg-white/10";
+
 /** One list row: the whole row is the target. */
 export function Row({
   title,
@@ -126,7 +131,7 @@ export function Row({
 /** A group of rows on one surface. */
 export function Group({ children, className, ...rest }: ViewProps) {
   return (
-    <View className={cn("mx-margin overflow-hidden rounded-card border-hairline border-border bg-card", className)} {...rest}>
+    <View className={cn("mx-margin overflow-hidden rounded-card", glass, className)} {...rest}>
       {children}
     </View>
   );
@@ -135,7 +140,7 @@ export function Group({ children, className, ...rest }: ViewProps) {
 /** One element of a section in its own outlined box, so neighbours read as separate things. */
 export function Panel({ children, className, ...rest }: ViewProps) {
   return (
-    <View className={cn("mx-margin rounded-card border-hairline border-border bg-card p-inset", className)} {...rest}>
+    <View className={cn("mx-margin rounded-card p-inset", glass, className)} {...rest}>
       {children}
     </View>
   );
@@ -145,7 +150,7 @@ export function Panel({ children, className, ...rest }: ViewProps) {
 export function Page({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} >
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -154,7 +159,7 @@ export function Page({ children, footer }: { children: ReactNode; footer?: React
         {children}
       </ScrollView>
       {footer ? (
-        <View className="bg-background px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
+        <View className="px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
           <View style={readable}>{footer}</View>
         </View>
       ) : null}
@@ -214,7 +219,7 @@ export function Disclosure({ title, summary, children, className, defaultOpen = 
   const open = held ?? own;
   const setOpen = (fn: (o: boolean) => boolean) => (onToggle ? onToggle(fn(open)) : setOwn(fn));
   return (
-    <View className={cn(boxed && "mx-margin overflow-hidden rounded-card border-hairline border-border bg-card", className)}>
+    <View className={cn(boxed && cn("mx-margin overflow-hidden rounded-card", glass), className)}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={title}

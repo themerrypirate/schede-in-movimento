@@ -38,7 +38,7 @@ export default function ExercisePicker() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} className="bg-background">
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <FlatList
         data={list}
         keyExtractor={(e) => e.id}

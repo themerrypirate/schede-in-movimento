@@ -14,7 +14,7 @@ export default function TabsLayout() {
   return (
     <NativeTabs {...options} tintColor={c.primary} indicatorColor={c.secondary} labelVisibilityMode="labeled">
       {tabs.filter((tab) => !tab.pt || ptOn).map((tab) => (
-        <NativeTabs.Trigger key={tab.name} name={tab.name}>
+        <NativeTabs.Trigger key={tab.name} name={tab.name} contentStyle={{ backgroundColor: "transparent" }}>
           <NativeTabs.Trigger.Icon sf={tab.sf} md={tab.md} />
           <NativeTabs.Trigger.Label>{L(tab.title[0], tab.title[1])}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>

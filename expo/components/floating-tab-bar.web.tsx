@@ -35,9 +35,9 @@ export function FloatingTabBar({
   const insets = useSafeAreaInsets();
   useToastClearance(BAR_HEIGHT + BAR_GAP);
   const glass = {
-    backgroundColor: dark ? "rgba(48,52,59,0.86)" : "rgba(255,255,255,0.86)",
+    backgroundColor: dark ? "rgba(30,34,40,0.55)" : "rgba(255,255,255,0.6)",
     borderWidth: 0.5,
-    borderColor: dark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.06)",
+    borderColor: dark ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.9)",
     ...(Platform.OS === "web"
       ? ({
           backdropFilter: "blur(24px) saturate(180%)",
@@ -57,20 +57,6 @@ export function FloatingTabBar({
   });
   return (
     <>
-      {/* The scroll edge under the bar: content fades into the ground, so a row never reads through the capsule. */}
-      <View
-        pointerEvents="none"
-        style={
-          {
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: BAR_HEIGHT + BAR_GAP * 2 + insets.bottom + 28,
-            backgroundImage: `linear-gradient(to bottom, transparent, ${colors.background} 62%)`,
-          } as object
-        }
-      />
       <View
         pointerEvents="box-none"
         style={{

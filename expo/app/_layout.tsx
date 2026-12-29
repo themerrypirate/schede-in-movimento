@@ -1,6 +1,7 @@
 // Gesture handler must load before navigation modules (Expo Router requirement).
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
+import "../lib/glass";
 import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold, useFonts } from "@expo-google-fonts/barlow-condensed";
 import Constants from "expo-constants";
 import { router, Stack, ThemeProvider } from "expo-router";
@@ -10,6 +11,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { Ground } from "../components/app/Backdrop";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
 import { isEmbeddedWeb, LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
 import { LovablePreviewTextSelection } from "../components/lovable-preview-text-selection";
@@ -114,13 +116,14 @@ export default function RootLayout() {
                 <StatusBar style="auto" />
                 <ExpandHost>
                   <Stack
+                    screenLayout={({ children }) => <Ground>{children}</Ground>}
                     screenOptions={{
                       headerShown: true,
                       headerBackButtonDisplayMode: "minimal",
                       headerShadowVisible: false,
                       headerTintColor: colors.foreground,
                       headerTitleStyle: { color: colors.foreground },
-                      headerStyle: Platform.OS === "web" ? { backgroundColor: colors.background } : undefined,
+                      headerStyle: Platform.OS === "web" ? { backgroundColor: "transparent" } : undefined,
                       contentStyle: { backgroundColor: colors.background },
                       ...platformStackOptions,
                     }}

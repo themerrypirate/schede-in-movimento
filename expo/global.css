@@ -5,7 +5,7 @@
 /* Il quaderno di ghisa: fondo ghisa, inchiostro gesso, ambra dei numeri fusi sui dischi. lib/theme.ts mirrors these as hex. */
 @layer base {
   :root {
-    --background: 246 246 247;
+    --background: 238 240 244;
     --foreground: 21 23 26;
     --card: 255 255 255;
     --card-foreground: 21 23 26;
@@ -22,7 +22,7 @@
   }
 
   .dark:root {
-    --background: 25 28 33;
+    --background: 20 23 28;
     --foreground: 242 241 236;
     --card: 45 50 58;
     --card-foreground: 242 241 236;
