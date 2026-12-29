@@ -1,0 +1,35 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-US": {
+        "title": "Schede in Movimento",
+        "subtitle": "Allenamento, progressi e diari",
+        "description": "Porta la tua scheda di allenamento sempre con te e segui ogni passo del tuo percorso.\n\nCrea la tua routine, scegli gli esercizi dall'elenco o aggiungine di nuovi, e avvia la sessione quando sei pronto. Durante l'allenamento registri carichi e ripetizioni in chili e puoi gestire il recupero con un timer rapido, con un tocco per aggiungere 30 secondi.\n\nVedi i tuoi progressi in modo chiaro. Grafici lineari e a radar, totali e una griglia degli allenamenti mostrano quanto sei costante. Una mappa del corpo ti aiuta a capire quali muscoli stai lavorando.\n\nTieni traccia anche del tuo fisico: salva misure corporee e foto per confrontare i cambiamenti nel tempo. Il calendario raccoglie tutte le sessioni svolte e le notifiche ti aiutano a non saltare l'appuntamento.\n\nLavori con un personal trainer? Un'area dedicata permette di gestire i clienti e i loro piani. Puoi anche importare ed esportare i tuoi dati per averli sempre sotto controllo.\n\nScarica Schede in Movimento e trasforma ogni allenamento in un passo avanti.",
+        "keywords": [
+          "palestra",
+          "fitness",
+          "workout",
+          "esercizi",
+          "routine",
+          "misure",
+          "foto",
+          "calendario",
+          "trainer",
+          "muscoli",
+          "peso"
+        ],
+        "promoText": ""
+      }
+    }
+  },
+  "play": {
+    "info": {
+      "en-US": {
+        "title": "Schede in Movimento",
+        "shortDescription": "Schede di allenamento, diario degli esercizi, progressi, misure e foto.",
+        "fullDescription": "Schede in Movimento ti aiuta a organizzare l'allenamento in palestra o a casa, tenendo tutto in un unico posto.\n\nCrea la tua scheda di allenamento scegliendo gli esercizi dall'elenco o aggiungendone di personalizzati. Quando inizi la sessione, puoi registrare i chili e le ripetizioni di ogni serie e usare il timer di recupero, con un pulsante per aggiungere subito 30 secondi.\n\nI progressi diventano visibili grazie a grafici lineari, grafici radar, totali e una griglia degli allenamenti. Una mappa del corpo mostra quali gruppi muscolari lavori di più, così puoi bilanciare meglio la routine.\n\nPer seguire i cambiamenti del fisico puoi salvare le misure corporee e le foto, confrontandole nel tempo. Il calendario riunisce le sessioni già svolte, mentre le notifiche ti ricordano quando è il momento di allenarti.\n\nSe segui altre persone come personal trainer, trovi una sezione pensata per gestire clienti e piani di allenamento. La funzione di importazione e condivisione permette di spostare i dati con facilità e di conservarli al sicuro.\n\nL'interfaccia è pulita e veloce, con risposte tattili durante l'uso. Inizia oggi a registrare ogni sessione e costruisci, serie dopo serie, un percorso di fitness costante."
+      }
+    }
+  }
+}
