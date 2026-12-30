@@ -31,6 +31,12 @@ export function isAndroidBrowser(): boolean {
   return /Android/i.test(navigator.userAgent);
 }
 
+/** An iPhone or iPad browser tab, not the app opened from the home screen. */
+export function isIphoneBrowser(): boolean {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  return ios && !window.matchMedia("(display-mode: standalone)").matches && !(navigator as { standalone?: boolean }).standalone;
+}
+
 export function openInApp(url: string): void {
   window.location.href = url;
 }

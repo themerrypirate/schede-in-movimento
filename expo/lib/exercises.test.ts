@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { isTimed, startLabel, startOf } from "./exercises";
+import { isTimed, minutesOf, startLabel, startOf } from "./exercises";
 import type { Exercise } from "./types";
 
 const base: Exercise = { id: "c1", name: "Rotazioni", muscle: "shoulders", equip: "dumbbell", custom: true };
@@ -15,6 +15,13 @@ describe("custom exercise numbers", () => {
     expect(startLabel({ ...base, minutes: 5 }, String)).toBe("3 × 5 min");
     expect(isTimed("5 min")).toBe(true);
     expect(isTimed("8-10")).toBe(false);
+  });
+  test("the minutes are read out of a target, sets aside", () => {
+    expect(minutesOf("3 × 1 min")).toBe(1);
+    expect(minutesOf("2 × 1,5 min")).toBe(1.5);
+    expect(minutesOf("10 min")).toBe(10);
+    expect(minutesOf("4 × 8-10")).toBeUndefined();
+    expect(minutesOf(undefined)).toBeUndefined();
   });
   test("without its own numbers it starts at 3 × 10 with no weight", () => {
     expect(startOf(base)).toEqual({ sets: 3, reps: "10" });

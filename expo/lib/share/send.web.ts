@@ -19,6 +19,20 @@ export async function shareText(text: string): Promise<ShareOutcome> {
   }
 }
 
+export const canPaste = typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function";
+/** What was copied last; null when the person refuses. */
+export async function pasteText(): Promise<string | null> {
+  return navigator.clipboard.readText().catch(() => null);
+}
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function shareFile(name: string, content: string): Promise<ShareOutcome> {
   const file = new File([content], name, { type: "text/plain" });
   if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {

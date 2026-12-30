@@ -22,6 +22,15 @@ export async function shareText(text: string): Promise<ShareOutcome> {
   }
 }
 
+/** One-tap copy and paste are for the browser version; on the phone links open the app. */
+export const canPaste = false;
+export async function pasteText(): Promise<string | null> {
+  return null;
+}
+export async function copyText(_text: string): Promise<boolean> {
+  return false;
+}
+
 export async function shareFile(name: string, content: string): Promise<ShareOutcome> {
   if (!Sharing) return "unavailable";
   try {

@@ -11,7 +11,7 @@ import { startLabel } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { exerciseHistory, fmtNum } from "@/lib/stats";
+import { exerciseHistory, fmtNum, setText } from "@/lib/stats";
 import { removeCustomExercise, useStore } from "@/lib/store";
 import { display, space } from "@/lib/theme";
 
@@ -30,6 +30,9 @@ export default function ExerciseScreen() {
   const points = exerciseHistory(sessions, id);
   const best = points.reduce((a, p) => Math.max(a, p.e1rm), 0);
   const top = points.reduce((a, p) => Math.max(a, p.top), 0);
+  // Done for a time: the minutes take the place of the estimated max.
+  const longest = points.reduce((a, p) => Math.max(a, p.minutes), 0);
+  const timed = longest > 0 && best === 0;
   const recent = sessions.filter((s) => s.end && s.entries.some((x) => x.exId === id)).slice(0, 8);
 
   return (
@@ -51,18 +54,24 @@ export default function ExerciseScreen() {
       ) : (
         <>
           <View className="mt-group flex-row gap-group px-margin">
+            {timed && top === 0 ? null : (
             <View>
               <Text variant="caption">{L("Peso massimo", "Top weight")}</Text>
               <Figure value={fmtNum(top)} unit="kg" size={40} />
             </View>
+            )}
             <View>
-              <Text variant="caption">{L("Massimale stimato", "Estimated 1RM")}</Text>
-              <Figure value={fmtNum(Math.round(best))} unit="kg" size={40} />
+              <Text variant="caption">{timed ? L("Tempo massimo", "Longest time") : L("Massimale stimato", "Estimated 1RM")}</Text>
+              <Figure value={fmtNum(timed ? longest : Math.round(best))} unit={timed ? "min" : "kg"} size={40} />
             </View>
           </View>
           {points.length > 1 ? (
             <View className="mt-inset px-margin">
-              <LineChart data={points.map((p) => ({ x: p.date, y: p.e1rm }))} format={(y) => `${fmtNum(Math.round(y))} kg`} label={L("Massimale stimato nel tempo", "Estimated 1RM over time")} />
+              <LineChart
+                data={points.map((p) => ({ x: p.date, y: timed ? p.minutes : p.e1rm }))}
+                format={(y) => (timed ? `${fmtNum(y)} min` : `${fmtNum(Math.round(y))} kg`)}
+                label={timed ? L("Tempo massimo per allenamento", "Longest time per workout") : L("Massimale stimato nel tempo", "Estimated 1RM over time")}
+              />
             </View>
           ) : null}
           <SectionTitle className="mt-group mb-stack">{L("Ultime volte", "Recent")}</SectionTitle>
@@ -71,7 +80,7 @@ export default function ExerciseScreen() {
               <Row
                 key={s.id}
                 title={fmtDate(s.start, lang)}
-                detail={s.entries.filter((x) => x.exId === id).flatMap((x) => x.sets.filter((y) => y.done).map((y) => `${fmtNum(y.w)}×${y.r}`)).join("   ")}
+                detail={s.entries.filter((x) => x.exId === id).flatMap((x) => x.sets.filter((y) => y.done).map(setText)).join("   ")}
                 onPress={() => router.push(`/history/${s.id}${client ? `?client=${client}` : ""}`)}
                 last={i === recent.length - 1}
               />

@@ -8,11 +8,11 @@ import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { APP_SCHEME } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
-import { decodePayload, extractCode, type Payload } from "@/lib/share/codec";
-import { isAndroidBrowser, openInApp } from "@/lib/share/incoming";
-import { importPlan, mergeReport, planImportStatus } from "@/lib/share/merge";
+import { buildLink, decodePayload, extractCode, type Payload } from "@/lib/share/codec";
+import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@/lib/share/incoming";
+import { clientFor, importPlan, mergeReport, planImportStatus } from "@/lib/share/merge";
 import { takePending } from "@/lib/share/pending";
-import { filesAvailable, pickTextFile } from "@/lib/share/send";
+import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
 import { getState, setState, useStore } from "@/lib/store";
 import { display } from "@/lib/theme";
 
@@ -27,6 +27,9 @@ export default function ImportScreen() {
   const [failed, setFailed] = useState(false);
   const plans = useStore((s) => s.plans);
   const clients = useStore((s) => s.clients);
+  // Own data in here means this browser is where the person trains.
+  const usedHere = useStore((s) => s.plans.some((p) => !p.sample) || s.sessions.some((x) => !x.sample) || s.clients.length > 0);
+  const [copied, setCopied] = useState<boolean | null>(null);
 
   const payload = useMemo<Payload | null>(() => {
     if (!code) return null;
@@ -38,6 +41,7 @@ export default function ImportScreen() {
   }, [code]);
 
   const read = (input: string) => {
+    setCopied(null);
     const found = extractCode(input);
     let ok = false;
     if (found) {
@@ -65,8 +69,19 @@ export default function ImportScreen() {
             {L("Incolla qui il link che hai ricevuto (una scheda dal trainer, o gli allenamenti di un cliente). Se ti è arrivato un file, sceglilo.", "Paste the link you received (a plan from your trainer, or a client's workouts). If you got a file, pick it.")}
           </Text>
           {(code || failed) ? <Text className="text-destructive">{L("Questo link non contiene dati validi. Controlla di averlo copiato tutto.", "This link holds no valid data. Check you copied all of it.")}</Text> : null}
+          {canPaste ? (
+            <BigButton
+              label={L("Incolla", "Paste")}
+              onPress={async () => {
+                const t = await pasteText();
+                if (!t) return;
+                setText(t);
+                read(t);
+              }}
+            />
+          ) : null}
           <Input value={text} onChangeText={setText} placeholder="https://…#d=…" autoCapitalize="none" autoCorrect={false} multiline style={{ maxHeight: 120 }} />
-          <BigButton label={L("Leggi il link", "Read the link")} disabled={!text.trim()} onPress={() => read(text)} />
+          <BigButton tone={canPaste ? "quiet" : "primary"} label={L("Leggi il link", "Read the link")} disabled={!text.trim()} onPress={() => read(text)} />
           <BigButton
             tone="quiet"
             label={L("Scegli un file", "Pick a file")}
@@ -86,6 +101,25 @@ export default function ImportScreen() {
   // In an Android browser the installed app is the place for it; importing here stays possible.
   const android = isAndroidBrowser();
   const openApp = android ? <BigButton label={L("Apri nell'app Android", "Open in the Android app")} onPress={() => openInApp(appLink)} /> : null;
+  // On iPhone a link always opens in the browser, whose data is not that of the app on the home screen: the link is copied over.
+  const iphone = isIphoneBrowser();
+  const aside = android || (iphone && !usedHere);
+  const toApp = iphone ? (
+    <>
+      <BigButton
+        tone={aside ? "primary" : "quiet"}
+        label={L("Copia per l'app", "Copy for the app")}
+        onPress={async () => setCopied(await copyText(buildLink(currentSiteBase() ?? "", code ?? "")))}
+      />
+      {copied == null ? null : (
+        <Text variant="caption" accessibilityLiveRegion="polite">
+          {!copied
+            ? L("Copia non riuscita: copia il link dalla chat.", "Couldn't copy: copy the link from the chat.")
+            : L("Copiato. Nell'app: Training, freccia in alto, Incolla.", "Copied. In the app: Training, arrow at the top, Paste.")}
+        </Text>
+      )}
+    </>
+  ) : null;
 
   if (payload.t === "p") {
     const status = planImportStatus({ plans }, payload);
@@ -107,9 +141,10 @@ export default function ImportScreen() {
                   : L("Attenzione: sul telefono hai una versione più recente di questa scheda.", "Careful: this phone has a newer version of this plan.")}
           </Text>
           {openApp}
+          {toApp}
           <BigButton
-            tone={android ? "quiet" : "primary"}
-            label={status === "new" ? L(android ? "Importa qui nel browser" : "Importa scheda", android ? "Import here in the browser" : "Import plan") : status === "same" ? L("Apri la scheda", "Open the plan") : status === "older" ? L("Sostituisci comunque", "Replace anyway") : L("Aggiorna scheda", "Update plan")}
+            tone={aside ? "quiet" : "primary"}
+            label={status === "new" ? L(aside ? "Importa qui nel browser" : "Importa scheda", aside ? "Import here in the browser" : "Import plan") : status === "same" ? L("Apri la scheda", "Open the plan") : status === "older" ? L("Sostituisci comunque", "Replace anyway") : L("Aggiorna scheda", "Update plan")}
             onPress={() => {
               if (status !== "same") setState((s) => importPlan(s, payload));
               const plan = getState().plans.find((p) => p.shareId === payload.p.sid);
@@ -123,7 +158,7 @@ export default function ImportScreen() {
     );
   }
 
-  const known = clients.find((c) => c.id === payload.c.id);
+  const known = clientFor({ clients, plans }, payload);
   const have = new Set(known?.sessions.map((s) => s.id));
   const fresh = payload.s.filter((s) => !have.has(s.id)).length;
   const range = payload.s.length ? [Math.min(...payload.s.map((s) => s.st)), Math.max(...payload.s.map((s) => s.st))] : null;
@@ -131,7 +166,7 @@ export default function ImportScreen() {
     <Page>
       <View className="gap-item px-margin">
         <Text variant="caption">{L("Allenamenti da", "Workouts from")}</Text>
-        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{payload.c.n || known?.name || L("Cliente senza nome", "Unnamed client")}</RNText>
+        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{known?.name || payload.c.n || L("Cliente senza nome", "Unnamed client")}</RNText>
         <Text>
           {L(`${payload.s.length} allenamenti`, `${payload.s.length} workouts`)}
           {range ? ` · ${fmtDate(range[0], lang)} – ${fmtDate(range[1], lang)}` : ""}
@@ -146,9 +181,10 @@ export default function ImportScreen() {
               : L(`${fresh} nuovi, ${payload.s.length - fresh} già presenti (non vengono duplicati).`, `${fresh} new, ${payload.s.length - fresh} already there (not duplicated).`)}
         </Text>
         {openApp}
+        {toApp}
         <BigButton
-          tone={android ? "quiet" : "primary"}
-          label={fresh === 0 ? L("Apri il cliente", "Open the client") : L(android ? "Aggiungi qui nel browser" : "Aggiungi al cliente", android ? "Add here in the browser" : "Add to client")}
+          tone={aside ? "quiet" : "primary"}
+          label={fresh === 0 ? L("Apri il cliente", "Open the client") : L(aside ? "Aggiungi qui nel browser" : "Aggiungi al cliente", aside ? "Add here in the browser" : "Add to client")}
           onPress={() => {
             const r = mergeReport(getState(), payload);
             setState({ ...r.state, settings: { ...r.state.settings, ptOn: true } });

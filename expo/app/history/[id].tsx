@@ -104,9 +104,13 @@ export default function HistoryScreen() {
             <View className="flex-row flex-wrap gap-x-inset gap-y-inline">
               {e.sets.filter((x) => x.done).map((x, j) => (
                 <View key={j} className="flex-row items-baseline">
-                  <Figure value={fmtNum(x.w)} unit="kg" size={22} />
-                  <Text className="text-muted-foreground"> × </Text>
-                  <Figure value={String(x.r)} size={22} />
+                  {x.m == null || x.w ? (
+                    <>
+                      <Figure value={fmtNum(x.w)} unit="kg" size={22} />
+                      <Text className="text-muted-foreground"> × </Text>
+                    </>
+                  ) : null}
+                  {x.m == null ? <Figure value={String(x.r)} size={22} /> : <Figure value={fmtNum(x.m)} unit="min" size={22} />}
                 </View>
               ))}
             </View>

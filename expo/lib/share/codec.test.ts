@@ -80,6 +80,13 @@ describe("share links", () => {
     expect(second.state.clients[0].sessions[0].entries[0].sets).toEqual([{ w: 60, r: 8, done: true }, { w: 62.5, r: 6, done: true }]);
   });
 
+  test("a timed exercise reaches the trainer with its minutes", () => {
+    const timed: Session = { ...workout("s1", 5000), entries: [{ exId: "plank", exName: "Plank", target: "2 × 1 min", sets: [{ w: 0, r: 0, m: 1, done: true }, { w: 5, r: 0, m: 1.5, done: true }] }] };
+    const payload = decodePayload(encodePayload(buildReport({ ...base("c1", "Merry"), sessions: [timed] }, 0, 6000)));
+    if (payload.t !== "r") throw new Error("wrong type");
+    expect(mergeReport(base("t1", "Luca"), payload).state.clients[0].sessions[0].entries[0].sets).toEqual([{ w: 0, r: 0, m: 1, done: true }, { w: 5, r: 0, m: 1.5, done: true }]);
+  });
+
   test("workouts from two clients stay apart", () => {
     const a = buildReport({ ...base("c1", "Merry"), sessions: [workout("s1", 5000)] }, 0, 6000);
     const b = buildReport({ ...base("c2", "Pippin"), sessions: [workout("s9", 5000)] }, 0, 6000);

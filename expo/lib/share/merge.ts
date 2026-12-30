@@ -99,12 +99,12 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings">, sinc
         en: s.end ?? s.start,
         ...(s.note ? { no: s.note } : {}),
         e: s.entries
-          .map((e): [string, string, string, number[]] => [
-            e.exId,
-            e.exName,
-            e.note ?? "",
-            e.sets.filter((x) => x.done).flatMap((x) => [x.w, x.r]),
-          ])
+          .map((e): ReportPayload["s"][number]["e"][number] => {
+            const done = e.sets.filter((x) => x.done);
+            const flat = done.flatMap((x) => [x.w, x.r]);
+            const note = e.note ?? "";
+            return done.some((x) => x.m != null) ? [e.exId, e.exName, note, flat, done.map((x) => x.m ?? 0)] : [e.exId, e.exName, note, flat];
+          })
           .filter((e) => e[3].length > 0 || e[2]),
       })),
   };
@@ -147,9 +147,12 @@ export function mergeReport(state: AppState, payload: ReportPayload): ReportResu
       start: s.st,
       end: s.en,
       note: s.no,
-      entries: s.e.map(([exId, exName, note, flat]) => {
+      entries: s.e.map(([exId, exName, note, flat, minutes]) => {
         const sets = [];
-        for (let i = 0; i + 1 < flat.length; i += 2) sets.push({ w: flat[i], r: flat[i + 1], done: true });
+        for (let i = 0; i + 1 < flat.length; i += 2) {
+          const m = Array.isArray(minutes) ? minutes[i / 2] : undefined;
+          sets.push({ w: flat[i], r: flat[i + 1], ...(m ? { m } : {}), done: true });
+        }
         return { exId, exName, ...(note ? { note } : {}), sets };
       }),
     });

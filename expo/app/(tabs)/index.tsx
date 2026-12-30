@@ -11,8 +11,9 @@ import { fmtDate, fmtDayShort, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
+import { shareFile } from "@/lib/share/send";
 import { DAY, dayKey, plannedFor, resolveSlot, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
-import { clearSample, myPlans, startSession, useStore } from "@/lib/store";
+import { clearSample, closeRescued, myPlans, rescuedText, startSession, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 
@@ -28,6 +29,7 @@ export default function HomeScreen() {
   const active = useStore((s) => s.active);
   const hasSample = useStore((s) => s.hasSample);
   const settings = useStore((s) => s.settings);
+  const rescued = useStore((s) => s.rescued);
   const pass = useStore((s) => s.pass);
   const now = Date.now();
 
@@ -85,6 +87,23 @@ export default function HomeScreen() {
       >
         Home
       </ScreenTitle>
+
+      {rescued ? (
+        <Panel className="mt-item gap-item">
+          <Text>{L("I dati salvati erano rovinati e l'app è ripartita vuota. Ne ho tenuto una copia.", "The saved data was damaged, so the app started empty. A copy was kept.")}</Text>
+          <BigButton label={L("Ripristina un backup", "Restore a backup")} onPress={() => router.push("/backup")} />
+          <BigButton
+            tone="quiet"
+            label={L("Salva la copia", "Save the copy")}
+            onPress={async () => {
+              const text = await rescuedText();
+              const outcome = text == null ? "unavailable" : await shareFile("dati-rovinati.txt", text);
+              if (outcome === "unavailable") toast.show({ message: L("Copia non disponibile", "Copy not available") });
+            }}
+          />
+          <BigButton tone="quiet" label={L("Chiudi", "Close")} onPress={closeRescued} />
+        </Panel>
+      ) : null}
 
       {/* The week so far: one mark per day, filled where a workout was done. */}
       <Panel className="mt-item flex-row justify-between px-stack">

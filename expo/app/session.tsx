@@ -5,7 +5,6 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, Vi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { exercisePoses } from "@/lib/exercise-images";
-import { isTimed } from "@/lib/exercises";
 import { ExerciseMotion } from "@/components/app/ExerciseMotion";
 import { NumField } from "@/components/app/NumField";
 import { BigButton, Figure, glass } from "@/components/app/ui";
@@ -17,7 +16,7 @@ import { useToast } from "@/components/ui/Toast";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { fmtNum, lastSets, sessionSets, sessionVolume } from "@/lib/stats";
+import { fmtNum, lastSets, sessionSets, sessionVolume, setText } from "@/lib/stats";
 import { discardActive, finishActive, getState, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
@@ -161,7 +160,7 @@ export default function SessionScreen() {
                 </Pressable>
               </View>
               <Text variant="caption" className="mb-stack">
-                {[entry.target ? `${L("Obiettivo", "Target")} ${entry.target}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map((x) => `${fmtNum(x.w)}×${x.r}`).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
+                {[entry.target ? `${L("Obiettivo", "Target")} ${entry.target}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map(setText).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
               </Text>
               {shown === entry.exId ? <View className="mb-item"><ExerciseMotion key={entry.exId} id={entry.exId} name={entry.exName} size={260} /></View> : null}
               {entry.sets.map((set, j) => (
@@ -170,8 +169,12 @@ export default function SessionScreen() {
                     <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
                   </View>
                   <NumField value={set.w} onChange={(w) => setSet(i, j, { w })} label={L(`Peso serie ${j + 1}`, `Weight set ${j + 1}`)} width={92} dim={set.done} />
-                  {isTimed(entry.target) ? (
-                    <Text variant="caption">kg · {entry.target?.split("×").pop()?.trim()}</Text>
+                  {set.m != null ? (
+                    <>
+                      <Text variant="caption">kg</Text>
+                      <NumField value={set.m} onChange={(m) => setSet(i, j, { m })} label={L(`Minuti serie ${j + 1}`, `Minutes set ${j + 1}`)} width={68} dim={set.done} />
+                      <Text variant="caption">min</Text>
+                    </>
                   ) : (
                     <>
                       <Text variant="caption">kg ×</Text>

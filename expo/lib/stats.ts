@@ -21,25 +21,36 @@ export function e1rm(w: number, r: number): number {
   return r <= 1 ? w : w * (1 + r / 30);
 }
 
-export interface ExercisePoint { date: number; top: number; e1rm: number; volume: number }
+/** One set as short text: "60×8", or "1 min" and "10 kg · 1 min" when it was done for a time. */
+export function setText(x: SetLog): string {
+  if (x.m == null) return `${fmtNum(x.w)}×${x.r}`;
+  return `${x.w ? `${fmtNum(x.w)} kg · ` : ""}${fmtNum(x.m)} min`;
+}
+
+/** `minutes` is the longest timed set, 0 when the exercise counts repetitions. */
+export interface ExercisePoint { date: number; top: number; e1rm: number; volume: number; minutes: number }
 
 /** One point per workout that included the exercise, oldest first. */
 export function exerciseHistory(sessions: Session[], exId: string): ExercisePoint[] {
   const out: ExercisePoint[] = [];
   for (const s of sessions) {
     if (!s.end) continue;
-    let top = 0, best = 0, volume = 0, any = false;
+    let top = 0, best = 0, volume = 0, minutes = 0, any = false;
     for (const e of s.entries) {
       if (e.exId !== exId) continue;
       for (const x of e.sets) {
         if (!x.done) continue;
         any = true;
         top = Math.max(top, x.w);
+        if (x.m != null) {
+          minutes = Math.max(minutes, x.m);
+          continue;
+        }
         best = Math.max(best, e1rm(x.w, x.r));
         volume += x.w * x.r;
       }
     }
-    if (any) out.push({ date: s.start, top, e1rm: Math.round(best * 10) / 10, volume });
+    if (any) out.push({ date: s.start, top, e1rm: Math.round(best * 10) / 10, volume, minutes });
   }
   return out.sort((a, b) => a.date - b.date);
 }
@@ -118,12 +129,13 @@ export function weeklyVolume(sessions: Session[], weeks: number, now: number): {
   return out;
 }
 
-/** The exercises done most often, with where the estimated max started and where it is now. */
+/** The exercises done most often, timed ones aside, with where the estimated max started and where it is now. */
 export function topExercises(sessions: Session[], n: number): { exId: string; name: string; count: number; first: number; last: number }[] {
   const count = new Map<string, { name: string; count: number }>();
   for (const s of sessions) {
     if (!s.end) continue;
     for (const e of s.entries) {
+      if (e.sets.length > 0 && e.sets.every((x) => x.m != null)) continue;
       const row = count.get(e.exId) ?? { name: e.exName, count: 0 };
       row.count++;
       count.set(e.exId, row);

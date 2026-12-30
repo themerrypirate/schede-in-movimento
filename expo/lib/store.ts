@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 
 import { trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
-import { findExercise, isTimed, startOf } from "./exercises";
+import { findExercise, minutesOf, startOf } from "./exercises";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
@@ -11,6 +11,8 @@ import { lastSets } from "./stats";
 import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
+/** Copies of saved data that could not be read are kept under this, never deleted by the app. */
+const BROKEN = `${KEY}:broken:`;
 
 function fresh(): AppState {
   return {
@@ -45,6 +47,8 @@ function fresh(): AppState {
 
 let state: AppState = fresh();
 let ready = false;
+/** The phone would not hand over the saved data: nothing is shown or written, so nothing is lost. */
+let blocked = false;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -69,6 +73,15 @@ export function setState(next: AppState | ((s: AppState) => AppState)) {
   if (ready) persist();
 }
 
+/** Timed sets logged before their minutes were kept: the target they were done with has them. */
+function withMinutes(s: Session): Session {
+  if (!s.entries.some((e) => minutesOf(e.target) != null && e.sets.some((x) => x.m == null))) return s;
+  return { ...s, entries: s.entries.map((e) => {
+    const m = minutesOf(e.target);
+    return m == null ? e : { ...e, sets: e.sets.map((x) => (x.m == null ? { ...x, r: 0, m } : x)) };
+  }) };
+}
+
 /** Saved data, from this device or a backup file, brought up to today's shape. */
 function adopt(saved: AppState): AppState {
   const base = fresh();
@@ -78,7 +91,9 @@ function adopt(saved: AppState): AppState {
   );
   // Saved before the PT section existed: whoever already has clients keeps seeing them.
   const ptOn = saved.settings?.ptOn ?? (saved.clients?.length ?? 0) > 0;
-  return { ...base, ...saved, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
+  const sessions = (saved.sessions ?? []).map(withMinutes);
+  const active = saved.active ? withMinutes(saved.active) : null;
+  return { ...base, ...saved, sessions, active, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
 }
 
 /** Replaces everything on this device with a backup's data; returns what was there, for Undo. */
@@ -86,7 +101,7 @@ export function restoreBackup(saved: AppState): AppState {
   const before = state;
   const next = adopt(saved);
   // The examples are not added again on top of a backup.
-  setState({ ...next, restUntil: null, seeded: [...new Set([...(next.seeded ?? []), "circuits"])] });
+  setState({ ...next, restUntil: null, rescued: undefined, seeded: [...new Set([...(next.seeded ?? []), "circuits"])] });
   // Written at once: closing the app right after a restore must not lose it.
   AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
   return before;
@@ -94,10 +109,20 @@ export function restoreBackup(saved: AppState): AppState {
 
 export async function hydrate(): Promise<void> {
   if (ready) return;
+  let raw: string | null;
   try {
-    const raw = await AsyncStorage.getItem(KEY);
+    raw = await AsyncStorage.getItem(KEY);
+  } catch {
+    blocked = true;
+    emit();
+    return;
+  }
+  blocked = false;
+  try {
     if (raw) {
-      state = adopt(JSON.parse(raw) as AppState);
+      const saved = JSON.parse(raw) as AppState;
+      if (!Array.isArray(saved?.plans) || !Array.isArray(saved.sessions)) throw new Error("not our data");
+      state = adopt(saved);
       // Circuits arrived after this device was set up: add their two examples once, cleared with the others.
       if (!state.seeded?.includes("circuits")) {
         state = { ...state, plans: [...state.plans, ...circuitSamples(Date.now())], hasSample: true, seeded: [...(state.seeded ?? []), "circuits"] };
@@ -107,13 +132,34 @@ export async function hydrate(): Promise<void> {
       state = { ...state, ...sampleData(Date.now()), hasSample: true, seeded: ["circuits"] };
     }
   } catch {
-    // Unreadable storage: start clean rather than crash.
+    // Damaged data: set a copy aside before starting clean. Without the copy, do not start at all.
+    const copy = `${BROKEN}${Date.now()}`;
+    try {
+      await AsyncStorage.setItem(copy, raw ?? "");
+    } catch {
+      blocked = true;
+      emit();
+      return;
+    }
+    state = { ...fresh(), seeded: ["circuits"], rescued: copy };
   }
   ready = true;
   emit();
   persist();
   // Pictures whose photo or pass was removed (and not brought back with Undo) go now.
-  sweepPhotos([...state.photos.map((p) => p.file), ...(state.pass ? [state.pass] : [])]).catch(() => {});
+  // Not while a damaged copy exists: its pictures are the ones nothing points to.
+  AsyncStorage.getAllKeys()
+    .then((keys) => (keys.some((k) => k.startsWith(BROKEN)) ? undefined : sweepPhotos([...state.photos.map((p) => p.file), ...(state.pass ? [state.pass] : [])])))
+    .catch(() => {});
+}
+
+/** The text of the damaged data set aside at launch. */
+export async function rescuedText(): Promise<string | null> {
+  return state.rescued ? AsyncStorage.getItem(state.rescued).catch(() => null) : null;
+}
+/** Hides the notice; the copy stays on the device. */
+export function closeRescued() {
+  setState((s) => ({ ...s, rescued: undefined }));
 }
 
 function subscribe(l: () => void) {
@@ -133,6 +179,9 @@ export function myPlans(s: AppState): Plan[] {
     own = s.plans.some((p) => p.clientId) ? s.plans.filter((p) => !p.clientId) : s.plans;
   }
   return own;
+}
+export function useBlocked(): boolean {
+  return useSyncExternalStore(subscribe, () => blocked, () => blocked);
 }
 export function useReady(): boolean {
   return useSyncExternalStore(subscribe, () => ready, () => ready);
@@ -186,7 +235,7 @@ export function saveAsRoutine(session: Session, name: string): Plan {
       items: session.entries.map((e) => {
         const done = e.sets.filter((x) => x.done);
         const first = done[0] ?? e.sets[0];
-        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(e.rest ? { rest: e.rest } : {}) };
+        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? `${first.m} min` : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(e.rest ? { rest: e.rest } : {}) };
       }),
     }],
   };
@@ -228,10 +277,13 @@ function entryFor(exId: string, lang: "it" | "en", count: number, weight?: numbe
   // Start from last time's numbers, so most sets need one tap.
   const prev = lastSets(state.sessions, exId);
   // A timed set ("5 min") has no repetitions to count.
-  const targetReps = isTimed(reps) ? 0 : parseInt(reps ?? "", 10) || 0;
+  const minutes = minutesOf(reps);
+  const targetReps = parseInt(reps ?? "", 10) || 0;
   const sets = Array.from({ length: Math.max(1, count) }, (_, i) => {
     const p = prev[Math.min(i, prev.length - 1)];
-    return { w: p?.w ?? weight ?? 0, r: p?.r ?? targetReps, done: false };
+    const w = p?.w ?? weight ?? 0;
+    if (minutes != null) return { w, r: 0, m: p?.m ?? minutes, done: false };
+    return { w, r: p && p.m == null ? p.r : targetReps, done: false };
   });
   return { exId, exName: nameOf(exId, lang), sets };
 }

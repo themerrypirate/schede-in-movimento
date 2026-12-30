@@ -126,6 +126,12 @@ export function isTimed(reps: string | undefined): boolean {
   return /\bmin\b/i.test(reps ?? "");
 }
 
+/** The minutes in a target such as "3 × 1,5 min"; undefined when it counts repetitions. */
+export function minutesOf(target: string | undefined): number | undefined {
+  const m = isTimed(target) ? /(\d+(?:[.,]\d+)?)[^×]*$/.exec(target ?? "") : null;
+  return m ? parseFloat(m[1].replace(",", ".")) : undefined;
+}
+
 export function exerciseName(e: Exercise | undefined, lang: "it" | "en", fallback = "?"): string {
   if (!e) return fallback;
   return e.name ?? (lang === "it" ? e.it : e.en) ?? fallback;

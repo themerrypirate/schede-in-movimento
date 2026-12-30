@@ -50,6 +50,8 @@ jobs:
         run: |
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
+      - name: Uso senza internet
+        run: node scripts/offline.mjs dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: expo/dist

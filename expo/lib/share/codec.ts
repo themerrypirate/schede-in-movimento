@@ -22,13 +22,13 @@ export interface PlanPayload {
   cx: [id: string, name: string, muscle: MuscleId, equip: Equip, tools?: string[], second?: MuscleId[]][];
 }
 
-/** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets. */
+/** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets; `[4]`, on timed exercises, the minutes of each. */
 export interface ReportPayload {
   t: "r";
   v: 1;
   c: { id: string; n: string };
   at: number;
-  s: { id: string; t: string; ps?: string; st: number; en: number; no?: string; e: [exId: string, name: string, note: string, sets: number[]][] }[];
+  s: { id: string; t: string; ps?: string; st: number; en: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[]][] }[];
 }
 
 export type Payload = PlanPayload | ReportPayload;

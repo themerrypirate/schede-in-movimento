@@ -59,7 +59,8 @@ export interface Plan {
   sample?: boolean;
 }
 
-export interface SetLog { w: number; r: number; done: boolean }
+/** `m` is set instead of `r` on an exercise done for a time: the minutes of that set. */
+export interface SetLog { w: number; r: number; m?: number; done: boolean }
 export interface SessionEntry {
   exId: string;
   exName: string;
@@ -148,6 +149,8 @@ export interface AppState {
   pass?: string;
   settings: Settings;
   hasSample: boolean;
+  /** Set when the saved data could not be read: the storage key that holds its copy, until the person closes the notice. */
+  rescued?: string;
   /** Example sets already added to this device, so each arrives once. */
   seeded?: string[];
 }

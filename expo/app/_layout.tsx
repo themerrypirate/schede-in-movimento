@@ -8,7 +8,7 @@ import { router, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useEffect, useLayoutEffect } from "react";
-import { Platform } from "react-native";
+import { Platform, Pressable, Text as RNText, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Ground } from "../components/app/Backdrop";
@@ -22,8 +22,9 @@ import { ExpandHost } from "../components/ui/ExpandCard";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { useL } from "../lib/i18n";
 import { installHomeScreenTags, readIncomingHash } from "../lib/share/incoming";
+import { installOffline } from "../lib/offline";
 import { setPending } from "../lib/share/pending";
-import { hydrate, useReady, useStore } from "../lib/store";
+import { hydrate, useBlocked, useReady, useStore } from "../lib/store";
 import { navigationThemes, palette, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 
@@ -66,11 +67,13 @@ export default function RootLayout() {
   const entranceReady = useEntranceReady();
   const [fontsLoaded, fontError] = useFonts({ BarlowCondensed_600SemiBold, BarlowCondensed_700Bold });
   const ready = useReady();
+  const blocked = useBlocked();
   const L = useL();
   const colors = palette[scheme];
 
   useEffect(() => {
     installHomeScreenTags();
+    installOffline();
     hydrate();
   }, []);
 
@@ -98,6 +101,17 @@ export default function RootLayout() {
     if (Platform.OS !== "web") return;
     document.documentElement.classList.toggle("dark", scheme === "dark");
   }, [scheme]);
+
+  if (blocked) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", gap: 20, padding: 24, backgroundColor: colors.background }}>
+        <RNText style={{ fontSize: 18, color: colors.foreground }}>{L("Non riesco a leggere i dati salvati. Non ho toccato nulla.", "The saved data can't be read. Nothing was changed.")}</RNText>
+        <Pressable accessibilityRole="button" onPress={() => hydrate()} style={{ minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.primary }}>
+          <RNText style={{ fontSize: 17, fontWeight: "600", color: colors.primaryForeground }}>{L("Riprova", "Try again")}</RNText>
+        </Pressable>
+      </View>
+    );
+  }
 
   // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
   if (!shown) return null;
