@@ -45,10 +45,6 @@ export default function SettingsScreen() {
 
       <Panel className="mb-group gap-inset">
         <View className="gap-inline">
-          <Text variant="caption">{L("Il tuo nome (compare nei link che condividi)", "Your name (shown in the links you share)")}</Text>
-          <Input value={s.name} onChangeText={(name) => updateSettings({ name })} placeholder={L("Nome", "Name")} autoComplete="name" textContentType="name" />
-        </View>
-        <View className="gap-inline">
           <Text variant="caption">{L("Lingua", "Language")}</Text>
           <SegmentedControl
             options={[{ label: L("Automatica", "Automatic"), value: "auto" }, { label: "Italiano", value: "it" }, { label: "English", value: "en" }]}
@@ -95,6 +91,10 @@ export default function SettingsScreen() {
       </Panel>
 
       <SectionTitle className="mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
+      <Panel className="mb-item gap-inline">
+        <Text variant="caption">{L("Il tuo nome (compare nei link che condividi)", "Your name (shown in the links you share)")}</Text>
+        <Input value={s.name} onChangeText={(name) => updateSettings({ name })} placeholder={L("Nome", "Name")} autoComplete="name" textContentType="name" />
+      </Panel>
       <Group className="mb-item">
         <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${toSend} allenamenti dall'ultimo invio`, `${toSend} workouts since the last send`) : L("Niente di nuovo da inviare", "Nothing new to send")} onPress={send} chevron />
         <Row title={L("Importa da link o file", "Import from a link or file")} onPress={() => router.push("/import")} chevron last />
