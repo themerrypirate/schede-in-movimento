@@ -31,6 +31,8 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+      - name: Immagini degli esercizi
+        run: node scripts/fetch-exercise-images.mjs --strict
       - name: Imposta il percorso del sito
         # https://UTENTE.github.io/NOME-REPO/ → il sito vive sotto /NOME-REPO; un repo UTENTE.github.io vive alla radice.
         run: |

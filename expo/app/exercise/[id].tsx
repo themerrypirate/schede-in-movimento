@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ExerciseMotion } from "@/components/app/ExerciseMotion";
 import { LineChart } from "@/components/app/LineChart";
 import { Figure, Group, Row, SectionTitle } from "@/components/app/ui";
 import { HeaderActions } from "@/components/native";
@@ -41,6 +42,7 @@ export default function ExerciseScreen() {
         <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }}>{name}</RNText>
         {e ? <Text variant="caption">{pick(MUSCLE_NAMES[e.muscle], lang)}{e.second?.length ? `, ${e.second.map((m) => pick(MUSCLE_NAMES[m], lang).toLowerCase()).join(", ")}` : ""} · {equipLabel(e, lang)}</Text> : null}
         {startLabel(e, fmtNum) ? <Text variant="caption">{L("Si parte da", "Starts at")} {startLabel(e, fmtNum)}</Text> : null}
+        {e && !e.custom ? <View className="mt-inset"><ExerciseMotion key={id} id={id} name={name} /></View> : null}
       </View>
       {points.length === 0 ? (
         <View className="mt-group px-margin">
