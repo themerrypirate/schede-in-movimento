@@ -45,6 +45,9 @@ export default function PlanScreen() {
   const day = plan.days.find((d) => d.id === dayId) ?? plan.days[0];
   // A routine is one workout: no days to switch between.
   const routine = Boolean(plan.routine);
+  // Just created: still called what the app called it, so its name is the first thing to write.
+  const unnamed = [L("Nuova routine", "New routine"), L("Nuova scheda", "New plan")].includes(plan.name);
+  const fresh = unnamed && plan.days.every((d) => d.items.length === 0);
 
   const share = async () => {
     const r = await sharePlan(plan, L);
@@ -98,16 +101,21 @@ export default function PlanScreen() {
         ListHeaderComponent={
           <View>
             <View className="px-margin">
+              <Text variant="caption" className="mb-inline">{L("Nome", "Name")}</Text>
               <TextInput
+                autoFocus={fresh}
+                selectTextOnFocus={unnamed}
                 accessibilityLabel={routine ? L("Nome della routine", "Routine name") : L("Nome della scheda", "Plan name")}
                 value={plan.name}
                 onChangeText={(name) => updatePlan(plan.id, (p) => ({ ...p, name }))}
                 placeholder={routine ? L("Nome della routine", "Routine name") : L("Nome della scheda", "Plan name")}
                 placeholderTextColor={c.mutedForeground}
-                style={{ fontFamily: display.bold, fontSize: 34, color: c.foreground, minHeight: 48, paddingVertical: 0 }}
+                className="mb-item rounded-control bg-input px-4"
+                style={{ fontFamily: display.bold, fontSize: 28, color: c.foreground, minHeight: 56, paddingVertical: 0 }}
               />
               {plan.from ? <Text variant="caption" className="mb-stack">{L(`Dal trainer ${plan.from.name || "—"}`, `From trainer ${plan.from.name || "—"}`)}</Text> : null}
-              <Input value={plan.note ?? ""} onChangeText={(note) => updatePlan(plan.id, (p) => ({ ...p, note }))} placeholder={routine ? L("Note", "Notes") : L("Note della scheda", "Plan notes")} multiline />
+              <Text variant="caption" className="mb-inline">{L("Note", "Notes")}</Text>
+              <Input value={plan.note ?? ""} onChangeText={(note) => updatePlan(plan.id, (p) => ({ ...p, note }))} accessibilityLabel={routine ? L("Note della routine", "Routine notes") : L("Note della scheda", "Plan notes")} placeholder={L("Facoltative", "Optional")} multiline />
             </View>
             {routine ? <View className="pt-inset" /> : (
             <>
@@ -118,13 +126,16 @@ export default function PlanScreen() {
               <Chip label={L("+ Giorno", "+ Day")} onPress={addDay} />
             </ScrollView>
             {day ? (
-              <View className="mb-inset flex-row items-center gap-stack px-margin">
+              <View className="mb-inset px-margin">
+              <Text variant="caption" className="mb-inline">{L("Nome del giorno", "Day name")}</Text>
+              <View className="flex-row items-center gap-stack">
                 <Input className="min-w-0 flex-1" accessibilityLabel={L("Nome del giorno", "Day name")} value={day.name} onChangeText={(name) => updateDay(plan.id, day.id, (d) => ({ ...d, name }))} placeholder={L("Nome del giorno", "Day name")} />
                 {plan.days.length > 1 ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={L("Elimina giorno", "Delete day")} onPress={removeDay} className="items-center justify-center rounded-full active:bg-secondary" style={{ width: 44, height: 44 }}>
                     <SymbolView {...symbolProps("trash")} size={20} tintColor={c.mutedForeground} />
                   </Pressable>
                 ) : null}
+              </View>
               </View>
             ) : null}
             </>

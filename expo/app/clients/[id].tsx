@@ -61,6 +61,7 @@ export default function ClientScreen() {
         ListHeaderComponent={
           <View>
             <View className="mb-inset px-margin">
+              <Text variant="caption" className="mb-inline">{L("Nome", "Name")}</Text>
               <TextInput
                 accessibilityLabel={L("Nome del cliente", "Client name")}
                 value={client.name}
@@ -68,7 +69,8 @@ export default function ClientScreen() {
                 autoFocus={!client.name}
                 placeholder={L("Nome del cliente", "Client name")}
                 placeholderTextColor={c.mutedForeground}
-                style={{ fontFamily: display.bold, fontSize: 40, color: c.foreground, minHeight: 52, paddingVertical: 0 }}
+                className="mb-stack rounded-control bg-input px-4"
+                style={{ fontFamily: display.bold, fontSize: 28, color: c.foreground, minHeight: 56, paddingVertical: 0 }}
               />
               <Text variant="caption">
                 {client.lastReceived ? `${L("Ultimo invio", "Last sent")}: ${daysAgo(client.lastReceived, Date.now(), lang)}` : L("Non ha ancora inviato allenamenti.", "Hasn't sent any workouts yet.")}
