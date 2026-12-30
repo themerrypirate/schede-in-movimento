@@ -1,4 +1,5 @@
-import type { Equip, Exercise, MuscleId } from "./types";
+import catalog from "./catalog.json";
+import type { Equip, Exercise, ExerciseKind, MuscleId } from "./types";
 
 export const MUSCLES: MuscleId[] = [
   "chest", "back", "shoulders", "biceps", "triceps", "forearms", "abs", "glutes", "quads", "hamstrings", "calves",
@@ -85,7 +86,24 @@ const rows: Row[] = [
   ["calf_press", "Calf alla pressa", "Leg press calf raise", "calves", "machine"],
 ];
 
-export const BUILTIN: Exercise[] = rows.map(([id, it, en, muscle, equip, second]) => ({ id, it, en, muscle, equip, second }));
+type CatalogRow = [id: string, it: string, en: string, muscle: MuscleId, equip: Equip, second?: MuscleId[], timed?: boolean];
+
+/** A timed exercise starts with minutes: one 10 minute set of cardio, a minute per set for holds and stretches. */
+function fromCatalog(list: unknown, kind?: ExerciseKind): Exercise[] {
+  return (list as CatalogRow[]).map(([id, it, en, muscle, equip, second, timed]) => ({
+    id, it, en, muscle, equip, second,
+    ...(kind ? { kind, sets: kind === "cardio" ? 1 : 2 } : {}),
+    ...(timed ? { minutes: kind === "cardio" ? 10 : 1 } : {}),
+  }));
+}
+
+/** The common exercises come first in every list, then the wider catalog: strength, cardio, stretching. */
+export const BUILTIN: Exercise[] = [
+  ...rows.map(([id, it, en, muscle, equip, second]): Exercise => ({ id, it, en, muscle, equip, second })),
+  ...fromCatalog(catalog.strength),
+  ...fromCatalog(catalog.cardio, "cardio"),
+  ...fromCatalog(catalog.stretch, "stretch"),
+];
 const byId = new Map(BUILTIN.map((e) => [e.id, e]));
 
 export function findExercise(id: string, custom: Exercise[]): Exercise | undefined {

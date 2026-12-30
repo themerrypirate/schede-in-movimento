@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 
-import { ExerciseFilter, filterExercises } from "@/components/app/ExerciseFilter";
+import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/ExerciseFilter";
 import { BigButton, glass, glassFill, Group, IconButton, Panel, Row, ScreenTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
@@ -36,6 +36,7 @@ export default function RoutineScreen() {
   const [part, setPart] = useState<Part>("routines");
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
+  const [tool, setTool] = useState<Tool | null>(null);
   const planned = nextPlannedDay(schedule, Date.now());
 
   const items = useMemo<Item[]>(() => {
@@ -44,9 +45,9 @@ export default function RoutineScreen() {
       return list.map((plan, i) => ({ kind: "routine", id: plan.id, plan, first: i === 0, last: i === list.length - 1 }));
     }
     if (part === "plans") return plans.filter((p) => !p.routine).map((plan) => ({ kind: "plan", id: plan.id, plan }));
-    const list = filterExercises(ex.all, q, muscle, lang);
+    const list = filterExercises(ex.all, q, muscle, tool, lang);
     return list.map((e, i) => ({ kind: "exercise", id: e.id, ex: e, first: i === 0, last: i === list.length - 1 }));
-  }, [part, plans, ex, q, muscle, lang]);
+  }, [part, plans, ex, q, muscle, tool, lang]);
 
   const count = (n: number) => L(`${n} ${n === 1 ? "esercizio" : "esercizi"}`, `${n} ${n === 1 ? "exercise" : "exercises"}`);
 
@@ -86,7 +87,7 @@ export default function RoutineScreen() {
                   <BigButton tone="quiet" label={L("Crea personalizzato", "Create custom")} onPress={() => router.push(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
                 </View>
                 <View className={cn("mx-margin mb-item rounded-card pt-inset", glass)}>
-                  <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} />
+                  <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} tool={tool} onTool={setTool} count={items.length} />
                 </View>
               </>
             ) : undefined}

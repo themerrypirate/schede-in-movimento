@@ -35,7 +35,7 @@
     "curl_db": "bicep-curl",
     "curl_hammer": "hammer-curl",
     "curl_incline": "incline-db-curl",
-    "curl_preacher": "preacher-curl",
+    "curl_preacher": "barbell-preacher-curl",
     "curl_cable": "cable-curl",
     "curl_conc": "concentration-curl",
     "pushdown": "tricep-pushdown",
@@ -74,6 +74,8 @@
     "mountain": "mountain-climbers",
     "kb_swing": "kettlebell-swing",
     "calf_stand": "standing-calf-raise",
-    "calf_seat": "seated-calf-raise"
+    "calf_seat": "seated-calf-raise",
+    "barbell-shrug": "shrug",
+    "bodyweight-lunge": "lunge"
   }
 }

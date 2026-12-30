@@ -7,13 +7,14 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "assets", "exercises");
 const { source, exercises } = JSON.parse(readFileSync(join(root, "lib", "exercise-images.json"), "utf8"));
-const slugs = [...new Set(Object.values(exercises))];
+const catalog = JSON.parse(readFileSync(join(root, "lib", "catalog.json"), "utf8"));
+const slugs = [...new Set([...Object.values(exercises), ...Object.values(catalog).flat().map(([id]) => exercises[id] ?? id)])];
 const missing = [];
 
 async function get(name) {
   const file = join(out, `${name}.webp`);
   if (existsSync(file)) return true;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const res = await fetch(`${source}${name}.webp`);
       if (res.status === 404) return false;
@@ -37,7 +38,7 @@ async function exercise(slug) {
 }
 
 const queue = [...slugs];
-await Promise.all(Array.from({ length: 8 }, async () => {
+await Promise.all(Array.from({ length: 16 }, async () => {
   for (let s = queue.shift(); s; s = queue.shift()) await exercise(s);
 }));
 console.log(`Immagini degli esercizi: ${slugs.length - missing.length} su ${slugs.length}`);

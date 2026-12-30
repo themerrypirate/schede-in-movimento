@@ -3,7 +3,7 @@ import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ExerciseFilter, filterExercises } from "@/components/app/ExerciseFilter";
+import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/ExerciseFilter";
 import { Row } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { exerciseName, startOf } from "@/lib/exercises";
@@ -25,9 +25,10 @@ export default function ExercisePicker() {
   const ex = useExercises();
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
+  const [tool, setTool] = useState<Tool | null>(null);
 
   const needle = q.trim().toLowerCase();
-  const list = filterExercises(ex.all, q, muscle, lang);
+  const list = filterExercises(ex.all, q, muscle, tool, lang);
 
   const choose = (exId: string) => {
     if (mode === "plan" && planId && dayId) {
@@ -46,7 +47,7 @@ export default function ExercisePicker() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: insets.bottom + space.group }]}
         ListHeaderComponent={
-          <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} />
+          <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} tool={tool} onTool={setTool} count={list.length} />
         }
         renderItem={({ item }) => (
           <Row

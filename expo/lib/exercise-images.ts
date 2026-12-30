@@ -9,8 +9,8 @@ const file = (name: string): number | undefined => (known.has(`./${name}.webp`) 
 
 /** The one or two poses of a built-in exercise, first to last; empty when it has no picture. */
 export function exercisePoses(id: string): number[] {
-  const slug = slugs[id];
-  if (!slug) return [];
+  // In the wider catalog (catalog.json) the exercise id is the picture's name, unless the list above says otherwise.
+  const slug = slugs[id] ?? id;
   const start = file(`${slug}-start`);
   const peak = file(`${slug}-peak`);
   if (start && peak) return [start, peak];

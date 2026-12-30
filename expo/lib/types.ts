@@ -4,6 +4,8 @@ export type MuscleId =
 
 export type Equip = "barbell" | "dumbbell" | "machine" | "cable" | "band" | "kettlebell" | "body" | "other";
 
+export type ExerciseKind = "cardio" | "stretch";
+
 export interface Exercise {
   id: string;
   /** Built-in exercises carry both names; a custom one only `name`. */
@@ -22,6 +24,8 @@ export interface Exercise {
   minutes?: number;
   weight?: number;
   custom?: boolean;
+  /** Cardio and stretching of the built-in catalog; strength has none. */
+  kind?: ExerciseKind;
 }
 
 export interface PlanItem {
