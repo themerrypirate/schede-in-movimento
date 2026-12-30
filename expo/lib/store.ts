@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
 import { findExercise, minutesOf, startOf } from "./exercises";
+import { getLang } from "./i18n";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
@@ -155,11 +156,11 @@ export async function hydrate(): Promise<void> {
       state = adopt(saved);
       // Circuits arrived after this device was set up: add their two examples once, cleared with the others.
       if (!state.seeded?.includes("circuits")) {
-        state = { ...state, plans: [...state.plans, ...circuitSamples(Date.now())], hasSample: true, seeded: [...(state.seeded ?? []), "circuits"] };
+        state = { ...state, plans: [...state.plans, ...circuitSamples(Date.now(), getLang())], hasSample: true, seeded: [...(state.seeded ?? []), "circuits"] };
       }
     } else {
       // First launch: examples, so every screen has something to show. One tap clears them.
-      state = { ...state, ...sampleData(Date.now()), hasSample: true, seeded: ["circuits"] };
+      state = { ...state, ...sampleData(Date.now(), getLang()), hasSample: true, seeded: ["circuits"] };
     }
   } catch {
     // Damaged data: set a copy aside before starting clean. Without the copy, do not start at all.
