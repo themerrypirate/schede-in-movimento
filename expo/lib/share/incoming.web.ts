@@ -1,4 +1,6 @@
 import { extractCode } from "./codec";
+// Loaded at launch, because the browser offers to install only once.
+import "./install";
 
 /** Takes the shared data from the part after `#` and removes it from the address bar. */
 export function readIncomingHash(): string | null {
