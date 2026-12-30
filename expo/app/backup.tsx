@@ -51,7 +51,11 @@ export default function BackupScreen() {
     setBusy(true);
     try {
       for (const [name, data] of Object.entries(found.photos)) await writePhoto(name, data).catch(() => {});
-      const before = restoreBackup(found.state);
+      const before = await restoreBackup(found.state);
+      if (!before) {
+        toast.show({ message: L("Non c'è abbastanza spazio: non è cambiato nulla", "Not enough room: nothing was changed") });
+        return;
+      }
       setFound(null);
       toast.show({ message: L("Backup ripristinato", "Backup restored"), action: { label: L("Annulla", "Undo"), onPress: () => setState(before) } });
     } finally {

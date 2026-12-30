@@ -13,7 +13,7 @@ import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
 import { DAY, dayKey, plannedFor, resolveSlot, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
-import { clearSample, closeRescued, myPlans, rescuedText, startSession, useStore } from "@/lib/store";
+import { clearSample, closeRescued, myPlans, rescuedText, startSession, useStore, useUnsaved } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 
@@ -29,6 +29,7 @@ export default function HomeScreen() {
   const active = useStore((s) => s.active);
   const hasSample = useStore((s) => s.hasSample);
   const settings = useStore((s) => s.settings);
+  const unsaved = useUnsaved();
   const rescued = useStore((s) => s.rescued);
   const pass = useStore((s) => s.pass);
   const now = Date.now();
@@ -88,6 +89,12 @@ export default function HomeScreen() {
         Home
       </ScreenTitle>
 
+      {unsaved ? (
+        <Panel className="mt-item gap-item">
+          <Text>{L("Memoria piena: le ultime modifiche non sono salvate.", "Storage is full: the latest changes aren't saved.")}</Text>
+          <BigButton label={L("Salva backup", "Save backup")} onPress={() => router.push("/backup")} />
+        </Panel>
+      ) : null}
       {rescued ? (
         <Panel className="mt-item gap-item">
           <Text>{L("I dati salvati erano rovinati e l'app è ripartita vuota. Ne ho tenuto una copia.", "The saved data was damaged, so the app started empty. A copy was kept.")}</Text>

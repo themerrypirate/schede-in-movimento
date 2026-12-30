@@ -5,7 +5,7 @@ import type { AppState } from "./types";
 
 const state = {
   v: 1,
-  plans: [{ id: "p1", name: "Forza" }],
+  plans: [{ id: "p1", name: "Forza", days: [] }],
   sessions: [{ id: "s1", start: 1, end: 2, entries: [] }],
   active: null,
   restUntil: 123,
@@ -34,6 +34,7 @@ test("a file that is not a backup is refused", () => {
   expect(parseBackup("ciao")).toBeNull();
   expect(parseBackup("{}")).toBeNull();
   expect(parseBackup(JSON.stringify({ app: "allenamenti-backup", v: 1, state: { plans: [] } }))).toBeNull();
+  expect(parseBackup(makeBackup({ ...state, sessions: [{ id: "s1" }] } as unknown as AppState, {}, 1))).toBeNull();
   expect(parseBackup("https://example.com/#d=abc")).toBeNull();
 });
 

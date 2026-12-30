@@ -27,13 +27,26 @@ export function makeBackup(state: AppState, photos: Record<string, string>, at: 
   return JSON.stringify({ app: MARK, v: 1, at, state: { ...state, restUntil: null }, photos });
 }
 
+const rows = (x: unknown): x is Record<string, unknown>[] => Array.isArray(x) && x.every((r) => r !== null && typeof r === "object");
+const sessionsOk = (x: unknown) => rows(x) && x.every((s) => rows(s.entries) && s.entries.every((e) => rows(e.sets)));
+/** The lists inside are really lists: restoring a damaged file would break the screens. A list an older version did not have is fine. */
+function shapeOk(s: Partial<AppState>): boolean {
+  const old = (x: unknown) => x === undefined || rows(x);
+  return (
+    rows(s.plans) && (s.plans as unknown as Record<string, unknown>[]).every((p) => rows(p.days) && p.days.every((d) => rows(d.items))) &&
+    sessionsOk(s.sessions) && (!s.active || sessionsOk([s.active])) &&
+    old(s.measures) && old(s.customExercises) && old(s.photos) &&
+    (s.clients === undefined || (rows(s.clients) && (s.clients as unknown as Record<string, unknown>[]).every((c) => sessionsOk(c.sessions))))
+  );
+}
+
 /** Reads a backup file; null when the text is not one of ours. */
 export function parseBackup(text: string): Backup | null {
   try {
     const f = JSON.parse(text) as { app?: unknown; v?: unknown; at?: unknown; state?: Partial<AppState>; photos?: unknown };
     const s = f.state;
     if (f.app !== MARK || f.v !== 1 || !s || typeof s !== "object") return null;
-    if (!Array.isArray(s.plans) || !Array.isArray(s.sessions) || !s.settings || typeof s.settings !== "object") return null;
+    if (!shapeOk(s) || !s.settings || typeof s.settings !== "object") return null;
     const photos: Record<string, string> = {};
     if (f.photos && typeof f.photos === "object") {
       for (const [k, v] of Object.entries(f.photos as Record<string, unknown>)) if (typeof v === "string" && !/[\\/]/.test(k)) photos[k] = v;

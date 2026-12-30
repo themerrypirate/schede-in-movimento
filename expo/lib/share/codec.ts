@@ -2,6 +2,9 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 
 import type { Equip, MuscleId } from "../types";
 
+const MUSCLE_IDS: Record<MuscleId, true> = { chest: true, back: true, shoulders: true, biceps: true, triceps: true, forearms: true, abs: true, glutes: true, quads: true, hamstrings: true, calves: true };
+const EQUIPS: Record<Equip, true> = { barbell: true, dumbbell: true, machine: true, cable: true, band: true, kettlebell: true, body: true, other: true };
+
 /** A plan as it travels in a link. Short keys: every character counts. */
 export interface PlanPayload {
   t: "p";
@@ -84,6 +87,69 @@ export function extractCode(input: string): string | null {
   return /^[A-Za-z0-9_-]{8,}$/.test(text) ? text : null;
 }
 
+const str = (x: unknown): string => (typeof x === "string" ? x : "");
+const num = (x: unknown, max = 1e15): number => (typeof x === "number" && Number.isFinite(x) ? Math.min(max, Math.max(0, x)) : 0);
+/** At most 99 sets or rounds: a wrong number must not fill the phone. */
+const times = (x: unknown): number => Math.max(1, Math.round(num(x, 99)));
+const list = (x: unknown): unknown[] => {
+  if (!Array.isArray(x)) throw new Error("invalid");
+  return x;
+};
+const id = (x: unknown): string => {
+  if (typeof x !== "string" || !x) throw new Error("invalid");
+  return x;
+};
+const obj = (x: unknown): Record<string, unknown> => {
+  if (!x || typeof x !== "object") throw new Error("invalid");
+  return x as Record<string, unknown>;
+};
+
+/** Every field checked: once imported, a damaged plan would break the screens at each opening. */
+function cleanPlan(x: Record<string, unknown>): PlanPayload {
+  const p = obj(x.p);
+  const tr = obj(x.tr);
+  return {
+    t: "p",
+    v: 1,
+    tr: { id: str(tr.id), n: str(tr.n) },
+    p: {
+      sid: id(p.sid),
+      n: str(p.n),
+      ...(str(p.no) ? { no: str(p.no) } : {}),
+      ...(p.r ? { r: 1 as const } : {}),
+      u: num(p.u),
+      d: list(p.d).map(obj).map((d) => ({
+        id: id(d.id),
+        n: str(d.n),
+        i: list(d.i).map(list).map((i) => [id(i[0]), times(i[1]), str(i[2]), num(i[3]), num(i[4]), str(i[5]), ...(str(i[6]) ? [str(i[6])] : [])] as PlanPayload["p"]["d"][number]["i"][number]),
+        ...(Array.isArray(d.c) ? { c: d.c.map(list).map((c): [string, number, number] => [id(c[0]), times(c[1]), num(c[2])]) } : {}),
+      })),
+    },
+    cx: (Array.isArray(x.cx) ? x.cx.map(list) : [])
+      .filter((e) => typeof e[0] === "string" && e[0] && Object.hasOwn(MUSCLE_IDS, str(e[2])))
+      .map((e) => [e[0], str(e[1]), e[2], Object.hasOwn(EQUIPS, str(e[3])) ? e[3] : "other", ...(Array.isArray(e[4]) ? [e[4], ...(Array.isArray(e[5]) ? [e[5]] : [])] : [])] as PlanPayload["cx"][number]),
+  };
+}
+
+function cleanReport(x: Record<string, unknown>): ReportPayload {
+  const c = obj(x.c);
+  return {
+    t: "r",
+    v: 1,
+    c: { id: id(c.id), n: str(c.n) },
+    at: num(x.at),
+    s: list(x.s).map(obj).map((s) => ({
+      id: id(s.id),
+      t: str(s.t),
+      ...(str(s.ps) ? { ps: str(s.ps) } : {}),
+      st: num(s.st),
+      en: num(s.en),
+      ...(str(s.no) ? { no: str(s.no) } : {}),
+      e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...(Array.isArray(e[4]) ? [e[4].map((n) => num(n))] : [])] as ReportPayload["s"][number]["e"][number]),
+    })),
+  };
+}
+
 export function decodePayload(input: string): Payload {
   const code = extractCode(input);
   if (!code) throw new Error("invalid");
@@ -93,17 +159,8 @@ export function decodePayload(input: string): Payload {
   } catch {
     throw new Error("invalid");
   }
-  const p = data as Partial<Payload> | null;
-  if (!p || typeof p !== "object" || p.v !== 1) throw new Error("invalid");
-  if (p.t === "p") {
-    const x = p as Partial<PlanPayload>;
-    if (!x.p || typeof x.p.sid !== "string" || !Array.isArray(x.p.d) || !x.tr) throw new Error("invalid");
-    return { ...(x as PlanPayload), cx: Array.isArray(x.cx) ? x.cx : [] };
-  }
-  if (p.t === "r") {
-    const x = p as Partial<ReportPayload>;
-    if (!x.c || typeof x.c.id !== "string" || !Array.isArray(x.s)) throw new Error("invalid");
-    return x as ReportPayload;
-  }
+  const x = obj(data);
+  if (x.v === 1 && x.t === "p") return cleanPlan(x);
+  if (x.v === 1 && x.t === "r") return cleanReport(x);
   throw new Error("invalid");
 }

@@ -13,7 +13,7 @@ import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@
 import { clientFor, importPlan, mergeReport, planImportStatus } from "@/lib/share/merge";
 import { takePending } from "@/lib/share/pending";
 import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
-import { getState, setState, useStore } from "@/lib/store";
+import { commit, getState, useStore } from "@/lib/store";
 import { display } from "@/lib/theme";
 
 /** Opened by a shared link, or by hand to paste a link or pick a file. Nothing changes until the person confirms. */
@@ -56,6 +56,7 @@ export default function ImportScreen() {
     if (ok) setCode(found);
   };
 
+  const full = () => toast.show({ message: L("Non c'è abbastanza spazio: non è cambiato nulla", "Not enough room: nothing was changed") });
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   if (!payload) {
@@ -145,8 +146,8 @@ export default function ImportScreen() {
           <BigButton
             tone={aside ? "quiet" : "primary"}
             label={status === "new" ? L(aside ? "Importa qui nel browser" : "Importa scheda", aside ? "Import here in the browser" : "Import plan") : status === "same" ? L("Apri la scheda", "Open the plan") : status === "older" ? L("Sostituisci comunque", "Replace anyway") : L("Aggiorna scheda", "Update plan")}
-            onPress={() => {
-              if (status !== "same") setState((s) => importPlan(s, payload));
+            onPress={async () => {
+              if (status !== "same" && !(await commit((s) => importPlan(s, payload)))) return full();
               const plan = getState().plans.find((p) => p.shareId === payload.p.sid);
               if (status !== "same") toast.show({ message: status === "new" ? L("Scheda importata", "Plan imported") : L("Scheda aggiornata", "Plan updated") });
               router.replace(plan ? `/plan/${plan.id}` : "/routine");
@@ -185,9 +186,9 @@ export default function ImportScreen() {
         <BigButton
           tone={aside ? "quiet" : "primary"}
           label={fresh === 0 ? L("Apri il cliente", "Open the client") : L(aside ? "Aggiungi qui nel browser" : "Aggiungi al cliente", aside ? "Add here in the browser" : "Add to client")}
-          onPress={() => {
+          onPress={async () => {
             const r = mergeReport(getState(), payload);
-            setState({ ...r.state, settings: { ...r.state.settings, ptOn: true } });
+            if (!(await commit(() => ({ ...r.state, settings: { ...r.state.settings, ptOn: true } })))) return full();
             if (r.added > 0) toast.show({ message: L(`${r.added} allenamenti aggiunti`, `${r.added} workouts added`) });
             router.replace(`/clients/${r.clientId}`);
           }}

@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
 
 import { trainingOf } from "./circuits";
@@ -8,6 +7,7 @@ import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
 import { lastSets } from "./stats";
+import { allKeys, readText, writeText } from "./storage";
 import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
@@ -58,9 +58,40 @@ function emit() {
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function persist() {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
-  }, 150);
+  saveTimer = setTimeout(save, 150);
+}
+
+/** The last write failed (no room left): what changed since is only in memory. */
+let unsaved = false;
+let writing: Promise<unknown> = Promise.resolve();
+let next: Promise<boolean> | null = null;
+/** Writes everything now, one write at a time; false when the device refused it. */
+function save(): Promise<boolean> {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  // A write still waiting its turn will carry the latest changes too.
+  if (next) return next;
+  const job = writing.then(async () => {
+    next = null;
+    const ok = await writeText(KEY, JSON.stringify(state)).then(() => true, () => false);
+    if (unsaved === ok) {
+      unsaved = !ok;
+      emit();
+    }
+    return ok;
+  });
+  next = job;
+  writing = job;
+  return job;
+}
+
+/** A change that can be large (an import, a restore): kept only if the device can save it, otherwise everything goes back as it was. */
+export async function commit(change: (s: AppState) => AppState): Promise<boolean> {
+  const before = state;
+  setState(change);
+  const ok = await save();
+  if (!ok) setState(before);
+  return ok;
 }
 
 export function getState(): AppState {
@@ -96,22 +127,21 @@ function adopt(saved: AppState): AppState {
   return { ...base, ...saved, sessions, active, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
 }
 
-/** Replaces everything on this device with a backup's data; returns what was there, for Undo. */
-export function restoreBackup(saved: AppState): AppState {
+/** Replaces everything on this device with a backup's data; returns what was there, for Undo, or null when there is no room for it. */
+export async function restoreBackup(saved: AppState): Promise<AppState | null> {
   const before = state;
   const next = adopt(saved);
   // The examples are not added again on top of a backup.
-  setState({ ...next, restUntil: null, rescued: undefined, seeded: [...new Set([...(next.seeded ?? []), "circuits"])] });
-  // Written at once: closing the app right after a restore must not lose it.
-  AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
-  return before;
+  const ok = await commit(() => ({ ...next, restUntil: null, rescued: undefined, seeded: [...new Set([...(next.seeded ?? []), "circuits"])] }));
+  return ok ? before : null;
 }
 
 export async function hydrate(): Promise<void> {
   if (ready) return;
   let raw: string | null;
   try {
-    raw = await AsyncStorage.getItem(KEY);
+    // A refusal can be a passing one: ask again before giving up.
+    raw = await readText(KEY).catch(() => new Promise<void>((r) => setTimeout(r, 400)).then(() => readText(KEY)));
   } catch {
     blocked = true;
     emit();
@@ -135,7 +165,7 @@ export async function hydrate(): Promise<void> {
     // Damaged data: set a copy aside before starting clean. Without the copy, do not start at all.
     const copy = `${BROKEN}${Date.now()}`;
     try {
-      await AsyncStorage.setItem(copy, raw ?? "");
+      await writeText(copy, raw ?? "");
     } catch {
       blocked = true;
       emit();
@@ -148,14 +178,14 @@ export async function hydrate(): Promise<void> {
   persist();
   // Pictures whose photo or pass was removed (and not brought back with Undo) go now.
   // Not while a damaged copy exists: its pictures are the ones nothing points to.
-  AsyncStorage.getAllKeys()
+  allKeys()
     .then((keys) => (keys.some((k) => k.startsWith(BROKEN)) ? undefined : sweepPhotos([...state.photos.map((p) => p.file), ...(state.pass ? [state.pass] : [])])))
     .catch(() => {});
 }
 
 /** The text of the damaged data set aside at launch. */
 export async function rescuedText(): Promise<string | null> {
-  return state.rescued ? AsyncStorage.getItem(state.rescued).catch(() => null) : null;
+  return state.rescued ? readText(state.rescued).catch(() => null) : null;
 }
 /** Hides the notice; the copy stays on the device. */
 export function closeRescued() {
@@ -179,6 +209,9 @@ export function myPlans(s: AppState): Plan[] {
     own = s.plans.some((p) => p.clientId) ? s.plans.filter((p) => !p.clientId) : s.plans;
   }
   return own;
+}
+export function useUnsaved(): boolean {
+  return useSyncExternalStore(subscribe, () => unsaved, () => unsaved);
 }
 export function useBlocked(): boolean {
   return useSyncExternalStore(subscribe, () => blocked, () => blocked);

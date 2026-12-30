@@ -130,6 +130,19 @@ describe("share links", () => {
     expect(back.plans[0].clientId).toBe("local-mario");
   });
 
+  test("a damaged plan or report is refused or cleaned before it can be imported", () => {
+    const good = planToPayload(plan, base("t1", "Luca"));
+    const send = (x: unknown) => decodePayload(encodePayload(x as never));
+    expect(() => send({ ...good, p: { ...good.p, d: [{ id: "d1", n: "A" }] } })).toThrow();
+    expect(() => send({ ...good, p: { ...good.p, d: [null] } })).toThrow();
+    expect(() => send({ t: "r", v: 1, c: { id: "c1", n: "x" }, at: 1, s: [{ id: "s1" }] })).toThrow();
+    const odd = send({ ...good, p: { ...good.p, d: [{ id: "d1", n: "A", i: [["bench", 1e9, 8, null, null, ""]] }] }, cx: [["cx1", "X", "ali", "barbell"], ["cx2", "Y", "back", "razzo"]] });
+    if (odd.t !== "p") throw new Error("wrong type");
+    expect(odd.p.d[0].i[0]).toEqual(["bench", 99, "", 0, 0, ""]);
+    expect(odd.cx).toEqual([["cx2", "Y", "back", "other"]]);
+    expect(send(good)).toEqual(good);
+  });
+
   test("garbage is refused, a bare code and a ?d= link are accepted", () => {
     expect(() => decodePayload("ciao")).toThrow();
     expect(() => decodePayload("https://x/#d=AAAAAAAAAAAA")).toThrow();
