@@ -97,7 +97,7 @@ export default function NewExercise() {
         <Chip label={L("A ripetizioni", "By reps")} selected={!timed} onPress={() => setTimed(false)} />
         <Chip label={L("A minuti", "By minutes")} selected={timed} onPress={() => setTimed(true)} />
       </View>
-      <View className="flex-row gap-inset px-margin">
+      <View className="flex-row gap-item px-margin">
         <View className="items-center gap-inline">
           <NumField value={sets} onChange={setSets} label={L("Serie", "Sets")} width={84} />
           <Text variant="caption">{L("Serie", "Sets")}</Text>

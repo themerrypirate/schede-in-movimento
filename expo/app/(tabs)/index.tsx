@@ -125,7 +125,7 @@ export default function HomeScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${fmtDate(t, lang, true)}${done ? `, ${L("allenamento fatto", "workout done")}` : hasRoutine ? `, ${L("allenamento in programma", "workout planned")}` : ""}`}
               onPress={() => router.push(`/calendar?date=${dayKey(t)}`)}
-              className="min-h-[44px] min-w-[44px] items-center gap-inline active:opacity-60"
+              className="min-h-[44px] flex-1 items-center gap-inline active:opacity-60"
             >
               <View
                 className={done ? "bg-primary" : hasRoutine ? "bg-primary/25" : "bg-secondary"}

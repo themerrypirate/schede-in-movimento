@@ -22,3 +22,6 @@ export function useColumns(minWidth: number, gap: number = space.item, margin: n
   const columns = Math.max(1, Math.floor((inner + gap) / (minWidth + gap)));
   return { columns, width: (inner - gap * (columns - 1)) / columns };
 }
+
+/** The smallest phones (320 px, or a larger one with its display zoomed), where a full row must drop or shrink something. */
+export const useNarrow = () => useWindowDimensions().width < 360;

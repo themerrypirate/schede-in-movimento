@@ -119,7 +119,7 @@ export default function PlanScreen() {
             </ScrollView>
             {day ? (
               <View className="mb-inset flex-row items-center gap-stack px-margin">
-                <Input className="flex-1" accessibilityLabel={L("Nome del giorno", "Day name")} value={day.name} onChangeText={(name) => updateDay(plan.id, day.id, (d) => ({ ...d, name }))} placeholder={L("Nome del giorno", "Day name")} />
+                <Input className="min-w-0 flex-1" accessibilityLabel={L("Nome del giorno", "Day name")} value={day.name} onChangeText={(name) => updateDay(plan.id, day.id, (d) => ({ ...d, name }))} placeholder={L("Nome del giorno", "Day name")} />
                 {plan.days.length > 1 ? (
                   <Pressable accessibilityRole="button" accessibilityLabel={L("Elimina giorno", "Delete day")} onPress={removeDay} className="items-center justify-center rounded-full active:bg-secondary" style={{ width: 44, height: 44 }}>
                     <SymbolView {...symbolProps("trash")} size={20} tintColor={c.mutedForeground} />

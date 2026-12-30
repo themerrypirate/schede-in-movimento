@@ -1,6 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, Text as RNText, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton, Figure, Group, Page } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
@@ -10,6 +9,7 @@ import { useExercises } from "@/lib/hooks";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
 import { removePlan, removeSession, restoreSession, saveAsRoutine, useStore } from "@/lib/store";
+import { useNarrow } from "@/lib/layout";
 import { display } from "@/lib/theme";
 
 export default function HistoryScreen() {
@@ -18,7 +18,7 @@ export default function HistoryScreen() {
   const lang = useLang();
   const toast = useToast();
   const ex = useExercises();
-  useSafeAreaInsets();
+  const big = useNarrow() ? 32 : 40;
   const own = useStore((s) => s.sessions);
   const clientRow = useStore((s) => s.clients.find((c) => c.id === client));
   const all = client ? clientRow?.sessions ?? [] : own;
@@ -81,15 +81,15 @@ export default function HistoryScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-6 p-inset">
         <View>
           <Text variant="caption">{L("Volume", "Volume")}</Text>
-          <Figure value={fmtNum(sessionVolume(session))} unit="kg" size={40} />
+          <Figure value={fmtNum(sessionVolume(session))} unit="kg" size={big} />
         </View>
         <View>
           <Text variant="caption">{L("Serie", "Sets")}</Text>
-          <Figure value={String(sessionSets(session))} size={40} />
+          <Figure value={String(sessionSets(session))} size={big} />
         </View>
         <View>
           <Text variant="caption">{L("Durata", "Time")}</Text>
-          <Figure value={String(sessionMinutes(session))} unit="min" size={40} />
+          <Figure value={String(sessionMinutes(session))} unit="min" size={big} />
         </View>
       </ScrollView>
       </Group>

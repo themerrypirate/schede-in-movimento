@@ -28,7 +28,7 @@ export function NumField({ value, onChange, label, width = 76, dim }: { value: n
         onChange(parseNum(t));
       }}
       className="rounded-control bg-input text-center"
-      style={{ width, minHeight: 44, paddingVertical: 4, fontFamily: display.bold, fontSize: 24, color: dim ? c.mutedForeground : c.foreground }}
+      style={{ width, flexShrink: 1, minWidth: 0, minHeight: 44, paddingVertical: 4, fontFamily: display.bold, fontSize: 24, color: dim ? c.mutedForeground : c.foreground }}
     />
   );
 }

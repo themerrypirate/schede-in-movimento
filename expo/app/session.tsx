@@ -16,7 +16,7 @@ import { useToast } from "@/components/ui/Toast";
 import { readyChime } from "@/lib/chime";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
-import { readable } from "@/lib/layout";
+import { readable, useNarrow } from "@/lib/layout";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText } from "@/lib/stats";
 import { discardActive, finishActive, getState, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
@@ -27,6 +27,7 @@ export default function SessionScreen() {
   const L = useL();
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
+  const narrow = useNarrow();
   const toast = useToast();
   const active = useStore((s) => s.active);
   const restUntil = useStore((s) => s.restUntil);
@@ -232,7 +233,7 @@ export default function SessionScreen() {
         <View style={readable} className="gap-item">
           {resting ? (
             <View className={cn("flex-row items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
-              <Text variant="caption">{L("Recupero", "Rest")}</Text>
+              {narrow ? null : <Text variant="caption">{L("Recupero", "Rest")}</Text>}
               <View className="flex-1">
                 <Countdown to={new Date(restUntil)} size={28} weight="bold" color={c.primary} onEnd={redraw} />
               </View>

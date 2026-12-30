@@ -195,7 +195,7 @@ export function BigButton({ label, onPress, tone = "primary", disabled }: { labe
     >
       <RNText
         className={cn(tone === "primary" && "text-primary-foreground", tone === "quiet" && "text-foreground", tone === "danger" && "text-destructive")}
-        style={{ fontFamily: display.bold, fontSize: 20, letterSpacing: 0.8, textTransform: "uppercase" }}
+        style={{ fontFamily: display.bold, fontSize: 20, letterSpacing: 0.8, textTransform: "uppercase", textAlign: "center" }}
       >
         {label}
       </RNText>
