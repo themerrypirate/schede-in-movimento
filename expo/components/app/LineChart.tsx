@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { View } from "react-native";
-import Svg, { Circle, Line, Path } from "react-native-svg";
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
 
 import { Text } from "@/components/ui/Text";
 import { useThemeColors } from "@/lib/theme";
@@ -11,6 +11,7 @@ export interface Point { x: number; y: number }
 export function LineChart({ data, height = 140, format, label }: { data: Point[]; height?: number; format: (y: number) => string; label: string }) {
   const c = useThemeColors();
   const [w, setW] = useState(0);
+  const fill = `area${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const pad = 10;
   const ys = data.map((p) => p.y);
   const min = Math.min(...ys);
@@ -31,8 +32,14 @@ export function LineChart({ data, height = 140, format, label }: { data: Point[]
     >
       {w > 0 && data.length > 1 ? (
         <Svg width={w} height={height}>
+          <Defs>
+            <LinearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={c.primary} stopOpacity={0.32} />
+              <Stop offset="1" stopColor={c.primary} stopOpacity={0.02} />
+            </LinearGradient>
+          </Defs>
           <Line x1={pad} x2={w - pad} y1={height - pad} y2={height - pad} stroke={c.border} strokeWidth={1} />
-          <Path d={`${line} L${px(last).toFixed(1)} ${height - pad} L${px(data[0]).toFixed(1)} ${height - pad} Z`} fill={c.primary} opacity={0.14} />
+          <Path d={`${line} L${px(last).toFixed(1)} ${height - pad} L${px(data[0]).toFixed(1)} ${height - pad} Z`} fill={`url(#${fill})`} />
           <Path d={line} stroke={c.primary} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
           {data.map((p, i) => (
             <Circle key={i} cx={px(p)} cy={py(p)} r={i === data.length - 1 ? 5 : 2.5} fill={c.primary} />

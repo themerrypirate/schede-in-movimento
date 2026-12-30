@@ -79,10 +79,10 @@ export function SectionTitle({ children, right, className }: { children: string;
   );
 }
 
-/** The glass every box is made of: a translucent fill with a light edge; the browser adds blur and shadow (lib/glass.css). */
-export const glass = "glass border border-white bg-white/45 dark:border-white/30 dark:bg-white/10";
+/** The glass every box is made of: a translucent fill with a light edge; the browser adds light and shadow (lib/glass.css). */
+export const glass = "glass border border-white/80 bg-white/40 dark:border-white/[0.16] dark:bg-white/[0.07]";
 /** The same glass for strips stacked into one box: the caller draws the edges, and there is no shadow between strips. */
-export const glassFill = "glass-flat border-white bg-white/45 dark:border-white/30 dark:bg-white/10";
+export const glassFill = "border-white/80 bg-white/60 dark:border-white/[0.16] dark:bg-white/10";
 
 /** One list row: the whole row is the target. */
 export function Row({
@@ -177,8 +177,8 @@ export function BigButton({ label, onPress, tone = "primary", disabled }: { labe
       onPress={onPress}
       className={cn(
         "min-h-[52px] items-center justify-center rounded-control px-4",
-        tone === "primary" && "bg-primary active:opacity-80",
-        tone === "quiet" && "bg-secondary active:opacity-70",
+        tone === "primary" && "glass-tint bg-primary active:opacity-80",
+        tone === "quiet" && cn(glass, "active:opacity-70"),
         tone === "danger" && "bg-destructive/15 active:opacity-70",
         disabled && "opacity-40",
       )}

@@ -35,16 +35,16 @@ export function FloatingTabBar({
   const insets = useSafeAreaInsets();
   useToastClearance(BAR_HEIGHT + BAR_GAP);
   const glass = {
-    backgroundColor: dark ? "rgba(30,34,40,0.55)" : "rgba(255,255,255,0.6)",
+    backgroundColor: dark ? "rgba(30,34,44,0.88)" : "rgba(255,255,255,0.88)",
     borderWidth: 0.5,
-    borderColor: dark ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.9)",
+    borderColor: dark ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.95)",
     ...(Platform.OS === "web"
       ? ({
-          backdropFilter: "blur(24px) saturate(180%)",
-          WebkitBackdropFilter: "blur(24px) saturate(180%)",
+          backdropFilter: "blur(30px) saturate(180%)",
+          WebkitBackdropFilter: "blur(30px) saturate(180%)",
           boxShadow: dark
-            ? "0 8px 28px rgba(0,0,0,0.45)"
-            : "0 8px 28px rgba(0,0,0,0.12)",
+            ? "0 12px 32px -6px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.22)"
+            : "0 12px 32px -6px rgba(40,45,80,0.28), inset 0 1px 1px rgba(255,255,255,1)",
         } as object)
       : null),
   };

@@ -22,7 +22,7 @@ export const palette = {
     secondary: "#e8e9eb",
     secondaryForeground: "#15171a",
     muted: "#e8e9eb",
-    mutedForeground: "#5b6066",
+    mutedForeground: "#4e5359",
     destructive: "#c81e1e",
     destructiveForeground: "#ffffff",
     border: "#e0e1e4",
@@ -38,7 +38,7 @@ export const palette = {
     secondary: "#414750",
     secondaryForeground: "#f2f1ec",
     muted: "#414750",
-    mutedForeground: "#b0b5bb",
+    mutedForeground: "#bcc1c7",
     destructive: "#ff6961",
     destructiveForeground: "#17130a",
     border: "#5a626d",
@@ -46,10 +46,10 @@ export const palette = {
   },
 } as const;
 
-// The three soft glows behind the glass (components/app/Backdrop.tsx): amber, blue, violet.
+// The soft glows behind the glass (components/app/Backdrop.tsx): amber, blue, violet, and a warm one at the foot.
 export const glow = {
-  light: { a: { color: "#f5b81c", opacity: 0.6 }, b: { color: "#5a96f0", opacity: 0.5 }, c: { color: "#dc78c8", opacity: 0.4 } },
-  dark: { a: { color: "#f5b81c", opacity: 0.55 }, b: { color: "#4682dc", opacity: 0.5 }, c: { color: "#be5ac8", opacity: 0.4 } },
+  light: { a: { color: "#ffc648", opacity: 0.46 }, b: { color: "#8db8ff", opacity: 0.46 }, c: { color: "#d59bf0", opacity: 0.36 }, d: { color: "#ffb08a", opacity: 0.3 } },
+  dark: { a: { color: "#d08a10", opacity: 0.42 }, b: { color: "#2f62c4", opacity: 0.5 }, c: { color: "#7d3fb0", opacity: 0.42 }, d: { color: "#a8492e", opacity: 0.32 } },
 } as const;
 
 // The figure of the muscle map (components/app/BodyMap.tsx): a glass body, resting muscles a shade off it, worked ones in amber.

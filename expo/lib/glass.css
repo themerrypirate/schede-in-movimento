@@ -1,24 +1,51 @@
 /* Browser only: what NativeWind classes cannot say on a phone. The translucent fills themselves are in components/app/ui.tsx. */
-.glass,
-.glass-flat {
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  backdrop-filter: blur(22px) saturate(160%);
-}
+
+/* A pane: light falls from the top left, the lower edge is thin, and the shadow is one close and one far.
+   No blur: behind a pane there is only the soft ground, and many blurred layers make a phone slow; the tab bar,
+   which floats over content, blurs by itself. */
 .glass {
-  box-shadow: 0 10px 30px rgba(20, 23, 28, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.12) 45%, rgba(255, 255, 255, 0.28) 100%);
+  box-shadow:
+    0 1px 2px rgba(30, 35, 60, 0.06),
+    0 14px 32px -10px rgba(40, 45, 80, 0.2),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.35);
 }
 .dark .glass {
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.05) 100%);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 18px 36px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28);
 }
+
+/* The accent button: tinted glass, lit from above, with its own colour in the shadow. */
+.glass-tint {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.08) 100%);
+  box-shadow:
+    0 10px 22px -8px rgb(var(--primary) / 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
 /* Quiet fills (chips, grey buttons, empty squares) become a lighter pane set into the glass instead of a flat grey;
    in light the faint ring keeps a white pane readable on white glass. */
 :root .bg-secondary,
 :root .bg-muted {
-  background-color: rgba(255, 255, 255, 0.6);
-  box-shadow: inset 0 0 0 1px rgba(21, 23, 26, 0.06);
+  background-color: rgba(255, 255, 255, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(40, 45, 80, 0.07);
 }
 .dark:root .bg-secondary,
 .dark:root .bg-muted {
-  background-color: rgba(255, 255, 255, 0.14);
-  box-shadow: none;
+  background-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+/* Fields are pressed into the pane. */
+:root .bg-input {
+  background-color: rgba(40, 45, 80, 0.07);
+  box-shadow: inset 0 1px 2px rgba(40, 45, 80, 0.1);
+}
+.dark:root .bg-input {
+  background-color: rgba(0, 0, 0, 0.26);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.07);
 }
