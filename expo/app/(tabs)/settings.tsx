@@ -160,6 +160,12 @@ export default function SettingsScreen() {
           detail={s.lastBackupAt ? L(`Ultimo: ${fmtDate(s.lastBackupAt, lang)}`, `Last: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva tutto in un file, o ripristina da un file", "Save everything to a file, or restore from one")}
           onPress={() => router.push("/backup")}
           chevron
+        />
+        <Row
+          title={L("Importa da un'altra app", "Import from another app")}
+          detail={L("Hevy, Strong, FitNotes e altre", "Hevy, Strong, FitNotes and others")}
+          onPress={() => router.push("/other-app")}
+          chevron
           last
         />
       </Group>
