@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { NumField } from "@/components/app/NumField";
 import { BigButton, Chip, meltFoot, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
@@ -12,11 +13,11 @@ import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useExercises } from "@/lib/hooks";
 import { blocksOf, dissolve, moveBlockUp, moveItemUp, tidy } from "@/lib/circuits";
-import { useL, useLang } from "@/lib/i18n";
+import { useL } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
 import { sharePlan } from "@/lib/share/actions";
-import { removePlan, restorePlan, startSession, updateDay, updatePlan, useStore } from "@/lib/store";
+import { removePlan, restorePlan, updateDay, updatePlan, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Circuit, PlanItem } from "@/lib/types";
@@ -25,13 +26,14 @@ import { cn } from "@/lib/utils";
 export default function PlanScreen() {
   const { id, day: dayParam } = useLocalSearchParams<{ id: string; day?: string }>();
   const L = useL();
-  const lang = useLang();
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const ex = useExercises();
   const plan = useStore((s) => s.plans.find((p) => p.id === id));
   const owner = useStore((s) => (plan?.clientId ? s.clients.find((x) => x.id === plan.clientId) : undefined));
+  // The exercise whose pictures are open.
+  const [shown, setShown] = useState<string | null>(null);
   const [dayId, setDayId] = useState<string | null>(dayParam ?? null);
 
   if (!plan) {
@@ -56,6 +58,12 @@ export default function PlanScreen() {
       router.push("/settings");
     } else if (r.outcome === "copied") toast.show({ message: L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") });
     else if (r.outcome === "unavailable") toast.show({ message: L("Condivisione non disponibile in questa versione", "Sharing isn't available in this version") });
+  };
+  // Every change is already kept: this says so and leaves. Workouts start from Home.
+  const save = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/routine");
+    toast.show({ message: routine ? L("Routine salvata", "Routine saved") : L("Scheda salvata", "Plan saved") });
   };
   const remove = () => {
     removePlan(plan.id);
@@ -94,6 +102,7 @@ export default function PlanScreen() {
       <FlatList
         className={meltFoot}
         data={day?.items ?? []}
+        extraData={shown}
         keyExtractor={(i) => i.id}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
@@ -192,9 +201,12 @@ export default function PlanScreen() {
             ) : null}
             <View className={circuit && !w?.first ? "border-t-hairline border-border pt-stack" : ""}>
             <View className="flex-row items-center">
-              <RNText className="flex-1 text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={2}>
-                {ex.name(item.exId)}
-              </RNText>
+              <View className="flex-1 flex-row items-center">
+                <RNText className="shrink text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={2}>
+                  {ex.name(item.exId)}
+                </RNText>
+                <MotionButton id={item.exId} name={ex.name(item.exId)} open={shown === item.id} onToggle={() => setShown(shown === item.id ? null : item.id)} />
+              </View>
               {canMoveUp ? (
                 <Pressable accessibilityRole="button" accessibilityLabel={L("Sposta su", "Move up")} onPress={() => updateDay(plan.id, day.id, (d) => (circuit ? moveItemUp(d, item.id) : moveBlockUp(d, w?.block ?? 0)))} className="items-center justify-center rounded-full active:bg-secondary" style={{ width: 44, height: 44 }}>
                   <SymbolView {...symbolProps("chevron.up")} size={20} tintColor={c.mutedForeground} />
@@ -215,6 +227,7 @@ export default function PlanScreen() {
                 <SymbolView {...symbolProps("xmark")} size={20} tintColor={c.mutedForeground} />
               </Pressable>
             </View>
+            {shown === item.id ? <View className="mb-item"><ExerciseMotion key={item.exId} id={item.exId} name={ex.name(item.exId)} size={260} /></View> : null}
             <View className="flex-row flex-wrap items-end gap-stack">
               {circuit ? null : (
               <View>
@@ -287,7 +300,7 @@ export default function PlanScreen() {
             )}
           </View>
           <View className="flex-1">
-            <BigButton label={L("Inizia", "Start")} disabled={!day || day.items.length === 0} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
+            <BigButton label={L("Salva", "Save")} onPress={save} />
           </View>
           </>
           )}

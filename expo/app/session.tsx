@@ -4,8 +4,7 @@ import { SymbolView } from "expo-symbols";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { exercisePoses } from "@/lib/exercise-images";
-import { ExerciseMotion } from "@/components/app/ExerciseMotion";
+import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { SetFields } from "@/components/app/SetFields";
 import { BigButton, Figure, glass, meltFoot, Panel, strip } from "@/components/app/ui";
 import { cn } from "@/lib/utils";
@@ -144,18 +143,7 @@ export default function SessionScreen() {
                   <RNText className="shrink text-foreground" style={{ fontFamily: display.bold, fontSize: 26, lineHeight: 31 }} numberOfLines={2}>
                     {entry.exName}
                   </RNText>
-                  {exercisePoses(entry.exId).length ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={shown === entry.exId ? L(`Nascondi come si fa ${entry.exName}`, `Hide how to do ${entry.exName}`) : L(`Mostra come si fa ${entry.exName}`, `Show how to do ${entry.exName}`)}
-                      accessibilityState={{ expanded: shown === entry.exId }}
-                      onPress={() => setShown(shown === entry.exId ? null : entry.exId)}
-                      className="items-center justify-center rounded-full active:bg-secondary"
-                      style={{ width: 44, height: 44 }}
-                    >
-                      <SymbolView {...symbolProps(shown === entry.exId ? "chevron.up" : "play.circle")} size={26} tintColor={c.primary} />
-                    </Pressable>
-                  ) : null}
+                  <MotionButton id={entry.exId} name={entry.exName} open={shown === entry.exId} onToggle={() => setShown(shown === entry.exId ? null : entry.exId)} />
                 </View>
                 <Pressable
                   accessibilityRole="button"

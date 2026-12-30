@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { SymbolView } from "expo-symbols";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -6,6 +7,8 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } 
 import { exercisePoses } from "@/lib/exercise-images";
 import { useL } from "@/lib/i18n";
 import { useReduceMotion } from "@/lib/motion";
+import { symbolProps } from "@/lib/symbols";
+import { useThemeColors } from "@/lib/theme";
 
 /** How long each pose stays, and how fast one turns into the other: short, so two bodies are hardly seen at once. */
 const HOLD = 1000;
@@ -53,6 +56,25 @@ export function ExerciseMotion({ id, name, size = 360 }: { id: string; name: str
       onPress={() => setChoice(!playing)}
     >
       {picture}
+    </Pressable>
+  );
+}
+
+/** The button beside an exercise's name that opens and closes its pictures. Nothing for an exercise without any. */
+export function MotionButton({ id, name, open, onToggle }: { id: string; name: string; open: boolean; onToggle: () => void }) {
+  const L = useL();
+  const c = useThemeColors();
+  if (!exercisePoses(id).length) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={open ? L(`Nascondi come si fa ${name}`, `Hide how to do ${name}`) : L(`Mostra come si fa ${name}`, `Show how to do ${name}`)}
+      accessibilityState={{ expanded: open }}
+      onPress={onToggle}
+      className="items-center justify-center rounded-full active:bg-secondary"
+      style={{ width: 44, height: 44 }}
+    >
+      <SymbolView {...symbolProps(open ? "chevron.up" : "play.circle")} size={26} tintColor={c.primary} />
     </Pressable>
   );
 }
