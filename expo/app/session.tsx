@@ -1,9 +1,12 @@
 import { router } from "expo-router";
+import { useState } from "react";
 import { SymbolView } from "expo-symbols";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { exercisePoses } from "@/lib/exercise-images";
 import { isTimed } from "@/lib/exercises";
+import { ExerciseMotion } from "@/components/app/ExerciseMotion";
 import { NumField } from "@/components/app/NumField";
 import { BigButton, Figure, glass } from "@/components/app/ui";
 import { cn } from "@/lib/utils";
@@ -30,6 +33,8 @@ export default function SessionScreen() {
   const restOn = useStore((s) => s.settings.restOn);
   const restSec = useStore((s) => s.settings.restSec);
   const sessions = useStore((s) => s.sessions);
+  // The one exercise whose picture is open.
+  const [shown, setShown] = useState<string | null>(null);
 
   if (!active) {
     return (
@@ -82,6 +87,7 @@ export default function SessionScreen() {
         data={active.entries}
         keyExtractor={(_, i) => String(i)}
         keyboardShouldPersistTaps="handled"
+        extraData={shown}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: space.group }]}
         ListHeaderComponent={
@@ -123,9 +129,23 @@ export default function SessionScreen() {
               ) : null}
               <View className={inCircuit ? "border-l-2 border-primary pb-item pl-inset" : ""}>
               <View className="flex-row items-center">
-                <RNText className="flex-1 text-foreground" style={{ fontFamily: display.bold, fontSize: 26, lineHeight: 31 }} numberOfLines={2}>
-                  {entry.exName}
-                </RNText>
+                <View className="flex-1 flex-row items-center">
+                  <RNText className="shrink text-foreground" style={{ fontFamily: display.bold, fontSize: 26, lineHeight: 31 }} numberOfLines={2}>
+                    {entry.exName}
+                  </RNText>
+                  {exercisePoses(entry.exId).length ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={shown === entry.exId ? L(`Nascondi come si fa ${entry.exName}`, `Hide how to do ${entry.exName}`) : L(`Mostra come si fa ${entry.exName}`, `Show how to do ${entry.exName}`)}
+                      accessibilityState={{ expanded: shown === entry.exId }}
+                      onPress={() => setShown(shown === entry.exId ? null : entry.exId)}
+                      className="items-center justify-center rounded-full active:bg-secondary"
+                      style={{ width: 44, height: 44 }}
+                    >
+                      <SymbolView {...symbolProps(shown === entry.exId ? "chevron.up" : "play.circle")} size={26} tintColor={c.primary} />
+                    </Pressable>
+                  ) : null}
+                </View>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={L(`Rimuovi ${entry.exName}`, `Remove ${entry.exName}`)}
@@ -143,6 +163,7 @@ export default function SessionScreen() {
               <Text variant="caption" className="mb-stack">
                 {[entry.target ? `${L("Obiettivo", "Target")} ${entry.target}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map((x) => `${fmtNum(x.w)}×${x.r}`).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
               </Text>
+              {shown === entry.exId ? <View className="mb-item"><ExerciseMotion key={entry.exId} id={entry.exId} name={entry.exName} size={260} /></View> : null}
               {entry.sets.map((set, j) => (
                 <View key={j} className="mb-stack flex-row items-center gap-stack">
                   <View style={{ width: 28 }}>

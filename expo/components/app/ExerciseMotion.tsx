@@ -12,7 +12,7 @@ const HOLD = 1000;
 const SWITCH = 140;
 
 /** The exercise's two poses, alternating; a tap stops or restarts them. Nothing for an exercise without pictures. */
-export function ExerciseMotion({ id, name }: { id: string; name: string }) {
+export function ExerciseMotion({ id, name, size = 360 }: { id: string; name: string; size?: number }) {
   const L = useL();
   const still = useReduceMotion();
   const poses = exercisePoses(id);
@@ -35,7 +35,7 @@ export function ExerciseMotion({ id, name }: { id: string; name: string }) {
 
   const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
   const picture = (
-    <View className="overflow-hidden rounded-card" style={{ width: "100%", maxWidth: 360, aspectRatio: 1, backgroundColor: "#d7effb" }}>
+    <View className="overflow-hidden rounded-card" style={{ width: "100%", maxWidth: size, aspectRatio: 1, backgroundColor: "#d7effb" }}>
       <Image source={poses[0]} style={fill} contentFit="cover" accessibilityLabel={moves ? undefined : name} />
       {moves ? (
         <Animated.View style={[fill, top]}>
