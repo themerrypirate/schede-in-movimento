@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 
-import { InstallPanel } from "@/components/app/InstallPanel";
+import { InstallRow } from "@/components/app/InstallRow";
 import { BigButton, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl, Stepper, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
@@ -43,8 +43,6 @@ export default function SettingsScreen() {
       <View className="mb-item">
         <ScreenTitle>{L("Opzioni", "Options")}</ScreenTitle>
       </View>
-
-      <InstallPanel />
 
       <Panel className="mb-group gap-inset">
         <View className="gap-inline">
@@ -137,6 +135,8 @@ export default function SettingsScreen() {
           last
         />
       </Group>
+
+      <InstallRow />
 
       {hasSample ? (
         <Panel className="mb-group gap-stack">
