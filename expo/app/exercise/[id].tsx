@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ExerciseMotion } from "@/components/app/ExerciseMotion";
 import { LineChart } from "@/components/app/LineChart";
-import { Figure, Group, Row, SectionTitle } from "@/components/app/ui";
+import { Figure, Group, melt, Panel, Row, SectionTitle } from "@/components/app/ui";
 import { HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { startLabel } from "@/lib/exercises";
@@ -14,6 +14,7 @@ import { readable } from "@/lib/layout";
 import { exerciseHistory, fmtNum, setText } from "@/lib/stats";
 import { removeCustomExercise, useStore } from "@/lib/store";
 import { display, space } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 export default function ExerciseScreen() {
   const { id, client } = useLocalSearchParams<{ id: string; client?: string }>();
@@ -36,7 +37,7 @@ export default function ExerciseScreen() {
   const recent = sessions.filter((s) => s.end && s.entries.some((x) => x.exId === id)).slice(0, 8);
 
   return (
-    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
+    <ScrollView className={cn("flex-1", melt)} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
       <Stack.Screen options={{ title: clientRow ? clientRow.name : L("Esercizio", "Exercise") }} />
       {e?.custom && !client ? (
         <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Modifica esercizio", "Edit exercise"), icon: "pencil", onPress: () => router.push(`/exercise-new?id=${id}`) }, { label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => { removeCustomExercise(id); router.back(); } }] }]} />
@@ -53,7 +54,8 @@ export default function ExerciseScreen() {
         </View>
       ) : (
         <>
-          <View className="mt-group flex-row gap-group px-margin">
+          <Panel className="mt-inset">
+          <View className="flex-row gap-group">
             {timed && top === 0 ? null : (
             <View>
               <Text variant="caption">{L("Peso massimo", "Top weight")}</Text>
@@ -66,7 +68,7 @@ export default function ExerciseScreen() {
             </View>
           </View>
           {points.length > 1 ? (
-            <View className="mt-inset px-margin">
+            <View className="mt-inset">
               <LineChart
                 data={points.map((p) => ({ x: p.date, y: timed ? p.minutes : p.e1rm }))}
                 format={(y) => (timed ? `${fmtNum(y)} min` : `${fmtNum(Math.round(y))} kg`)}
@@ -74,6 +76,7 @@ export default function ExerciseScreen() {
               />
             </View>
           ) : null}
+          </Panel>
           <SectionTitle className="mt-group mb-stack">{L("Ultime volte", "Recent")}</SectionTitle>
           <Group>
             {recent.map((s, i) => (

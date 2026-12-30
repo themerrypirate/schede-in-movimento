@@ -28,8 +28,9 @@ export function LineChart({ data, height = 140, format, label }: { data: Point[]
       accessible
       accessibilityLabel={`${label}: ${data.length ? `${format(data[0].y)} → ${format(last.y)}` : ""}`}
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ height }}
     >
+      {data.length > 1 ? <Text variant="caption">max {format(max)}</Text> : null}
+      <View style={{ height }}>
       {w > 0 && data.length > 1 ? (
         <Svg width={w} height={height}>
           <Defs>
@@ -46,11 +47,7 @@ export function LineChart({ data, height = 140, format, label }: { data: Point[]
           ))}
         </Svg>
       ) : null}
-      {data.length > 1 ? (
-        <View className="absolute left-0 top-0 px-stack" pointerEvents="none">
-          <Text variant="caption">max {format(max)}</Text>
-        </View>
-      ) : null}
+      </View>
     </View>
   );
 }

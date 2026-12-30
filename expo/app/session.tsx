@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { exercisePoses } from "@/lib/exercise-images";
 import { ExerciseMotion } from "@/components/app/ExerciseMotion";
 import { SetFields } from "@/components/app/SetFields";
-import { BigButton, Figure, glass } from "@/components/app/ui";
+import { BigButton, Figure, glass, meltFoot, Panel, strip } from "@/components/app/ui";
 import { cn } from "@/lib/utils";
 import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
@@ -89,6 +89,7 @@ export default function SessionScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Annulla allenamento", "Discard workout"), icon: "trash", destructive: true, onPress: discard }] }]} />
       <FlatList
+        className={meltFoot}
         data={active.entries}
         keyExtractor={(_, i) => String(i)}
         keyboardShouldPersistTaps="handled"
@@ -96,7 +97,8 @@ export default function SessionScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: space.group }]}
         ListHeaderComponent={
-          <View className="mb-group px-margin">
+          <View className="mb-inset">
+            <View className="px-margin">
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
               {active.title || L("Allenamento libero", "Free workout")}
             </RNText>
@@ -104,12 +106,15 @@ export default function SessionScreen() {
               <LiveTime date={new Date(active.start)} format="timer" size={22} weight="bold" color={c.primary} />
               <Text variant="caption">{sessionSets(active)} {L("serie", "sets")} · {fmtNum(sessionVolume(active))} kg</Text>
             </View>
+            </View>
+            <Panel className="py-stack">
             <Toggle
               label={L("Timer di recupero", "Rest timer")}
               detail={restOn ? L(`Parte dopo ogni serie · ${restSec} s`, `Starts after each set · ${restSec} s`) : L("Spento", "Off")}
               value={restOn}
               onChange={(v) => { updateSettings({ restOn: v }); if (!v) setRest(null); }}
             />
+            </Panel>
           </View>
         }
         ListEmptyComponent={
@@ -123,7 +128,7 @@ export default function SessionScreen() {
           const opens = inCircuit && active.entries[i - 1]?.circuit !== entry.circuit;
           const closes = inCircuit && active.entries[i + 1]?.circuit !== entry.circuit;
           return (
-            <View className={inCircuit && !closes ? "px-margin" : "mb-group px-margin"}>
+            <View className={cn(strip(!inCircuit || opens, !inCircuit || closes), "px-item py-item", (!inCircuit || closes) && "mb-inset")}>
               {opens ? (
                 <View className="mb-stack">
                   <RNText accessibilityRole="header" className="uppercase text-primary" style={{ fontFamily: display.bold, fontSize: 20, lineHeight: 26, letterSpacing: 0.6 }}>
@@ -132,7 +137,7 @@ export default function SessionScreen() {
                   <Text variant="caption">{L("Un giro: una serie di ogni esercizio, senza pausa. Il recupero parte dopo l'ultimo.", "One round: a set of each exercise, no pause. Rest starts after the last one.")}</Text>
                 </View>
               ) : null}
-              <View className={inCircuit ? "border-l-2 border-primary pb-item pl-inset" : ""}>
+              <View className={inCircuit && !opens ? "border-t-hairline border-border pt-stack" : ""}>
               <View className="flex-row items-center">
                 <View className="flex-1 flex-row items-center">
                   <RNText className="shrink text-foreground" style={{ fontFamily: display.bold, fontSize: 26, lineHeight: 31 }} numberOfLines={2}>
@@ -171,7 +176,7 @@ export default function SessionScreen() {
               {shown === entry.exId ? <View className="mb-item"><ExerciseMotion key={entry.exId} id={entry.exId} name={entry.exName} size={260} /></View> : null}
               {entry.sets.map((set, j) => (
                 <View key={j} className="mb-stack flex-row items-center gap-stack">
-                  <View style={{ width: 28 }}>
+                  <View style={{ width: 20 }}>
                     <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
                   </View>
                   <SetFields set={set} n={j + 1} onChange={(patch) => setSet(i, j, patch)} dim={set.done} />
@@ -182,7 +187,7 @@ export default function SessionScreen() {
                     accessibilityLabel={inCircuit ? L(`${entry.exName}, giro ${j + 1} fatto`, `${entry.exName}, round ${j + 1} done`) : L(`Serie ${j + 1} fatta`, `Set ${j + 1} done`)}
                     onPress={() => toggle(i, j)}
                     className={set.done ? "items-center justify-center rounded-control bg-primary active:opacity-80" : "items-center justify-center rounded-control bg-secondary active:opacity-70"}
-                    style={{ width: 56, height: 44 }}
+                    style={{ width: 52, height: 44 }}
                   >
                     <SymbolView {...symbolProps("checkmark")} size={24} tintColor={set.done ? c.primaryForeground : c.mutedForeground} />
                   </Pressable>
@@ -223,7 +228,7 @@ export default function SessionScreen() {
           </View>
         }
       />
-      <View className="border-t-hairline border-border px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
+      <View className="border-t-hairline border-border px-margin pt-item web:border-t-0" style={{ paddingBottom: insets.bottom + space.item }}>
         <View style={readable} className="gap-item">
           {resting ? (
             <View className={cn("flex-row items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56 }} accessibilityLiveRegion="polite">

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { View } from "react-native";
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
@@ -29,9 +30,10 @@ function Side({
   const f = figure[scheme];
   const shapes = side === "front" ? FRONT : BACK;
   const detail = side === "front" ? FRONT_DETAIL : BACK_DETAIL;
-  // Each drawing keeps its own gradient names: two on one page must not share them.
-  const skin = `figure-skin-${scheme}-${side}`;
-  const lit = `figure-lit-${scheme}-${side}`;
+  // Each drawing keeps its own gradient names: in the browser a name also used by a hidden screen paints nothing.
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const skin = `skin${uid}`;
+  const lit = `lit${uid}`;
   return (
     <Svg viewBox={`0 0 ${FIGURE_BOX.width} ${FIGURE_BOX.height}`} style={{ flex: 1, aspectRatio: FIGURE_BOX.width / FIGURE_BOX.height }}>
       <Defs>
@@ -99,6 +101,7 @@ export function BodyMap(props: {
   /** Colour the worked muscles on the heat scale and show its legend, with these words for its two ends. */
   heat?: readonly [low: string, high: string];
 }) {
+  const scale = `heat${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const max = Math.max(...Object.values(props.load), 1);
   const figures = (
     <View className={props.flush ? "flex-row gap-inset" : "flex-row gap-inset px-margin"} style={props.compact ? { width: "100%", maxWidth: 300, alignSelf: "center" } : undefined}>
@@ -120,13 +123,13 @@ export function BodyMap(props: {
         <Text variant="caption">{props.heat[0]}</Text>
         <Svg width={120} height={8}>
           <Defs>
-            <LinearGradient id="figure-heat-scale" x1="0" y1="0" x2="1" y2="0">
+            <LinearGradient id={scale} x1="0" y1="0" x2="1" y2="0">
               {heatStops.map((color, i) => (
                 <Stop key={color} offset={i / (heatStops.length - 1)} stopColor={color} />
               ))}
             </LinearGradient>
           </Defs>
-          <Rect width={120} height={8} rx={4} fill="url(#figure-heat-scale)" />
+          <Rect width={120} height={8} rx={4} fill={`url(#${scale})`} />
         </Svg>
         <Text variant="caption">{props.heat[1]}</Text>
       </View>

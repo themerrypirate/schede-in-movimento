@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LineChart } from "@/components/app/LineChart";
 import { NumField } from "@/components/app/NumField";
-import { BigButton, Chip, Figure, SectionTitle } from "@/components/app/ui";
+import { BigButton, Chip, Figure, melt, Panel, SectionTitle, strip } from "@/components/app/ui";
 import { DateField, Toggle } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
@@ -17,6 +17,7 @@ import { removeMeasure, saveMeasure, updateSettings, useStore } from "@/lib/stor
 import { symbolProps } from "@/lib/symbols";
 import { space, useThemeColors } from "@/lib/theme";
 import { MEASURE_KEYS, type MeasureKey } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export default function MeasuresScreen() {
   const L = useL();
@@ -37,6 +38,7 @@ export default function MeasuresScreen() {
   const series = measures.filter((m) => m[key] != null).map((m) => ({ x: m.date, y: m[key] as number })).reverse();
   const latest = series[series.length - 1];
   const delta = series.length > 1 ? Math.round((latest.y - series[0].y) * 10) / 10 : 0;
+  const rows = all ? measures : measures.filter((m) => m.weight != null);
   const filled = keys.some((k) => draft[k]);
 
   const save = () => {
@@ -51,7 +53,8 @@ export default function MeasuresScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Stack.Screen options={{ title: all ? L("Misure corporee", "Body measurements") : L("Peso", "Weight") }} />
       <FlatList
-        data={all ? measures : measures.filter((m) => m.weight != null)}
+        className={melt}
+        data={rows}
         keyExtractor={(m) => m.id}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
@@ -65,7 +68,7 @@ export default function MeasuresScreen() {
                 ))}
               </ScrollView>
             ) : null}
-            <View className="px-margin">
+            <Panel>
               {latest ? (
                 <>
                   <Figure value={fmtNum(latest.y)} unit={MEASURE_NAMES[key][2]} size={56} />
@@ -82,12 +85,11 @@ export default function MeasuresScreen() {
               ) : (
                 <Text variant="caption">{L("Ancora nessun valore per questa misura.", "No value for this measurement yet.")}</Text>
               )}
-            </View>
+            </Panel>
             <SectionTitle className="mt-group mb-stack">{L("Nuova misura", "New measurement")}</SectionTitle>
-            <View className="px-margin">
+            <Panel>
               <DateField label={L("Data", "Date")} value={date} onChange={setDate} />
-            </View>
-            <View key={formKey} className="mt-item flex-row flex-wrap gap-item px-margin">
+            <View key={formKey} className="mt-item flex-row flex-wrap gap-item">
               {keys.map((k) => (
                 <View key={k}>
                   <Text variant="caption">{pick(MEASURE_NAMES[k], lang)} ({MEASURE_NAMES[k][2]})</Text>
@@ -95,22 +97,23 @@ export default function MeasuresScreen() {
                 </View>
               ))}
             </View>
-            <View className="mt-inset px-margin">
+            <View className="mt-inset">
               <BigButton label={L("Salva misura", "Save measurement")} disabled={!filled} onPress={save} />
             </View>
-            <View className="mt-group px-margin">
+            </Panel>
+            <Panel className="mt-inset">
               <Toggle
                 label={L("Altre misurazioni", "Other measurements")}
                 detail={L("Massa grassa, petto, vita, fianchi, braccio, coscia", "Body fat, chest, waist, hips, arm, thigh")}
                 value={all}
                 onChange={(allMeasures) => updateSettings({ allMeasures })}
               />
-            </View>
+            </Panel>
             <SectionTitle className="mt-group mb-stack">{L("Tutte le misure", "All measurements")}</SectionTitle>
           </View>
         }
-        renderItem={({ item }) => (
-          <View className="flex-row items-center px-margin" style={{ minHeight: 52 }}>
+        renderItem={({ item, index }) => (
+          <View className={cn(strip(index === 0, index === rows.length - 1), "flex-row items-center px-inset py-inline", index > 0 && "border-t-hairline")} style={{ minHeight: 56 }}>
             <View className="flex-1">
               <Text className="font-medium">{fmtDate(item.date, lang)}</Text>
               <Text variant="caption">

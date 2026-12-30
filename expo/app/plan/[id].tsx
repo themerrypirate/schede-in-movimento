@@ -5,7 +5,7 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text a
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NumField } from "@/components/app/NumField";
-import { BigButton, Chip } from "@/components/app/ui";
+import { BigButton, Chip, meltFoot, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -20,6 +20,7 @@ import { removePlan, restorePlan, startSession, updateDay, updatePlan, useStore 
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Circuit, PlanItem } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export default function PlanScreen() {
   const { id, day: dayParam } = useLocalSearchParams<{ id: string; day?: string }>();
@@ -88,6 +89,7 @@ export default function PlanScreen() {
         ]}
       />
       <FlatList
+        className={meltFoot}
         data={day?.items ?? []}
         keyExtractor={(i) => i.id}
         keyboardShouldPersistTaps="handled"
@@ -139,7 +141,7 @@ export default function PlanScreen() {
           const circuit = w?.circuit;
           const canMoveUp = circuit ? (w?.at ?? 0) > 0 : (w?.block ?? 0) > 0;
           return (
-          <View className="px-margin">
+          <View className={cn(strip(!circuit || Boolean(w?.first), !circuit || Boolean(w?.last)), "px-item py-item", (!circuit || w?.last) && "mb-inset")}>
             {circuit && w?.first ? (
               <View>
                 <View className="flex-row items-center">
@@ -177,7 +179,7 @@ export default function PlanScreen() {
                 </View>
               </View>
             ) : null}
-            <View className={circuit ? "border-l-2 border-primary pb-item pl-inset" : "mb-inset"}>
+            <View className={circuit && !w?.first ? "border-t-hairline border-border pt-stack" : ""}>
             <View className="flex-row items-center">
               <RNText className="flex-1 text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={2}>
                 {ex.name(item.exId)}
@@ -206,7 +208,7 @@ export default function PlanScreen() {
               {circuit ? null : (
               <View>
                 <Text variant="caption">{L("Serie", "Sets")}</Text>
-                <NumField value={item.sets} onChange={(n) => setItem(item.id, { sets: Math.max(1, Math.round(n)) })} label={L("Serie", "Sets")} width={60} />
+                <NumField value={item.sets} onChange={(n) => setItem(item.id, { sets: Math.max(1, Math.round(n)) })} label={L("Serie", "Sets")} width={52} />
               </View>
               )}
               <View>
@@ -218,12 +220,12 @@ export default function PlanScreen() {
                   placeholder="8-10"
                   placeholderTextColor={c.mutedForeground}
                   className="rounded-control bg-input text-center"
-                  style={{ width: 88, minHeight: 44, paddingVertical: 4, fontFamily: display.bold, fontSize: 24, color: c.foreground }}
+                  style={{ width: 76, minHeight: 44, paddingVertical: 4, fontFamily: display.bold, fontSize: 24, color: c.foreground }}
                 />
               </View>
               <View>
                 <Text variant="caption">kg</Text>
-                <NumField value={item.weight ?? 0} onChange={(n) => setItem(item.id, { weight: n || undefined })} label={L("Peso", "Weight")} width={76} />
+                <NumField value={item.weight ?? 0} onChange={(n) => setItem(item.id, { weight: n || undefined })} label={L("Peso", "Weight")} width={64} />
               </View>
               {circuit ? null : (
               <View>
@@ -235,7 +237,7 @@ export default function PlanScreen() {
             <Input className="mt-stack" value={item.note ?? ""} onChangeText={(note) => setItem(item.id, { note: note || undefined })} placeholder={L("Nota per questo esercizio", "Note for this exercise")} />
             </View>
             {circuit && w?.last ? (
-              <View className="mb-group border-l-2 border-primary pl-inset">
+              <View className="mt-item">
                 <BigButton tone="quiet" label={L("+ Esercizio nel circuito", "+ Exercise in the circuit")} onPress={() => pick(circuit.id)} />
               </View>
             ) : null}
@@ -258,7 +260,7 @@ export default function PlanScreen() {
           ) : undefined
         }
       />
-      <View className="border-t-hairline border-border px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
+      <View className="border-t-hairline border-border px-margin pt-item web:border-t-0" style={{ paddingBottom: insets.bottom + space.item }}>
         <View style={readable} className="flex-row gap-item">
           {plan.clientId ? (
             <View className="flex-1">

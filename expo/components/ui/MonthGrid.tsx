@@ -21,7 +21,7 @@ import Animated, {
 import { tick } from "@/lib/haptics";
 import { tempo, useReduceMotion } from "@/lib/motion";
 import { symbolProps } from "@/lib/symbols";
-import { space, useThemeColors } from "@/lib/theme";
+import { space, useAppColorScheme, useThemeColors } from "@/lib/theme";
 
 export type YearMonth = { year: number; month: number };
 
@@ -383,7 +383,7 @@ const MonthPage = memo(
 const monthPrefix = (m: YearMonth) => `${m.year}-${String(m.month + 1).padStart(2, "0")}-`;
 
 function Plate({ at, cellWidth, reduceMotion }: { at: { row: number; col: number } | null; cellWidth: number; reduceMotion: boolean }) {
-  const c = useThemeColors();
+  const dark = useAppColorScheme() === "dark";
   const x = useSharedValue(at ? at.col * cellWidth : 0);
   const y = useSharedValue(at ? at.row * CELL : 0);
   const was = useRef(at);
@@ -405,7 +405,7 @@ function Plate({ at, cellWidth, reduceMotion }: { at: { row: number; col: number
     was.current = at;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at?.row, at?.col, cellWidth]);
-  return <PlateView x={x} y={y} width={cellWidth} visible={Boolean(at)} color={c.secondary} />;
+  return <PlateView x={x} y={y} width={cellWidth} visible={Boolean(at)} color={dark ? "rgba(255,255,255,0.14)" : "rgba(40,45,80,0.09)"} />;
 }
 
 function PlateView({ x, y, width, visible, color }: { x: SharedValue<number>; y: SharedValue<number>; width: number; visible: boolean; color: string }) {
@@ -459,7 +459,7 @@ const Day = memo(function Day({ dayKey: key, day, label, mark, isToday, isSelect
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", paddingLeft: space.margin, paddingRight: space.margin - 10, height: 44 },
   titleWindow: { flex: 1, height: TITLE, overflow: "hidden" },
-  title: { height: TITLE, fontSize: 20, lineHeight: TITLE, fontWeight: "600" },
+  title: { height: TITLE, fontSize: 20, lineHeight: TITLE, fontWeight: "600", textTransform: "capitalize" },
   arrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   weekdays: { flexDirection: "row", paddingHorizontal: space.margin, paddingTop: space.stack, paddingBottom: space.inline },
   weekday: { flex: 1, textAlign: "center", fontSize: 13, lineHeight: 18, fontWeight: "600" },

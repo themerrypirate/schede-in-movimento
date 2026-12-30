@@ -8,17 +8,17 @@ export function SetFields({ set, n, onChange, dim }: { set: SetLog; n: number; o
   const L = useL();
   return (
     <>
-      <NumField value={set.w} onChange={(w) => onChange({ w })} label={L(`Peso serie ${n}`, `Weight set ${n}`)} width={92} dim={dim} />
+      <NumField value={set.w} onChange={(w) => onChange({ w })} label={L(`Peso serie ${n}`, `Weight set ${n}`)} width={84} dim={dim} />
       {set.m != null ? (
         <>
           <Text variant="caption">kg</Text>
-          <NumField value={set.m} onChange={(m) => onChange({ m })} label={L(`Minuti serie ${n}`, `Minutes set ${n}`)} width={68} dim={dim} />
+          <NumField value={set.m} onChange={(m) => onChange({ m })} label={L(`Minuti serie ${n}`, `Minutes set ${n}`)} width={64} dim={dim} />
           <Text variant="caption">min</Text>
         </>
       ) : (
         <>
           <Text variant="caption">kg ×</Text>
-          <NumField value={set.r} onChange={(r) => onChange({ r: Math.round(r) })} label={L(`Ripetizioni serie ${n}`, `Reps set ${n}`)} width={68} dim={dim} />
+          <NumField value={set.r} onChange={(r) => onChange({ r: Math.round(r) })} label={L(`Ripetizioni serie ${n}`, `Reps set ${n}`)} width={64} dim={dim} />
         </>
       )}
     </>

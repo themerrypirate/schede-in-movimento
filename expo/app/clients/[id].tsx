@@ -3,7 +3,7 @@ import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProgressBlocks } from "@/components/app/ProgressBlocks";
-import { BigButton, Figure, Group, Row, SectionTitle } from "@/components/app/ui";
+import { BigButton, Figure, Group, melt, Row, SectionTitle, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -52,6 +52,7 @@ export default function ClientScreen() {
         }]}
       />
       <FlatList
+        className={melt}
         data={client.sessions}
         keyExtractor={(s) => s.id}
         keyboardShouldPersistTaps="handled"
@@ -114,13 +115,14 @@ export default function ClientScreen() {
 
             {client.sessions.length > 0 ? (
               <>
-                <ProgressBlocks sessions={client.sessions} client={client.id} />
+                <ProgressBlocks sessions={client.sessions} client={client.id} boxed />
                 <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
               </>
             ) : null}
           </View>
         }
         renderItem={({ item, index }) => (
+          <View className={strip(index === 0, index === client.sessions.length - 1)}>
           <Row
             title={item.title || L("Allenamento libero", "Free workout")}
             detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${sessionSets(item)} ${L("serie", "sets")}`}
@@ -128,6 +130,7 @@ export default function ClientScreen() {
             onPress={() => router.push(`/history/${item.id}?client=${client.id}`)}
             last={index === client.sessions.length - 1}
           />
+          </View>
         )}
       />
     </KeyboardAvoidingView>

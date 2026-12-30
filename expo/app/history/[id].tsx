@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { BigButton, Figure, Page } from "@/components/app/ui";
+import { BigButton, Figure, Group, Page } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
@@ -77,7 +77,8 @@ export default function HistoryScreen() {
         </RNText>
         <Text variant="caption" className="capitalize">{fmtDate(session.start, lang, true)}</Text>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-group px-margin pt-inset">
+      <Group className="mt-inset">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-6 p-inset">
         <View>
           <Text variant="caption">{L("Volume", "Volume")}</Text>
           <Figure value={fmtNum(sessionVolume(session))} unit="kg" size={40} />
@@ -91,15 +92,17 @@ export default function HistoryScreen() {
           <Figure value={String(sessionMinutes(session))} unit="min" size={40} />
         </View>
       </ScrollView>
+      </Group>
       {records.length > 0 ? (
         <View className="mt-inset px-margin">
           <Text className="font-semibold text-primary">{L("Nuovo record", "New record")}: {records.map((r) => ex.name(r.exId, r.exName)).join(", ")}</Text>
         </View>
       ) : null}
       {session.note ? <View className="mt-inset px-margin"><Text>{session.note}</Text></View> : null}
-      <View className="mt-group px-margin">
+      {session.entries.length > 0 ? (
+      <Group className="my-inset">
         {session.entries.map((e, i) => (
-          <View key={i} className="mb-inset">
+          <View key={i} className={i ? "border-t-hairline border-border p-inset" : "p-inset"}>
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }}>{ex.name(e.exId, e.exName)}</RNText>
             <View className="flex-row flex-wrap gap-x-inset gap-y-inline">
               {e.sets.filter((x) => x.done).map((x, j) => (
@@ -117,7 +120,8 @@ export default function HistoryScreen() {
             {e.note ? <Text variant="caption">{e.note}</Text> : null}
           </View>
         ))}
-      </View>
+      </Group>
+      ) : null}
       {done && !client && !session.planId && session.entries.length > 0 ? (
         <View className="px-margin">
           <BigButton tone="quiet" label={L("Salva come routine", "Save as a routine")} onPress={keep} />

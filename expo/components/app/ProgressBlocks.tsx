@@ -41,7 +41,7 @@ export function ProgressBlocks({ sessions, client, days = 30, maxes = true, boxe
         </View>
       ) : null}
       </Box>
-      {maxes ? <Maxes sessions={sessions} client={client} className="mt-group" /> : null}
+      {maxes ? <Maxes sessions={sessions} client={client} className={boxed ? "mt-item" : "mt-group"} boxed={boxed} /> : null}
     </View>
   );
 }

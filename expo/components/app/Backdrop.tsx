@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
@@ -23,12 +23,14 @@ const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
 export function Backdrop() {
   const scheme = useAppColorScheme();
   const g = glow[scheme];
+  // Its own names: in the browser every open screen shares one document, and a name also used by a hidden screen paints nothing.
+  const own = `glow${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
     <View pointerEvents="none" style={fill} className="bg-background">
       <Svg width="100%" height="100%">
         <Defs>
           {spots.map((s) => (
-            <RadialGradient key={s.key} id={`glow-${scheme}-${s.key}`} cx="50%" cy="50%" r="50%">
+            <RadialGradient key={s.key} id={`${own}-${s.key}`} cx="50%" cy="50%" r="50%">
               {fade.map(([at, k]) => (
                 <Stop key={at} offset={at} stopColor={g[s.key].color} stopOpacity={g[s.key].opacity * k} />
               ))}
@@ -36,7 +38,7 @@ export function Backdrop() {
           ))}
         </Defs>
         {spots.map((s) => (
-          <Rect key={s.key} x={pct(s.cx - s.rx)} y={pct(s.cy - s.ry)} width={pct(s.rx * 2)} height={pct(s.ry * 2)} fill={`url(#glow-${scheme}-${s.key})`} />
+          <Rect key={s.key} x={pct(s.cx - s.rx)} y={pct(s.cy - s.ry)} width={pct(s.rx * 2)} height={pct(s.ry * 2)} fill={`url(#${own}-${s.key})`} />
         ))}
       </Svg>
     </View>

@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { FlatList, View } from "react-native";
 
-import { BigButton, IconButton, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { BigButton, IconButton, Row, ScreenTitle, SectionTitle, strip, useTabInsets } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { daysAgo, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
@@ -31,6 +31,7 @@ export default function PtScreen() {
       renderItem={({ item, index }) => {
         const n = plans.filter((p) => p.clientId === item.id).length;
         return (
+          <View className={strip(index === 0, index === clients.length - 1)}>
           <Row
             title={item.name || L("Cliente senza nome", "Unnamed client")}
             detail={[
@@ -43,6 +44,7 @@ export default function PtScreen() {
             chevron
             last={index === clients.length - 1}
           />
+          </View>
         );
       }}
       ListEmptyComponent={

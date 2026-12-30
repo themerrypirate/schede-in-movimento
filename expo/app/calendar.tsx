@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ScrollView, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Group, Row, SectionTitle } from "@/components/app/ui";
+import { Group, melt, Row, SectionTitle } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { type DayMark, MonthGrid } from "@/components/ui/MonthGrid";
@@ -16,6 +16,7 @@ import { addPlan, myPlans, setSchedule, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Slot } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type Kind = "routine" | "plan" | "free";
 
@@ -101,13 +102,14 @@ export default function CalendarScreen() {
   const shown = new Date(keyToTime(sel));
 
   return (
-    <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
+    <ScrollView className={cn("flex-1", melt)} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
       <Stack.Screen options={{ title: L("Calendario", "Calendar") }} />
       {assigning ? (
         <View className="mb-item px-margin">
           <Text variant="caption">{L(`Tocca un giorno per metterci «${assigning.name}».`, `Tap a day to put "${assigning.name}" on it.`)}</Text>
         </View>
       ) : null}
+      <Group className="py-stack">
       <MonthGrid
         marks={marks}
         selected={sel}
@@ -119,8 +121,9 @@ export default function CalendarScreen() {
         firstWeekday={1}
         onTint={c.primaryForeground}
       />
+      </Group>
 
-      <View className="mt-item px-margin">
+      <View className="mt-group px-margin">
         <RNText className="capitalize text-foreground" style={{ fontFamily: display.bold, fontSize: 28, lineHeight: 34 }}>
           {fmtDate(keyToTime(sel), lang, true)}
         </RNText>

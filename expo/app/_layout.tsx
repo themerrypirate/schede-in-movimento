@@ -26,7 +26,7 @@ import { installHomeScreenTags, readIncomingHash } from "../lib/share/incoming";
 import { installOffline } from "../lib/offline";
 import { setPending } from "../lib/share/pending";
 import { hydrate, useBlocked, useReady, useStore } from "../lib/store";
-import { navigationThemes, palette, useAppColorScheme } from "../lib/theme";
+import { display, navigationThemes, palette, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
@@ -138,7 +138,7 @@ export default function RootLayout() {
                       headerBackButtonDisplayMode: "minimal",
                       headerShadowVisible: false,
                       headerTintColor: colors.foreground,
-                      headerTitleStyle: { color: colors.foreground },
+                      headerTitleStyle: { color: colors.foreground, fontFamily: display.semi, fontSize: 22 },
                       headerStyle: Platform.OS === "web" ? { backgroundColor: "transparent" } : undefined,
                       contentStyle: { backgroundColor: colors.background },
                       ...platformStackOptions,

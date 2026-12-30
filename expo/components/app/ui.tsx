@@ -84,6 +84,15 @@ export const glass = "glass border border-white/80 bg-white/40 dark:border-white
 /** The same glass for strips stacked into one box: the caller draws the edges, and there is no shadow between strips. */
 export const glassFill = "border-white/80 bg-white/60 dark:border-white/[0.16] dark:bg-white/10";
 
+/** One row of a list drawn as a single box, although the list renders its rows one by one. */
+export const strip = (first: boolean, last: boolean) =>
+  first && last
+    ? cn("mx-margin overflow-hidden rounded-card", glass)
+    : cn("mx-margin overflow-hidden border-x", glassFill, first && "rounded-t-card border-t", last && "rounded-b-card border-b");
+/** For what scrolls under a header, or down to a fixed foot: the browser lets its edges melt away instead of cutting them. */
+export const melt = "melt";
+export const meltFoot = "melt-foot";
+
 /** One list row: the whole row is the target. */
 export function Row({
   title,
@@ -152,6 +161,7 @@ export function Page({ children, footer }: { children: ReactNode; footer?: React
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} >
       <ScrollView
+        className={footer ? meltFoot : melt}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[readable, { paddingTop: space.inset, paddingBottom: (footer ? space.inset : insets.bottom) + space.group }]}
@@ -177,7 +187,7 @@ export function BigButton({ label, onPress, tone = "primary", disabled }: { labe
       onPress={onPress}
       className={cn(
         "min-h-[52px] items-center justify-center rounded-control px-4",
-        tone === "primary" && "glass-tint bg-primary active:opacity-80",
+        tone === "primary" && cn("bg-primary active:opacity-80", !disabled && "glass-tint"),
         tone === "quiet" && cn(glass, "active:opacity-70"),
         tone === "danger" && "bg-destructive/15 active:opacity-70",
         disabled && "opacity-40",

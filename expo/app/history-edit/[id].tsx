@@ -5,7 +5,7 @@ import { Pressable, Text as RNText, View } from "react-native";
 
 import { NumField } from "@/components/app/NumField";
 import { SetFields } from "@/components/app/SetFields";
-import { BigButton, Figure, Page } from "@/components/app/ui";
+import { BigButton, Figure, Page, Panel } from "@/components/app/ui";
 import { DateField, EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -53,7 +53,7 @@ export default function EditWorkoutScreen() {
       ) : (
         <HeaderActions actions={[]} />
       )}
-      <View className="gap-stack px-margin">
+      <Panel className="gap-stack">
         <Input accessibilityLabel={L("Nome dell'allenamento", "Workout name")} value={session.title} onChangeText={(title) => updateSession(session.id, (s) => ({ ...s, title }))} placeholder={L("Allenamento libero", "Free workout")} />
         <DateField label={L("Data", "Date")} value={new Date(session.start)} onChange={move} />
         <DateField label={L("Inizio", "Start")} mode="time" value={new Date(session.start)} onChange={move} />
@@ -62,13 +62,13 @@ export default function EditWorkoutScreen() {
           <NumField value={sessionMinutes(session)} onChange={(n) => updateSession(session.id, (s) => ({ ...s, end: s.start + Math.max(1, Math.round(n)) * 60_000 }))} label={L("Durata in minuti", "Time in minutes")} />
           <Text variant="caption">min</Text>
         </View>
-      </View>
+      </Panel>
 
-      <View className="mt-group px-margin">
+      <View className="mt-inset">
         {session.entries.map((entry, i) => {
           const name = ex.name(entry.exId, entry.exName);
           return (
-            <View key={`${entry.exId}-${i}`} className="mb-group">
+            <Panel key={`${entry.exId}-${i}`} className="mb-inset px-item py-item">
               <View className="flex-row items-center">
                 <RNText className="flex-1 text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={2}>{name}</RNText>
                 <Pressable
@@ -86,7 +86,7 @@ export default function EditWorkoutScreen() {
               </View>
               {entry.sets.map((set, j) => (
                 <View key={j} className="mb-stack flex-row items-center gap-stack">
-                  <View style={{ width: 28 }}>
+                  <View style={{ width: 20 }}>
                     <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
                   </View>
                   <SetFields set={set} n={j + 1} onChange={(patch) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, ...patch } : x)) }))} />
@@ -114,10 +114,10 @@ export default function EditWorkoutScreen() {
                 </Pressable>
               </View>
               <Input className="mt-stack" placeholder={L("Nota", "Note")} value={entry.note ?? ""} onChangeText={(note) => setEntry(i, (e) => ({ ...e, note: note || undefined }))} />
-            </View>
+            </Panel>
           );
         })}
-        <View className="gap-stack">
+        <View className="gap-stack px-margin">
           <BigButton tone="quiet" label={L("+ Esercizio", "+ Exercise")} onPress={() => router.push(`/exercise-picker?mode=history&sessionId=${session.id}`)} />
           <Input placeholder={L("Nota sull'allenamento", "Workout note")} value={session.note ?? ""} onChangeText={(note) => updateSession(session.id, (s) => ({ ...s, note: note || undefined }))} />
         </View>

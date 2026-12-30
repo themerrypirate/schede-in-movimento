@@ -30,7 +30,7 @@ export function DateField({ label, value, onChange, mode = "date" }: DateFieldPr
   return (
     <View className="flex-row items-center justify-between py-1">
       <Text>{label}</Text>
-      <View className="rounded-control bg-muted px-2.5 py-1.5">
+      <View className="min-h-[44px] justify-center rounded-control bg-input px-item">
         {Platform.OS === "web" ? (
           createElement("input", {
             type: time ? "time" : "date",
