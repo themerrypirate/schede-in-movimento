@@ -82,7 +82,7 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
   };
 }
 
-/** The client's finished workouts since `since`; examples are never sent. */
+/** The client's finished workouts since `since`, and the ones corrected since then; examples are never sent. */
 export function buildReport(state: Pick<AppState, "sessions" | "settings">, since: number, now: number): ReportPayload {
   return {
     t: "r",
@@ -90,13 +90,14 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings">, sinc
     c: { id: state.settings.userId, n: state.settings.name },
     at: now,
     s: state.sessions
-      .filter((s) => s.end && s.end > since && !s.sample)
+      .filter((s) => s.end && (s.end > since || (s.editedAt ?? 0) > since) && !s.sample)
       .map((s) => ({
         id: s.id,
         t: s.title,
         ...(s.planShareId ? { ps: s.planShareId } : {}),
         st: s.start,
         en: s.end ?? s.start,
+        ...(s.editedAt ? { ed: s.editedAt } : {}),
         ...(s.note ? { no: s.note } : {}),
         e: s.entries
           .map((e): ReportPayload["s"][number]["e"][number] => {
@@ -110,7 +111,7 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings">, sinc
   };
 }
 
-export interface ReportResult { state: AppState; clientId: string; added: number; duplicates: number }
+export interface ReportResult { state: AppState; clientId: string; added: number; updated: number; duplicates: number }
 
 /**
  * The client a report belongs to: the one who sent before, else a client the trainer added by name
@@ -128,24 +129,34 @@ export function clientFor(state: Pick<AppState, "clients" | "plans">, payload: R
   return byName.length === 1 ? byName[0] : undefined;
 }
 
-/** Files the workouts under the client who sent them; a workout already there is skipped. */
+/** Whether a workout in a report is new for this client, a correction of the copy held, or that same copy. */
+export function reportStatus(client: Client | undefined, s: ReportPayload["s"][number]): "new" | "update" | "same" {
+  const held = client?.sessions.find((x) => x.id === s.id);
+  return !held ? "new" : (s.ed ?? 0) > (held.editedAt ?? 0) ? "update" : "same";
+}
+
+/** Files the workouts under the client who sent them; one already there is skipped, or replaced when it was corrected since. */
 export function mergeReport(state: AppState, payload: ReportPayload): ReportResult {
   const existing = clientFor(state, payload);
-  const have = new Set(existing?.sessions.map((s) => s.id));
+  const seen = new Set<string>();
   const fresh: Session[] = [];
   let duplicates = 0;
+  let updated = 0;
   for (const s of payload.s) {
-    if (have.has(s.id)) {
+    const status = reportStatus(existing, s);
+    if (status === "same" || seen.has(s.id)) {
       duplicates++;
       continue;
     }
-    have.add(s.id);
+    seen.add(s.id);
+    if (status === "update") updated++;
     fresh.push({
       id: s.id,
       title: s.t,
       planShareId: s.ps,
       start: s.st,
       end: s.en,
+      ...(s.ed ? { editedAt: s.ed } : {}),
       note: s.no,
       entries: s.e.map(([exId, exName, note, flat, minutes]) => {
         const sets = [];
@@ -163,7 +174,7 @@ export function mergeReport(state: AppState, payload: ReportPayload): ReportResu
     ...(existing && existing.id !== payload.c.id ? { senderId: payload.c.id } : {}),
     // The name the trainer gave stays; the sender's fills an empty one.
     name: existing?.name || payload.c.n || "",
-    sessions: [...(existing?.sessions ?? []), ...fresh].sort((a, b) => b.start - a.start),
+    sessions: [...(existing?.sessions ?? []).filter((s) => !seen.has(s.id)), ...fresh].sort((a, b) => b.start - a.start),
     lastReceived: Math.max(existing?.lastReceived ?? 0, payload.at),
   };
   return {
@@ -172,7 +183,8 @@ export function mergeReport(state: AppState, payload: ReportPayload): ReportResu
       clients: existing ? state.clients.map((c) => (c.id === client.id ? client : c)) : [...state.clients, client],
     },
     clientId: client.id,
-    added: fresh.length,
+    added: fresh.length - updated,
+    updated,
     duplicates,
   };
 }

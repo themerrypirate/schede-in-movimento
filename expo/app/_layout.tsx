@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { Platform, Pressable, Text as RNText, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { RestAlert } from "../components/app/RestAlert";
 import { Ground } from "../components/app/Backdrop";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
 import { isEmbeddedWeb, LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
@@ -127,6 +128,7 @@ export default function RootLayout() {
                 <LovablePreviewTextSelection />
                 <ReduceMotionSync />
                 <OSBridge />
+                <RestAlert />
                 <StatusBar style="auto" />
                 <ExpandHost>
                   <Stack

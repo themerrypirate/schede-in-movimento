@@ -10,7 +10,7 @@ import { APP_SCHEME } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { buildLink, decodePayload, extractCode, type Payload } from "@/lib/share/codec";
 import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@/lib/share/incoming";
-import { clientFor, importPlan, mergeReport, planImportStatus } from "@/lib/share/merge";
+import { clientFor, importPlan, mergeReport, planImportStatus, reportStatus } from "@/lib/share/merge";
 import { takePending } from "@/lib/share/pending";
 import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
 import { commit, getState, useStore } from "@/lib/store";
@@ -160,8 +160,8 @@ export default function ImportScreen() {
   }
 
   const known = clientFor({ clients, plans }, payload);
-  const have = new Set(known?.sessions.map((s) => s.id));
-  const fresh = payload.s.filter((s) => !have.has(s.id)).length;
+  const fresh = payload.s.filter((s) => reportStatus(known, s) === "new").length;
+  const corrected = payload.s.filter((s) => reportStatus(known, s) === "update").length;
   const range = payload.s.length ? [Math.min(...payload.s.map((s) => s.st)), Math.max(...payload.s.map((s) => s.st))] : null;
   return (
     <Page>
@@ -177,6 +177,8 @@ export default function ImportScreen() {
             ? known
               ? L("Verranno aggiunti allo storico di questo cliente.", "They will be added to this client's history.")
               : L("Nuovo cliente: verrà aggiunto all'elenco.", "New client: they will be added to your list.")
+            : corrected > 0
+              ? L(`${fresh} nuovi, ${corrected} corretti (sostituiscono i precedenti).`, `${fresh} new, ${corrected} corrected (they replace the earlier ones).`)
             : fresh === 0
               ? L("Li hai già tutti: non verrà aggiunto nessun doppione.", "You already have all of them: no duplicate will be added.")
               : L(`${fresh} nuovi, ${payload.s.length - fresh} già presenti (non vengono duplicati).`, `${fresh} new, ${payload.s.length - fresh} already there (not duplicated).`)}
@@ -185,11 +187,12 @@ export default function ImportScreen() {
         {toApp}
         <BigButton
           tone={aside ? "quiet" : "primary"}
-          label={fresh === 0 ? L("Apri il cliente", "Open the client") : L(aside ? "Aggiungi qui nel browser" : "Aggiungi al cliente", aside ? "Add here in the browser" : "Add to client")}
+          label={fresh + corrected === 0 ? L("Apri il cliente", "Open the client") : L(aside ? "Aggiungi qui nel browser" : "Aggiungi al cliente", aside ? "Add here in the browser" : "Add to client")}
           onPress={async () => {
             const r = mergeReport(getState(), payload);
             if (!(await commit(() => ({ ...r.state, settings: { ...r.state.settings, ptOn: true } })))) return full();
             if (r.added > 0) toast.show({ message: L(`${r.added} allenamenti aggiunti`, `${r.added} workouts added`) });
+            else if (r.updated > 0) toast.show({ message: L(`${r.updated} allenamenti corretti`, `${r.updated} workouts corrected`) });
             router.replace(`/clients/${r.clientId}`);
           }}
         />

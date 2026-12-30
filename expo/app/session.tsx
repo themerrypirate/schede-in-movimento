@@ -1,20 +1,22 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import { SymbolView } from "expo-symbols";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { exercisePoses } from "@/lib/exercise-images";
 import { ExerciseMotion } from "@/components/app/ExerciseMotion";
-import { NumField } from "@/components/app/NumField";
+import { SetFields } from "@/components/app/SetFields";
 import { BigButton, Figure, glass } from "@/components/app/ui";
 import { cn } from "@/lib/utils";
 import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { readyChime } from "@/lib/chime";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
+import { askNotificationPermission } from "@/lib/os/notifications";
 import { readable } from "@/lib/layout";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText } from "@/lib/stats";
 import { discardActive, finishActive, getState, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
@@ -32,6 +34,7 @@ export default function SessionScreen() {
   const restOn = useStore((s) => s.settings.restOn);
   const restSec = useStore((s) => s.settings.restSec);
   const sessions = useStore((s) => s.sessions);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
   // The one exercise whose picture is open.
   const [shown, setShown] = useState<string | null>(null);
 
@@ -56,7 +59,15 @@ export default function SessionScreen() {
     // The rest timer is optional: it starts only while it is switched on.
     // Inside a circuit round there is no pause: only its last exercise carries the rest between rounds.
     const rest = entry.rest ?? restSec;
-    if (done && restOn && rest > 0) setRest(Date.now() + rest * 1000);
+    if (done && restOn && rest > 0) {
+      setRest(Date.now() + rest * 1000);
+      readyChime();
+      // Asked once, at the first rest: the notification that says it is over.
+      if (!getState().settings.restAsked) {
+        updateSettings({ restAsked: true });
+        askNotificationPermission().catch(() => {});
+      }
+    }
   };
 
   const finish = () => {
@@ -78,6 +89,7 @@ export default function SessionScreen() {
   };
 
   const resting = restOn && restUntil !== null && restUntil > Date.now();
+  const rested = restOn && restUntil !== null && !resting;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -168,19 +180,7 @@ export default function SessionScreen() {
                   <View style={{ width: 28 }}>
                     <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
                   </View>
-                  <NumField value={set.w} onChange={(w) => setSet(i, j, { w })} label={L(`Peso serie ${j + 1}`, `Weight set ${j + 1}`)} width={92} dim={set.done} />
-                  {set.m != null ? (
-                    <>
-                      <Text variant="caption">kg</Text>
-                      <NumField value={set.m} onChange={(m) => setSet(i, j, { m })} label={L(`Minuti serie ${j + 1}`, `Minutes set ${j + 1}`)} width={68} dim={set.done} />
-                      <Text variant="caption">min</Text>
-                    </>
-                  ) : (
-                    <>
-                      <Text variant="caption">kg ×</Text>
-                      <NumField value={set.r} onChange={(r) => setSet(i, j, { r: Math.round(r) })} label={L(`Ripetizioni serie ${j + 1}`, `Reps set ${j + 1}`)} width={68} dim={set.done} />
-                    </>
-                  )}
+                  <SetFields set={set} n={j + 1} onChange={(patch) => setSet(i, j, patch)} dim={set.done} />
                   <View className="flex-1" />
                   <Pressable
                     accessibilityRole="checkbox"
@@ -235,7 +235,7 @@ export default function SessionScreen() {
             <View className={cn("flex-row items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
               <Text variant="caption">{L("Recupero", "Rest")}</Text>
               <View className="flex-1">
-                <Countdown to={new Date(restUntil)} size={28} weight="bold" color={c.primary} onEnd={() => { success(); setRest(null); }} />
+                <Countdown to={new Date(restUntil)} size={28} weight="bold" color={c.primary} onEnd={redraw} />
               </View>
               <Pressable accessibilityRole="button" onPress={() => setRest(restUntil + 30_000)} className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70">
                 <Text className="text-[15px] font-semibold">+30 s</Text>
@@ -245,7 +245,12 @@ export default function SessionScreen() {
               </Pressable>
             </View>
           ) : null}
-          <BigButton label={L("Termina allenamento", "Finish workout")} onPress={finish} />
+          {rested ? (
+            <Pressable accessibilityRole="button" accessibilityHint={L("Chiude l'avviso", "Closes the notice")} onPress={() => setRest(null)} className="items-center justify-center rounded-control bg-primary active:opacity-80" style={{ minHeight: 56 }}>
+              <RNText accessibilityLiveRegion="assertive" className="uppercase text-primary-foreground" style={{ fontFamily: display.bold, fontSize: 26, lineHeight: 32 }}>{L("Recupero finito", "Rest is over")}</RNText>
+            </Pressable>
+          ) : null}
+          <BigButton tone={rested ? "quiet" : "primary"} label={L("Termina allenamento", "Finish workout")} onPress={finish} />
         </View>
       </View>
     </KeyboardAvoidingView>

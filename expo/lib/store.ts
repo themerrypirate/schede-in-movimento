@@ -369,11 +369,21 @@ export function finishActive(): Session | null {
   setState((s) => ({ ...s, active: null, restUntil: null, sessions: [done, ...s.sessions] }));
   return done;
 }
+/** Corrects a finished workout; the trainer gets the corrected copy with the next send. */
+export function updateSession(id: string, fn: (s: Session) => Session) {
+  setState((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...fn(x), editedAt: Date.now() } : x)).sort((a, b) => b.start - a.start) }));
+}
+/** Adds a forgotten exercise to a finished workout, with last time's numbers to correct. */
+export function addEntryToSession(id: string, exId: string, lang: "it" | "en") {
+  const s = startOf(findExercise(exId, state.customExercises));
+  const entry = entryFor(exId, lang, s.sets, s.weight, s.reps);
+  updateSession(id, (x) => ({ ...x, entries: [...x.entries, { ...entry, sets: entry.sets.map((y) => ({ ...y, done: true })) }] }));
+}
 export function removeSession(id: string) {
   setState((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== id) }));
 }
 export function restoreSession(session: Session) {
-  setState((s) => ({ ...s, sessions: [session, ...s.sessions].sort((a, b) => b.start - a.start) }));
+  setState((s) => ({ ...s, sessions: [session, ...s.sessions.filter((x) => x.id !== session.id)].sort((a, b) => b.start - a.start) }));
 }
 
 // ---- measures

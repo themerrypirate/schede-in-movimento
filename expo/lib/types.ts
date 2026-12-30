@@ -82,6 +82,8 @@ export interface Session {
   end?: number;
   note?: string;
   entries: SessionEntry[];
+  /** When a finished workout was last corrected, epoch ms: a newer one replaces the trainer's copy. */
+  editedAt?: number;
   sample?: boolean;
 }
 
@@ -113,6 +115,8 @@ export interface Settings {
   lang: "auto" | "it" | "en";
   restOn: boolean;
   restSec: number;
+  /** The permission to notify the end of a rest was asked for. */
+  restAsked?: boolean;
   name: string;
   userId: string;
   baseUrl: string;

@@ -48,14 +48,14 @@ export default function HistoryScreen() {
   return (
     <Page footer={done ? <BigButton label={L("Fatto", "Done")} onPress={() => router.replace("/")} /> : undefined}>
       <Stack.Screen options={{ title: clientRow ? clientRow.name : done ? "" : L("Allenamento", "Workout") }} />
-      {!client && !done ? (
+      {!client ? (
         <HeaderActions
-          actions={[{
-            icon: "ellipsis.circle",
+          actions={[{ icon: "pencil", label: L("Modifica", "Edit"), onPress: () => router.push(`/history-edit/${session.id}`) }, ...(done ? [] : [{
+            icon: "ellipsis.circle" as const,
             label: L("Altro", "More"),
-            menu: [{ label: L("Salva come routine", "Save as a routine"), icon: "plus", onPress: keep }, {
+            menu: [{ label: L("Salva come routine", "Save as a routine"), icon: "plus" as const, onPress: keep }, {
               label: L("Elimina allenamento", "Delete workout"),
-              icon: "trash",
+              icon: "trash" as const,
               destructive: true,
               onPress: () => {
                 removeSession(session.id);
@@ -63,7 +63,7 @@ export default function HistoryScreen() {
                 toast.show({ message: L("Allenamento eliminato", "Workout deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restoreSession(session) } });
               },
             }],
-          }]}
+          }])]}
         />
       ) : null}
       <View className="px-margin">

@@ -87,6 +87,21 @@ describe("share links", () => {
     expect(mergeReport(base("t1", "Luca"), payload).state.clients[0].sessions[0].entries[0].sets).toEqual([{ w: 0, r: 0, m: 1, done: true }, { w: 5, r: 0, m: 1.5, done: true }]);
   });
 
+  test("a workout corrected after it was sent goes again and replaces the trainer's copy", () => {
+    const first = mergeReport(base("t1", "Luca"), buildReport({ ...base("c1", "Merry"), sessions: [workout("s1", 5000), workout("s2", 5500)] }, 0, 6000)).state;
+    const fixed: Session = { ...workout("s1", 5000), editedAt: 7000, entries: [{ exId: "bench", exName: "Panca piana", sets: [{ w: 70, r: 8, done: true }] }] };
+    const report = decodePayload(encodePayload(buildReport({ ...base("c1", "Merry"), sessions: [fixed, workout("s2", 5500)] }, 6000, 8000)));
+    if (report.t !== "r") throw new Error("wrong type");
+    expect(report.s.map((s) => s.id)).toEqual(["s1"]);
+    const second = mergeReport(first, report);
+    expect([second.added, second.updated, second.duplicates]).toEqual([0, 1, 0]);
+    expect(second.state.clients[0].sessions).toHaveLength(2);
+    expect(second.state.clients[0].sessions.find((s) => s.id === "s1")?.entries[0].sets[0].w).toBe(70);
+    // The same correction again, or the old version, changes nothing.
+    expect(mergeReport(second.state, report).updated).toBe(0);
+    expect(mergeReport(second.state, buildReport({ ...base("c1", "Merry"), sessions: [workout("s1", 5000)] }, 0, 9000)).updated).toBe(0);
+  });
+
   test("workouts from two clients stay apart", () => {
     const a = buildReport({ ...base("c1", "Merry"), sessions: [workout("s1", 5000)] }, 0, 6000);
     const b = buildReport({ ...base("c2", "Pippin"), sessions: [workout("s9", 5000)] }, 0, 6000);

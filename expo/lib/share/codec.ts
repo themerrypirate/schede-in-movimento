@@ -31,7 +31,7 @@ export interface ReportPayload {
   v: 1;
   c: { id: string; n: string };
   at: number;
-  s: { id: string; t: string; ps?: string; st: number; en: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[]][] }[];
+  s: { id: string; t: string; ps?: string; st: number; en: number; /** When it was corrected. */ ed?: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[]][] }[];
 }
 
 export type Payload = PlanPayload | ReportPayload;
@@ -144,6 +144,7 @@ function cleanReport(x: Record<string, unknown>): ReportPayload {
       ...(str(s.ps) ? { ps: str(s.ps) } : {}),
       st: num(s.st),
       en: num(s.en),
+      ...(num(s.ed) ? { ed: num(s.ed) } : {}),
       ...(str(s.no) ? { no: str(s.no) } : {}),
       e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...(Array.isArray(e[4]) ? [e[4].map((n) => num(n))] : [])] as ReportPayload["s"][number]["e"][number]),
     })),
