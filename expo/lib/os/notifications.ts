@@ -335,6 +335,8 @@ export function defineNotifications<K extends string>(kinds: Record<K, Notificat
       if (Platform.OS === "android") {
         Notifications.setNotificationChannelAsync(kind, {
           name: k.label,
+          // On Android the channel decides the sound, not the notification.
+          ...(k.sound === false ? { sound: null } : {}),
           importance:
             k.interruption === "timeSensitive"
               ? Notifications.AndroidImportance.MAX

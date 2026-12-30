@@ -115,8 +115,10 @@ export interface Settings {
   lang: "auto" | "it" | "en";
   restOn: boolean;
   restSec: number;
-  /** The permission to notify the end of a rest was asked for. */
-  restAsked?: boolean;
+  /** Beeps when a rest ends. Off unless switched on, like the notification. */
+  restSound?: boolean;
+  /** Notifies the end of a rest outside the app; phones only. */
+  restNotify?: boolean;
   name: string;
   userId: string;
   baseUrl: string;

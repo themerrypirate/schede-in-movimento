@@ -29,6 +29,14 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-image",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
       "expo-font",
       "expo-sharing",
       [

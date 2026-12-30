@@ -16,7 +16,6 @@ import { useToast } from "@/components/ui/Toast";
 import { readyChime } from "@/lib/chime";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
-import { askNotificationPermission } from "@/lib/os/notifications";
 import { readable } from "@/lib/layout";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText } from "@/lib/stats";
 import { discardActive, finishActive, getState, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
@@ -61,12 +60,7 @@ export default function SessionScreen() {
     const rest = entry.rest ?? restSec;
     if (done && restOn && rest > 0) {
       setRest(Date.now() + rest * 1000);
-      readyChime();
-      // Asked once, at the first rest: the notification that says it is over.
-      if (!getState().settings.restAsked) {
-        updateSettings({ restAsked: true });
-        askNotificationPermission().catch(() => {});
-      }
+      if (getState().settings.restSound) readyChime();
     }
   };
 

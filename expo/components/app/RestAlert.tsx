@@ -18,11 +18,13 @@ const LATE = 3000;
 export function RestAlert() {
   const L = useL();
   const until = useStore((s) => s.restUntil);
+  const sound = useStore((s) => s.settings.restSound ?? false);
+  const notify = useStore((s) => s.settings.restNotify ?? false);
 
   useAtTime(until ? new Date(until) : undefined, () => {
     if (until && Date.now() - until < LATE) {
       success();
-      playChime();
+      if (sound) playChime();
     }
     deactivateKeepAwake(TAG).catch(() => {});
   });
@@ -41,14 +43,15 @@ export function RestAlert() {
     };
   }, [until]);
 
-  // The phone's own notification, for a locked screen or another app. It stays planned once its moment has come,
+  // The phone's own notification, when switched on in Options: for a locked screen or another app. It stays planned once its moment has come,
   // because taking it off the list right then could stop it before it shows; a skipped rest takes it off.
   const planned = useRef<number | null>(null);
   if (until) planned.current = until;
   else if (planned.current && planned.current > Date.now()) planned.current = null;
   const at = planned.current;
-  reminders.useSchedule(at ? [{ id: "rest", kind: "rest", title: L("Recupero finito", "Rest is over"), at: new Date(at) }] : [], { scope: "rest" });
+  reminders.useSchedule(at && notify ? [{ id: "rest", kind: sound ? "rest" : "restQuiet", title: L("Recupero finito", "Rest is over"), at: new Date(at) }] : [], { scope: "rest" });
   reminders.useAction("rest", () => router.navigate("/session"));
+  reminders.useAction("restQuiet", () => router.navigate("/session"));
 
   return null;
 }

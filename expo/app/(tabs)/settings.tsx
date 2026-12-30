@@ -6,6 +6,7 @@ import { SegmentedControl, Stepper, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { playChime, readyChime } from "@/lib/chime";
 import { DEFAULT_SHARE_BASE_URL, isPlaceholderBase } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
@@ -66,7 +67,35 @@ export default function SettingsScreen() {
       <Panel className="mb-group gap-item">
         <Toggle label={L("Timer di recupero", "Rest timer")} detail={L("Parte da solo dopo ogni serie segnata", "Starts on its own after each logged set")} value={s.restOn} onChange={(restOn) => updateSettings({ restOn })} />
         {s.restOn ? (
+          <>
           <Stepper label={L("Durata del recupero", "Rest length")} detail={L("Se l'esercizio non ne indica una", "When the exercise doesn't set one")} value={s.restSec} min={15} max={600} step={15} onChange={(restSec) => updateSettings({ restSec })} format={(v) => `${v} s`} />
+          <Toggle
+            label={L("Suono", "Sound")}
+            detail={L("Tre bip a fine recupero", "Three beeps when the rest ends")}
+            value={s.restSound ?? false}
+            onChange={(restSound) => {
+              updateSettings({ restSound });
+              // Heard once, to know what to expect.
+              if (restSound) {
+                readyChime();
+                playChime();
+              }
+            }}
+          />
+          {Platform.OS === "web" ? null : (
+            <Toggle
+              label={L("Notifica", "Notification")}
+              detail={L("Anche a schermo bloccato", "Even with the screen locked")}
+              value={s.restNotify ?? false}
+              onChange={async (restNotify) => {
+                updateSettings({ restNotify });
+                if (!restNotify || (await askNotificationPermission().catch(() => false))) return;
+                updateSettings({ restNotify: false });
+                toast.show({ message: L("Notifiche bloccate nelle impostazioni del telefono", "Notifications are blocked in the phone's settings") });
+              }}
+            />
+          )}
+          </>
         ) : null}
       </Panel>
 
