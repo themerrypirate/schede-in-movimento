@@ -8,7 +8,7 @@ import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
 import { isTimed, minutesLogged, minutesOf, repsText, tidyReps, timeText } from "./reps";
-import { startingSets, targetText } from "./set-targets";
+import { setsAs, startingSets, targetText } from "./set-targets";
 import { lastSets } from "./stats";
 import { allKeys, readText, writeText } from "./storage";
 import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetTarget, Settings, Slot } from "./types";
@@ -352,6 +352,7 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
       ...(i.side ? { side: true } : {}),
       rest,
       ...(circuit ? { circuit } : {}),
+      ...(i.note?.trim() ? { planNote: i.note.trim() } : {}),
       note: undefined,
     })),
   };
@@ -366,7 +367,11 @@ export function addEntryToActive(exId: string, lang: "it" | "en") {
     const e = findExercise(exId, state.customExercises);
     const s = startOf(e);
     const own = e && (e.sets || e.reps || e.minutes);
-    return { ...entryFor(exId, lang, s.sets, s.weight, s.reps), ...(own ? { target: `${s.sets} × ${repsText(s.reps)}` } : {}) };
+    const entry: SessionEntry = { ...entryFor(exId, lang, s.sets, s.weight, s.reps), free: true };
+    // Done the other way last time (a plank for a time): it starts that way again.
+    const last = lastSets(state.sessions, exId);
+    if (last.length && (last[0].m != null) !== isTimed(s.reps)) return { ...entry, sets: setsAs(entry.sets, last[0].m != null, last) };
+    return { ...entry, ...(own ? { target: `${s.sets} × ${repsText(s.reps)}` } : {}) };
   })()] }));
 }
 export function setRest(until: number | null) {

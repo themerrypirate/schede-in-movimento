@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { dissolve, trainingOf } from "./circuits";
-import { setTarget, setTimed, startingSets, targetText, unify, vary } from "./set-targets";
+import { setsAs, setTarget, setTimed, startingSets, targetText, unify, vary } from "./set-targets";
 import { decodePayload, encodePayload, type PlanPayload } from "./share/codec";
 import { importPlan, planToPayload } from "./share/merge";
 import type { AppState, Plan, PlanDay, PlanItem } from "./types";
@@ -57,6 +57,13 @@ test("max starts from last time's number, or empty", () => {
   expect(startingSets(each, [], false).map((x) => x.r)).toEqual([10, 0]);
   expect(startingSets(each, [done(0, 10), done(0, 14)], false).map((x) => x.r)).toEqual([10, 14]);
   expect(startingSets([{ reps: "max min" }], [], false)).toEqual([{ w: 0, r: 0, m: 0, done: false }]);
+});
+
+test("a free exercise switched while training takes last time's numbers only if they were of that kind", () => {
+  const sets = [{ w: 5, r: 10, done: false }, { w: 5, r: 10, done: false }];
+  expect(setsAs(sets, true, []).map((x) => [x.w, x.r, x.m])).toEqual([[5, 0, 1], [5, 0, 1]]);
+  expect(setsAs(sets, true, [{ w: 0, r: 0, m: 0.5, done: true }]).map((x) => x.m)).toEqual([0.5, 0.5]);
+  expect(setsAs(setsAs(sets, true, []), false, [{ w: 0, r: 0, m: 0.5, done: true }])).toEqual(sets);
 });
 
 test("switched to time, every set is timed", () => {

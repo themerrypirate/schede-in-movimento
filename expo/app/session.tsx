@@ -16,6 +16,7 @@ import { readyChime } from "@/lib/chime";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
 import { readable, useNarrow } from "@/lib/layout";
+import { setsAs } from "@/lib/set-targets";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText } from "@/lib/stats";
 import { discardActive, finishActive, getState, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
@@ -124,6 +125,7 @@ export default function SessionScreen() {
         }
         renderItem={({ item: entry, index: i }) => {
           const prev = lastSets(sessions, entry.exId);
+          const timed = entry.sets[0]?.m != null;
           const inCircuit = Boolean(entry.circuit);
           const opens = inCircuit && active.entries[i - 1]?.circuit !== entry.circuit;
           const closes = inCircuit && active.entries[i + 1]?.circuit !== entry.circuit;
@@ -162,6 +164,7 @@ export default function SessionScreen() {
               <Text variant="caption" className="mb-stack">
                 {[entry.target ? `${L("Obiettivo", "Target")} ${entry.target}${entry.side ? L(" per lato", " per side") : ""}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map(setText).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
               </Text>
+              {entry.planNote ? <Text className="mb-stack">{entry.planNote}</Text> : null}
               {shown === entry.exId ? <View className="mb-item"><ExerciseMotion key={entry.exId} id={entry.exId} name={entry.exName} size={260} /></View> : null}
               {entry.sets.map((set, j) => (
                 <View key={j} className="mb-stack flex-row items-center gap-stack">
@@ -182,7 +185,7 @@ export default function SessionScreen() {
                   </Pressable>
                 </View>
               ))}
-              <View className="flex-row gap-stack">
+              <View className="flex-row flex-wrap gap-stack">
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setEntry(i, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { w: 0, r: 0 }), done: false }] }))}
@@ -197,6 +200,15 @@ export default function SessionScreen() {
                     className="min-h-[44px] justify-center rounded-control px-4 active:bg-secondary"
                   >
                     <Text className="text-[15px] font-medium text-muted-foreground">− {inCircuit ? L("Giro", "Round") : L("Serie", "Set")}</Text>
+                  </Pressable>
+                ) : null}
+                {entry.free && !entry.sets.some((x) => x.done) ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setEntry(i, (e) => ({ ...e, target: undefined, sets: setsAs(e.sets, !timed, prev) }))}
+                    className="min-h-[44px] justify-center rounded-control px-4 active:bg-secondary"
+                  >
+                    <Text className="text-[15px] font-medium text-muted-foreground">{timed ? L("A ripetizioni", "By reps") : L("A tempo", "By time")}</Text>
                   </Pressable>
                 ) : null}
               </View>
