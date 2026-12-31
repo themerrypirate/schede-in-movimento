@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 
+import { onTabGround } from "@/components/app/Backdrop";
 import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/ExerciseFilter";
 import { BigButton, glass, Group, IconButton, Panel, Row, ScreenTitle, strip, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
@@ -23,7 +24,7 @@ type Item =
   | { kind: "exercise"; id: string; ex: Exercise; first: boolean; last: boolean };
 
 /** Three parts: the routines saved one at a time, the structured plans, and the exercise library. */
-export default function RoutineScreen() {
+function RoutineScreen() {
   // Tabs stay open for days: "today" must follow the clock.
   useNow("hour");
   const L = useL();
@@ -175,3 +176,5 @@ export default function RoutineScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+export default onTabGround(RoutineScreen);

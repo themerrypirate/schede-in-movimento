@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 
+import { onTabGround } from "@/components/app/Backdrop";
 import { BigButton, Disclosure, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl, Stepper, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
@@ -15,7 +16,7 @@ import { pendingReportCount, sendReport, shareBase } from "@/lib/share/actions";
 import { some } from "@/lib/stats";
 import { clearSample, setRest, updateSettings, useStore } from "@/lib/store";
 
-export default function SettingsScreen() {
+function SettingsScreen() {
   const L = useL();
   const lang = useLang();
   const toast = useToast();
@@ -49,7 +50,7 @@ export default function SettingsScreen() {
         <View className="gap-inline">
           <Text variant="caption">{L("Lingua", "Language")}</Text>
           <SegmentedControl
-            options={[{ label: L("Automatica", "Automatic"), value: "auto" }, { label: "Italiano", value: "it" }, { label: "English", value: "en" }]}
+            options={[{ label: "Auto", value: "auto" }, { label: "Italiano", value: "it" }, { label: "English", value: "en" }]}
             value={s.lang}
             onChange={(lang) => updateSettings({ lang })}
           />
@@ -57,7 +58,7 @@ export default function SettingsScreen() {
         <View className="gap-inline">
           <Text variant="caption">{L("Aspetto", "Appearance")}</Text>
           <SegmentedControl
-            options={[{ label: L("Automatico", "Automatic"), value: "auto" }, { label: L("Chiaro", "Light"), value: "light" }, { label: L("Scuro", "Dark"), value: "dark" }]}
+            options={[{ label: "Auto", value: "auto" }, { label: L("Chiaro", "Light"), value: "light" }, { label: L("Scuro", "Dark"), value: "dark" }]}
             value={s.theme ?? "auto"}
             onChange={(theme) => updateSettings({ theme })}
           />
@@ -188,3 +189,5 @@ export default function SettingsScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+export default onTabGround(SettingsScreen);

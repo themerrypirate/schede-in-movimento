@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 
+import { onTabGround } from "@/components/app/Backdrop";
 import { BodyMap } from "@/components/app/BodyMap";
 import { LineChart } from "@/components/app/LineChart";
 import { PhotoThumb } from "@/components/app/Photos";
@@ -24,7 +25,7 @@ const PERIODS = ["30", "90", "180", "365"] as const;
 // Clockwise from the top, upper body on the upper half.
 const RADAR_ORDER: MuscleGroup[] = ["chest", "shoulders", "arms", "core", "legs", "back"];
 
-export default function ProgressScreen() {
+function ProgressScreen() {
   // Tabs stay open for days: "today" must follow the clock.
   const hour = useNow("hour").getTime();
   const L = useL();
@@ -197,3 +198,5 @@ export default function ProgressScreen() {
     />
   );
 }
+
+export default onTabGround(ProgressScreen);
