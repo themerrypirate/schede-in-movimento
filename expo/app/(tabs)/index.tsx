@@ -15,7 +15,7 @@ import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
 import { DAY, dayKey, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
-import { addPlan, clearSample, closeRescued, myPlans, rescuedText, setSchedule, startSession, useStore, useUnsaved } from "@/lib/store";
+import { addPlan, clearSample, closeRescued, myPlans, rescuedText, startSession, useStore, useUnsaved } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 
@@ -60,18 +60,6 @@ export default function HomeScreen() {
   const day = planned?.day;
   const rest = restDay(plans, schedule, now);
   const openPlan = () => { if (plan && day) router.push(`/plan/${plan.id}${planned?.kind === "plan" ? `?day=${day.id}` : ""}`); };
-  // The workout moves to today: left on its day too, it would come up twice.
-  const bringForward = () => {
-    if (!rest) return;
-    setSchedule(rest.key, null);
-    setSchedule(dayKey(now), rest.slot);
-    startSession(lang, rest.next.plan, rest.next.day, L("Allenamento libero", "Free workout"));
-    router.push("/session");
-    toast.show({
-      message: L("Spostato a oggi nel calendario", "Moved to today in the calendar"),
-      action: { label: L("Annulla", "Undo"), onPress: () => { setSchedule(dayKey(now), null); setSchedule(rest.key, rest.slot); } },
-    });
-  };
 
   const week = startOfWeek(now);
   const today = startOfDay(now);
@@ -166,10 +154,9 @@ export default function HomeScreen() {
           calm
           title={L("Oggi riposo", "Rest day")}
           detail={`${rest.key === dayKey(startOfDay(now) + DAY * 1.5) ? L("Domani", "Tomorrow") : fmtDate(keyToTime(rest.key), lang, true)} · ${rest.next.kind === "free" ? L("Allenamento libero", "Free workout") : rest.next.kind === "routine" ? rest.next.plan?.name : rest.next.day?.name}`}
+          hint={L("Apre il calendario", "Opens the calendar")}
           onPress={() => router.push(`/calendar?date=${rest.key}`)}
-        >
-          {rest.next.kind === "free" || rest.next.day?.items.length ? <BigButton tone="ember" label={L("Anticipa a oggi", "Do it today")} onPress={bringForward} /> : null}
-        </DayCard>
+        />
       ) : planned?.kind === "free" ? (
         <DayCard title={L("Allenamento libero", "Free workout")} detail={L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go")}>
           <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }} />

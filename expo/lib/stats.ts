@@ -215,14 +215,14 @@ export function plannedFor(plans: Plan[], schedule: Record<string, Slot>, sessio
 }
 
 /** The week ahead, when it is on the calendar but today is not: the next workout and its day. Whoever does not use the calendar has no such days. */
-export function restDay(plans: Plan[], schedule: Record<string, Slot>, now: number): { key: string; slot: Slot; next: Planned } | undefined {
+export function restDay(plans: Plan[], schedule: Record<string, Slot>, now: number): { key: string; next: Planned } | undefined {
   if (resolveSlot(schedule[dayKey(now)], plans)) return undefined;
   const d = new Date(now);
   for (let i = 0; i < 7; i++) {
     d.setDate(d.getDate() + 1);
     const key = dayKey(d.getTime());
     const next = resolveSlot(schedule[key], plans);
-    if (next) return { key, slot: schedule[key], next };
+    if (next) return { key, next };
   }
   return undefined;
 }

@@ -74,7 +74,7 @@ test("a secondary muscle counts half of each done set, whatever the weight", () 
 test("a day off is a day left empty in a week that is on the calendar", () => {
   const plans = [mk("scheda", false, ["A", "B"])];
   const slot = { planId: "scheda", dayId: "B" };
-  expect(restDay(plans, { "2026-12-30": slot }, NOW)).toEqual({ key: "2026-12-30", slot, next: { kind: "plan", plan: plans[0], day: plans[0].days[1] } });
+  expect(restDay(plans, { "2026-12-30": slot }, NOW)).toEqual({ key: "2026-12-30", next: { kind: "plan", plan: plans[0], day: plans[0].days[1] } });
   expect(restDay(plans, { "2026-12-28": slot, "2026-12-30": slot }, NOW)).toBeUndefined();
   expect(restDay(plans, { "2027-01-20": slot }, NOW)).toBeUndefined();
   expect(restDay(plans, { "2026-12-29": { planId: "deleted" } }, NOW)).toBeUndefined();
