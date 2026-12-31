@@ -136,3 +136,51 @@
   outline: 2px solid rgb(var(--foreground));
   outline-offset: 2px;
 }
+
+/* Separator lines: Tailwind's hairline is a phone-only function, which a browser drops. */
+:root .h-hairline {
+  height: 1px;
+}
+:root .border-t-hairline:not(.web\:border-t-0) {
+  border-top-width: 1px;
+}
+:root .h-hairline {
+  background-color: rgba(40, 45, 80, 0.1);
+}
+:root .border-t-hairline {
+  border-top-color: rgba(40, 45, 80, 0.1);
+}
+.dark:root .h-hairline {
+  background-color: rgba(255, 255, 255, 0.11);
+}
+.dark:root .border-t-hairline {
+  border-top-color: rgba(255, 255, 255, 0.11);
+}
+
+/* A list drawn row by row has the edge of the other panes: lit at the top left, hot at the bottom right. */
+.strip-first,
+.strip-last {
+  position: relative;
+}
+.strip-first::after,
+.strip-last::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.strip-first::after {
+  padding: 1px 0 0 1px;
+  background: radial-gradient(ellipse farthest-side at 0 0, #fff, transparent);
+}
+.dark .strip-first::after {
+  background: radial-gradient(ellipse farthest-side at 0 0, rgba(255, 255, 255, 0.55), transparent);
+}
+.strip-last::after {
+  padding: 0 2px 2px 0;
+  background: radial-gradient(ellipse farthest-side at 100% 100%, rgb(255, 122, 20), transparent);
+}

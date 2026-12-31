@@ -8,6 +8,7 @@ import { type Backup, backupName, makeBackup, parseBackup, photoNames } from "@/
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readPhoto, writePhoto } from "@/lib/photos";
 import { filesAvailable, pickTextFile, shareFile } from "@/lib/share/send";
+import { some } from "@/lib/stats";
 import { getState, restoreBackup, setState, updateSettings, useStore } from "@/lib/store";
 
 /** One file with everything on this device, saved wherever the person likes, and the way back from it. */
@@ -88,7 +89,7 @@ export default function BackupScreen() {
         {found ? (
           <>
             <Text className="font-semibold">{found.at ? L(`Backup del ${day(found.at)}`, `Backup from ${day(found.at)}`) : "Backup"}</Text>
-            <Text variant="caption">{L(`${sessions} allenamenti · ${plans} tra schede e routine · ${pictures} foto`, `${sessions} workouts · ${plans} plans and routines · ${pictures} photos`)}</Text>
+            <Text variant="caption">{L(`${some(sessions, "allenamento", "allenamenti")} · ${plans} tra schede e routine · ${pictures} foto`, `${some(sessions, "workout", "workouts")} · ${plans} plans and routines · ${some(pictures, "photo", "photos")}`)}</Text>
             <Text>{L("Sostituisce tutto quello che c'è adesso nell'app su questo dispositivo.", "It replaces everything that is in the app on this device now.")}</Text>
             <BigButton label={L("Ripristina", "Restore")} disabled={busy} onPress={restore} />
             <BigButton tone="quiet" label={L("Non ora", "Not now")} onPress={() => setFound(null)} />

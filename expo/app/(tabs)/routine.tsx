@@ -10,7 +10,7 @@ import { exerciseName, startLabel } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { fmtNum, keyToTime, nextPlannedDay } from "@/lib/stats";
+import { fmtNum, keyToTime, nextPlannedDay, some } from "@/lib/stats";
 import { addPlan, myPlans, useStore } from "@/lib/store";
 import type { Exercise, MuscleId, Plan } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,7 @@ export default function RoutineScreen() {
     return list.map((e, i) => ({ kind: "exercise", id: e.id, ex: e, first: i === 0, last: i === list.length - 1 }));
   }, [part, plans, ex, q, muscle, tool, lang]);
 
-  const count = (n: number) => L(`${n} ${n === 1 ? "esercizio" : "esercizi"}`, `${n} ${n === 1 ? "exercise" : "exercises"}`);
+  const count = (n: number) => L(some(n, "esercizio", "esercizi"), some(n, "exercise", "exercises"));
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -116,7 +116,7 @@ export default function RoutineScreen() {
                 <Row
                   title={p.name || L("Scheda senza nome", "Untitled plan")}
                   detail={[
-                    L(`${p.days.length} ${p.days.length === 1 ? "giorno" : "giorni"}`, `${p.days.length} ${p.days.length === 1 ? "day" : "days"}`),
+                    L(some(p.days.length, "giorno", "giorni"), some(p.days.length, "day", "days")),
                     p.from ? L(`dal trainer ${p.from.name || "—"}`, `from trainer ${p.from.name || "—"}`) : p.sample ? L("esempio", "example") : "",
                   ].filter(Boolean).join(" · ")}
                   onPress={() => router.push(`/plan/${p.id}`)}

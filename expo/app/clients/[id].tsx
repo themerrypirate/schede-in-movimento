@@ -10,8 +10,9 @@ import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { daysAgo, fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
-import { addPlan, removeClient, setState, updateClient, useStore } from "@/lib/store";
+import { useOnLeave } from "@/lib/leave";
+import { fmtNum, sessionMinutes, sessionSets, sessionVolume, some } from "@/lib/stats";
+import { addPlan, getState, removeClient, setState, updateClient, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
 
 export default function ClientScreen() {
@@ -24,6 +25,12 @@ export default function ClientScreen() {
   const client = useStore((s) => s.clients.find((x) => x.id === id));
   const all = useStore((s) => s.plans);
   const plans = all.filter((p) => p.clientId === id);
+  // Opened with "New client" and left as it was: no nameless row stays in the list.
+  useOnLeave(() => {
+    const s = getState();
+    const x = s.clients.find((y) => y.id === id);
+    if (x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !s.plans.some((p) => p.clientId === id)) removeClient(id);
+  });
   if (!client) {
     return (
       <View className="flex-1">
@@ -98,7 +105,7 @@ export default function ClientScreen() {
                     <Row
                       key={p.id}
                       title={p.name || L("Scheda senza nome", "Untitled plan")}
-                      detail={L(`${p.days.length} ${p.days.length === 1 ? "giorno" : "giorni"} · ${n} esercizi · modificata ${fmtDate(p.updatedAt, lang)}`, `${p.days.length} ${p.days.length === 1 ? "day" : "days"} · ${n} exercises · edited ${fmtDate(p.updatedAt, lang)}`)}
+                      detail={L(`${some(p.days.length, "giorno", "giorni")} · ${some(n, "esercizio", "esercizi")} · modificata ${fmtDate(p.updatedAt, lang)}`, `${some(p.days.length, "day", "days")} · ${some(n, "exercise", "exercises")} · edited ${fmtDate(p.updatedAt, lang)}`)}
                       onPress={() => router.push(`/plan/${p.id}`)}
                       chevron
                       last={i === plans.length - 1}
@@ -117,6 +124,7 @@ export default function ClientScreen() {
 
             {client.sessions.length > 0 ? (
               <>
+                <SectionTitle className="mb-stack">{L("Progressi", "Progress")}</SectionTitle>
                 <ProgressBlocks sessions={client.sessions} client={client.id} boxed />
                 <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
               </>

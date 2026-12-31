@@ -13,6 +13,7 @@ import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@
 import { clientFor, importPlan, mergeReport, planImportStatus, reportStatus } from "@/lib/share/merge";
 import { takePending } from "@/lib/share/pending";
 import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
+import { some } from "@/lib/stats";
 import { commit, getState, useStore } from "@/lib/store";
 import { display } from "@/lib/theme";
 
@@ -130,7 +131,7 @@ export default function ImportScreen() {
         <View className="gap-item px-margin">
           <Text variant="caption">{payload.tr.n ? L(`Scheda da ${payload.tr.n}`, `Plan from ${payload.tr.n}`) : L("Scheda condivisa", "Shared plan")}</Text>
           <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{payload.p.n}</RNText>
-          <Text>{L(`${payload.p.d.length} giorni · ${n} esercizi`, `${payload.p.d.length} days · ${n} exercises`)}</Text>
+          <Text>{L(`${some(payload.p.d.length, "giorno", "giorni")} · ${some(n, "esercizio", "esercizi")}`, `${some(payload.p.d.length, "day", "days")} · ${some(n, "exercise", "exercises")}`)}</Text>
           {payload.p.no ? <Text variant="caption">{payload.p.no}</Text> : null}
           <Text variant="caption">
             {status === "new"
@@ -169,7 +170,7 @@ export default function ImportScreen() {
         <Text variant="caption">{L("Allenamenti da", "Workouts from")}</Text>
         <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{known?.name || payload.c.n || L("Cliente senza nome", "Unnamed client")}</RNText>
         <Text>
-          {L(`${payload.s.length} allenamenti`, `${payload.s.length} workouts`)}
+          {L(some(payload.s.length, "allenamento", "allenamenti"), some(payload.s.length, "workout", "workouts"))}
           {range ? ` · ${fmtDate(range[0], lang)} – ${fmtDate(range[1], lang)}` : ""}
         </Text>
         <Text variant="caption">
@@ -191,8 +192,8 @@ export default function ImportScreen() {
           onPress={async () => {
             const r = mergeReport(getState(), payload);
             if (!(await commit(() => ({ ...r.state, settings: { ...r.state.settings, ptOn: true } })))) return full();
-            if (r.added > 0) toast.show({ message: L(`${r.added} allenamenti aggiunti`, `${r.added} workouts added`) });
-            else if (r.updated > 0) toast.show({ message: L(`${r.updated} allenamenti corretti`, `${r.updated} workouts corrected`) });
+            if (r.added > 0) toast.show({ message: L(some(r.added, "allenamento aggiunto", "allenamenti aggiunti"), some(r.added, "workout added", "workouts added")) });
+            else if (r.updated > 0) toast.show({ message: L(some(r.updated, "allenamento corretto", "allenamenti corretti"), some(r.updated, "workout corrected", "workouts corrected")) });
             router.replace(`/clients/${r.clientId}`);
           }}
         />

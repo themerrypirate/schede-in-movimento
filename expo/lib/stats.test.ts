@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { dayKey, groupShares, muscleLoad, nextPlannedDay, plannedFor, restDay, startOfDay, trainedDays } from "./stats";
+import { showTarget } from "./set-targets";
+import { dayKey, fieldNum, fmtDelta, fmtNum, groupShares, muscleLoad, nextPlannedDay, parseNum, plannedFor, restDay, setDecimalComma, some, startOfDay, trainedDays } from "./stats";
 import type { Plan } from "./types";
 import type { Session } from "./types";
 
@@ -79,4 +80,14 @@ test("a day off is a day left empty in a week that is on the calendar", () => {
   expect(restDay(plans, { "2027-01-20": slot }, NOW)).toBeUndefined();
   expect(restDay(plans, { "2026-12-29": { planId: "deleted" } }, NOW)).toBeUndefined();
   expect(restDay(plans, {}, NOW)).toBeUndefined();
+});
+
+test("numbers follow the language, and fields keep quarter kilos", () => {
+  setDecimalComma(true);
+  expect([fmtNum(61.25), fmtNum(14588), fmtNum(1105), fmtNum(-1.5), fieldNum(14588.5), fmtDelta(-1.5), fmtDelta(2), fmtDelta(0)]).toEqual(["61,25", "14.588", "1105", "-1,5", "14588,5", "−1,5", "+2", "0"]);
+  expect(parseNum(fieldNum(61.25))).toBe(61.25);
+  expect(showTarget("62.5×12  65×10")).toBe("62,5×12  65×10");
+  setDecimalComma(false);
+  expect([fmtNum(61.25), fmtNum(14588), fmtNum(1234567)]).toEqual(["61.25", "14,588", "1,234,567"]);
+  expect([some(1, "giorno", "giorni"), some(0, "giorno", "giorni")]).toEqual(["1 giorno", "0 giorni"]);
 });

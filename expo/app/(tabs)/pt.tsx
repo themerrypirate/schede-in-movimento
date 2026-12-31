@@ -5,6 +5,7 @@ import { BigButton, IconButton, Row, ScreenTitle, SectionTitle, strip, useTabIns
 import { Text } from "@/components/ui/Text";
 import { daysAgo, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
+import { some } from "@/lib/stats";
 import { addClient, useStore } from "@/lib/store";
 
 /** The trainer's side: the people they coach. A client opens to the plans written for them and what they sent back. */
@@ -35,9 +36,9 @@ export default function PtScreen() {
           <Row
             title={item.name || L("Cliente senza nome", "Unnamed client")}
             detail={[
-              L(`${n} ${n === 1 ? "scheda" : "schede"}`, `${n} ${n === 1 ? "plan" : "plans"}`),
+              n ? L(some(n, "scheda", "schede"), some(n, "plan", "plans")) : L("nessuna scheda", "no plans"),
               item.sessions[0]
-                ? L(`${item.sessions.length} allenamenti · ultimo ${daysAgo(item.sessions[0].start, now, lang)}`, `${item.sessions.length} workouts · last ${daysAgo(item.sessions[0].start, now, lang)}`)
+                ? L(`${some(item.sessions.length, "allenamento", "allenamenti")} · ultimo ${daysAgo(item.sessions[0].start, now, lang)}`, `${some(item.sessions.length, "workout", "workouts")} · last ${daysAgo(item.sessions[0].start, now, lang)}`)
                 : L("nessun allenamento ricevuto", "no workouts received"),
             ].join(" · ")}
             onPress={() => router.push(`/clients/${item.id}`)}

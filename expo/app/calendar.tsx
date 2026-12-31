@@ -9,9 +9,9 @@ import { SegmentedControl } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { type DayMark, MonthGrid } from "@/components/ui/MonthGrid";
 import { useToast } from "@/components/ui/Toast";
-import { fmtDate, useL, useLang } from "@/lib/i18n";
+import { fmtDate, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { dayKey, keyToTime, resolveSlot, sameSlot, sessionMinutes } from "@/lib/stats";
+import { dayKey, keyToTime, resolveSlot, sameSlot, sessionMinutes, some } from "@/lib/stats";
 import { addPlan, myPlans, setSchedule, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
@@ -96,7 +96,7 @@ export default function CalendarScreen() {
   };
   const held = resolveSlot(assigned, plans);
   const kind: Kind = picked ?? held?.kind ?? "routine";
-  const count = (n: number) => L(`${n} esercizi`, `${n} exercises`);
+  const count = (n: number) => L(some(n, "esercizio", "esercizi"), some(n, "exercise", "exercises"));
   const from = { year: now.getFullYear() - 1, month: now.getMonth() };
   const to = new Date(now.getFullYear(), now.getMonth() + 6, 1);
   const shown = new Date(keyToTime(sel));
@@ -124,8 +124,8 @@ export default function CalendarScreen() {
       </Group>
 
       <View className="mt-group px-margin">
-        <RNText className="capitalize text-foreground" style={{ fontFamily: display.bold, fontSize: 28, lineHeight: 34 }}>
-          {fmtDate(keyToTime(sel), lang, true)}
+        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 28, lineHeight: 34 }}>
+          {fmtDayTitle(keyToTime(sel), lang)}
         </RNText>
       </View>
 

@@ -25,17 +25,18 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected }}
             onPress={() => onChange(o.value)}
             // react-native-web ignores hitSlop: the press area is at least 44 px tall and the negative margin keeps the track its own height.
-            style={{ minHeight: 44, marginVertical: -9, paddingVertical: 9 }}
+            style={{ minHeight: 44, marginVertical: -4, paddingVertical: 4 }}
             className="flex-1 justify-center"
           >
             <View
               style={{ borderRadius: innerRadius(radius.control, 2) }}
               className={cn(
-                "grow items-center px-2 py-1.5",
+                "grow items-center justify-center px-1 py-1.5",
                 selected && "bg-card shadow-sm dark:bg-white/25",
               )}
             >
               <Text
+                numberOfLines={1}
                 className={cn(
                   "text-[13px]",
                   selected ? "font-semibold text-foreground" : "text-foreground",

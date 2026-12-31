@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -18,14 +18,18 @@ import { blocksOf, dissolve, moveBlockUp, moveItemUp, tidy } from "@/lib/circuit
 import { useL } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
+import { useOnLeave } from "@/lib/leave";
 import { isTimed } from "@/lib/reps";
 import { setTarget, setTimed, targetsOf, unify, vary } from "@/lib/set-targets";
 import { sharePlan } from "@/lib/share/actions";
-import { removePlan, restorePlan, updateDay, updatePlan, useStore } from "@/lib/store";
+import { getState, removePlan, restorePlan, updateDay, updatePlan, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Circuit, PlanItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+/** What the app calls a plan or a routine before the person names it, in both languages. */
+const DEFAULT_NAMES = ["Nuova routine", "New routine", "Nuova scheda", "New plan"];
 
 export default function PlanScreen() {
   const { id, day: dayParam } = useLocalSearchParams<{ id: string; day?: string }>();
@@ -40,6 +44,13 @@ export default function PlanScreen() {
   const [shown, setShown] = useState<string | null>(null);
   const [dayId, setDayId] = useState<string | null>(dayParam ?? null);
 
+  // Opened with "New" and left as it was: it does not stay behind as an empty plan.
+  const kept = useRef(false);
+  useOnLeave(() => {
+    const p = getState().plans.find((x) => x.id === id);
+    if (p && !kept.current && !p.note && !p.from && DEFAULT_NAMES.includes(p.name) && p.days.length === 1 && p.days[0].items.length === 0) removePlan(p.id);
+  });
+
   if (!plan) {
     return (
       <View className="flex-1">
@@ -52,7 +63,7 @@ export default function PlanScreen() {
   // A routine is one workout: no days to switch between.
   const routine = Boolean(plan.routine);
   // Just created: still called what the app called it, so its name is the first thing to write.
-  const unnamed = [L("Nuova routine", "New routine"), L("Nuova scheda", "New plan")].includes(plan.name);
+  const unnamed = DEFAULT_NAMES.includes(plan.name);
   const fresh = unnamed && plan.days.every((d) => d.items.length === 0);
 
   const share = async () => {
@@ -65,6 +76,7 @@ export default function PlanScreen() {
   };
   // Every change is already kept: this says so and leaves. Workouts start from Home.
   const save = () => {
+    kept.current = true;
     if (router.canGoBack()) router.back();
     else router.replace("/routine");
     toast.show({ message: routine ? L("Routine salvata", "Routine saved") : L("Scheda salvata", "Plan saved") });
@@ -245,31 +257,32 @@ export default function PlanScreen() {
               <Chip label={L("Ripetizioni", "Reps")} selected={!timed} onPress={() => countIn(false)} />
               <Chip label={L("Tempo", "Time")} selected={timed} onPress={() => countIn(true)} />
             </View>
-            <View className="flex-row flex-wrap items-end gap-stack">
+            {/* All on one line from 360 px up: each field grows from the width its numbers need. */}
+            <View className="flex-row flex-wrap items-end" style={{ gap: 6 }}>
               {circuit ? null : (
-              <View>
-                <Text variant="caption">{L("Serie", "Sets")}</Text>
-                <NumField value={item.sets} onChange={(n) => setItem(item.id, { sets: Math.max(1, Math.round(n)) })} label={L("Serie", "Sets")} width={52} />
+              <View style={{ flexGrow: 1, flexBasis: 46 }}>
+                <Text variant="caption" numberOfLines={1}>{L("Serie", "Sets")}</Text>
+                <NumField value={item.sets} onChange={(n) => setItem(item.id, { sets: Math.max(1, Math.round(n)) })} label={L("Serie", "Sets")} width="100%" />
               </View>
               )}
               {each ? null : (
               <>
-              <View>
-                <Text variant="caption">{timed ? L("Tempo", "Time") : L("Ripetizioni", "Reps")}</Text>
-                <View className="flex-row gap-stack">
-                  <RepsField value={item.reps} onChange={(reps) => setItem(item.id, { reps })} />
+              <View style={{ flexGrow: 1, flexBasis: 112 }}>
+                <Text variant="caption" numberOfLines={1}>{timed ? L("Tempo", "Time") : L("Ripetizioni", "Reps")}</Text>
+                <View className="flex-row" style={{ gap: 6 }}>
+                  <RepsField value={item.reps} onChange={(reps) => setItem(item.id, { reps })} width="100%" />
                 </View>
               </View>
-              <View>
-                <Text variant="caption">kg</Text>
-                <NumField value={item.weight ?? 0} onChange={(n) => setItem(item.id, { weight: n || undefined })} label={L("Peso", "Weight")} width={64} />
+              <View style={{ flexGrow: 1, flexBasis: 60 }}>
+                <Text variant="caption" numberOfLines={1}>kg</Text>
+                <NumField value={item.weight ?? 0} onChange={(n) => setItem(item.id, { weight: n || undefined })} label={L("Peso", "Weight")} width="100%" />
               </View>
               </>
               )}
               {circuit ? null : (
-              <View>
-                <Text variant="caption">{L("Recupero s", "Rest s")}</Text>
-                <NumField value={item.rest ?? 0} onChange={(n) => setItem(item.id, { rest: Math.round(n) || undefined })} label={L("Recupero in secondi", "Rest in seconds")} width={76} />
+              <View style={{ flexGrow: 1, flexBasis: 56, maxWidth: 110 }}>
+                <Text variant="caption" numberOfLines={1}>{L("Pausa s", "Rest s")}</Text>
+                <NumField value={item.rest ?? 0} onChange={(n) => setItem(item.id, { rest: Math.round(n) || undefined })} label={L("Recupero in secondi", "Rest in seconds")} width="100%" />
               </View>
               )}
             </View>
@@ -283,7 +296,7 @@ export default function PlanScreen() {
                   changeItem(item.id, unify);
                   toast.show({ message: circuit ? L("Ora i giri sono tutti uguali", "All rounds are the same now") : L("Ora le serie sono tutte uguali", "All sets are the same now"), action: { label: L("Annulla", "Undo"), onPress: () => changeItem(item.id, () => item) } });
                 }}
-                className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70"
+                className="min-h-[44px] justify-center rounded-full bg-secondary px-4 active:opacity-70"
               >
                 <Text className="text-[15px] font-semibold">
                   {each ? (circuit ? L("Giri tutti uguali", "Same for every round") : L("Serie tutte uguali", "Same for every set")) : circuit ? L("Varia ogni giro", "Vary each round") : L("Varia ogni serie", "Vary each set")}

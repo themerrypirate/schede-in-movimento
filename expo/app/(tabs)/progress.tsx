@@ -15,7 +15,7 @@ import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
 import { fmtDate, GROUP_NAMES, MEASURE_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { DAY, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
+import { DAY, fmtDelta, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, sessionVolume, some } from "@/lib/stats";
 import { useStore } from "@/lib/store";
 import { MEASURE_KEYS, type MuscleId } from "@/lib/types";
 
@@ -123,7 +123,7 @@ export default function ProgressScreen() {
                   <Figure value={fmtNum(weights[weights.length - 1].y)} unit="kg" size={48} />
                   <Text variant="caption">
                     {fmtDate(weights[weights.length - 1].x, lang)}
-                    {weightDelta ? ` · ${weightDelta > 0 ? "+" : ""}${fmtNum(weightDelta)} kg ${L("dall'inizio", "since the start")}` : ""}
+                    {weightDelta ? ` · ${fmtDelta(weightDelta)} kg ${L("dall'inizio", "since the start")}` : ""}
                   </Text>
                   {weights.length > 1 ? (
                     <View className="mt-item">
@@ -167,7 +167,7 @@ export default function ProgressScreen() {
             boxed
             className={history ? "mt-item rounded-b-none border-b-0" : "mt-item"}
             title={L("Storico", "History")}
-            summary={done.length ? L(`${done.length} allenamenti`, `${done.length} workouts`) : undefined}
+            summary={done.length ? L(some(done.length, "allenamento", "allenamenti"), some(done.length, "workout", "workouts")) : undefined}
             open={history}
             onToggle={setHistory}
           />

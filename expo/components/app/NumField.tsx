@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { TextInput } from "react-native";
+import { type DimensionValue, TextInput } from "react-native";
 
-import { fmtNum, parseNum } from "@/lib/stats";
+import { fieldNum, parseNum } from "@/lib/stats";
 import { display, useThemeColors } from "@/lib/theme";
 
 /** A number typed the way people type it ("62,5"); empty shows as the placeholder dash. */
-export function NumField({ value, onChange, label, width = 76, dim }: { value: number; onChange: (n: number) => void; label: string; width?: number; dim?: boolean }) {
+export function NumField({ value, onChange, label, width = 76, dim }: { value: number; onChange: (n: number) => void; label: string; width?: DimensionValue; dim?: boolean }) {
   const c = useThemeColors();
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
-  const shown = focused ? text : value ? fmtNum(value) : "";
+  const shown = focused ? text : value ? fieldNum(value) : "";
   return (
     <TextInput
       accessibilityLabel={label}
@@ -19,7 +19,7 @@ export function NumField({ value, onChange, label, width = 76, dim }: { value: n
       keyboardType="decimal-pad"
       selectTextOnFocus
       onFocus={() => {
-        setText(value ? fmtNum(value) : "");
+        setText(value ? fieldNum(value) : "");
         setFocused(true);
       }}
       onBlur={() => setFocused(false)}

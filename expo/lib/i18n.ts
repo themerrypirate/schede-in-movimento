@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 
+import { setDecimalComma } from "./stats";
 import { getState, useStore } from "./store";
 import type { Equip, MeasureKey, MuscleId } from "./types";
 
@@ -13,7 +14,10 @@ function deviceLang(): Lang {
   }
 }
 function resolve(setting: "auto" | Lang): Lang {
-  return setting === "auto" ? deviceLang() : setting;
+  const lang = setting === "auto" ? deviceLang() : setting;
+  // Every screen asks for its language before it writes a number.
+  setDecimalComma(lang === "it");
+  return lang;
 }
 
 export function getLang(): Lang {
@@ -50,6 +54,9 @@ export const GROUP_NAMES: Record<"chest" | "back" | "shoulders" | "arms" | "core
   legs: ["Gambe", "Legs"],
 };
 
+/** Shown where a plan still holds an exercise the person has deleted. */
+export const GONE: [string, string] = ["Esercizio eliminato", "Deleted exercise"];
+
 export const EQUIP_NAMES: Record<Equip, [string, string]> = {
   barbell: ["Bilanciere", "Barbell"],
   dumbbell: ["Manubri", "Dumbbells"],
@@ -83,8 +90,17 @@ export function pick(pair: readonly [string, string, ...string[]], lang: Lang): 
 }
 
 const locale = (lang: Lang) => (lang === "it" ? "it-IT" : "en-GB");
+/** The year is said only for a day of another year that is far enough to be mistaken for one of this year. */
 export function fmtDate(t: number, lang: Lang, long = false): string {
-  return new Date(t).toLocaleDateString(locale(lang), long ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "short" });
+  const d = new Date(t);
+  const now = Date.now();
+  const year = d.getFullYear() !== new Date(now).getFullYear() && Math.abs(now - t) > 180 * 86_400_000 ? { year: "numeric" as const } : {};
+  return d.toLocaleDateString(locale(lang), long ? { weekday: "long", day: "numeric", month: "long", ...year } : { day: "numeric", month: "short", ...year });
+}
+/** "Giovedì 31 dicembre": only the first letter is a capital, as Italian wants. */
+export function fmtDayTitle(t: number, lang: Lang): string {
+  const s = fmtDate(t, lang, true);
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export function fmtDayShort(t: number, lang: Lang): string {
   return new Date(t).toLocaleDateString(locale(lang), { weekday: "short" }).replace(".", "").slice(0, 3);

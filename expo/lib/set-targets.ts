@@ -43,10 +43,18 @@ export function setTarget(item: PlanItem, count: number, index: number, patch: P
   return withEach(item, [...now.map((t, i) => (i === index ? { ...t, ...patch } : t)), ...(item.each ?? []).slice(count)]);
 }
 
+/** Kept in saved workouts and compared with them, so it is the same in every language; `showTarget` is for reading. */
+const plain = (n: number) => String(Math.round(n * 100) / 100);
+
 /** One line for all the sets: "12 / 10 / 8", or "60×12  65×10  70×8" as finished sets are written. */
 export function targetText(each: SetTarget[]): string {
   if (!each.some((t) => t.weight)) return each.map((t) => repsText(t.reps) || "–").join(" / ");
-  return each.map((t) => (isTimed(t.reps) ? `${t.weight ? `${fmtNum(t.weight)} kg · ` : ""}${repsText(t.reps)}` : `${fmtNum(t.weight ?? 0)}×${t.reps || "–"}`)).join("  ");
+  return each.map((t) => (isTimed(t.reps) ? `${t.weight ? `${plain(t.weight)} kg · ` : ""}${repsText(t.reps)}` : `${plain(t.weight ?? 0)}×${t.reps || "–"}`)).join("  ");
+}
+
+/** A saved target as it is read: "62,5×12" in Italian. */
+export function showTarget(target: string): string {
+  return target.replace(/\d+\.\d+/g, (t) => fmtNum(Number(t)));
 }
 
 /**

@@ -12,7 +12,7 @@ import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { fmtDate, MEASURE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { fmtNum } from "@/lib/stats";
+import { fmtDelta, fmtNum } from "@/lib/stats";
 import { removeMeasure, saveMeasure, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { space, useThemeColors } from "@/lib/theme";
@@ -74,7 +74,7 @@ export default function MeasuresScreen() {
                   <Figure value={fmtNum(latest.y)} unit={MEASURE_NAMES[key][2]} size={56} />
                   <Text variant="caption">
                     {fmtDate(latest.x, lang)}
-                    {delta ? ` · ${delta > 0 ? "+" : ""}${fmtNum(delta)} ${MEASURE_NAMES[key][2]} ${L("dall'inizio", "since the start")}` : ""}
+                    {delta ? ` · ${fmtDelta(delta)} ${MEASURE_NAMES[key][2]} ${L("dall'inizio", "since the start")}` : ""}
                   </Text>
                   {series.length > 1 ? (
                     <View className="mt-item">

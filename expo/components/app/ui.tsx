@@ -89,7 +89,7 @@ export const glassFill = "border-white/80 bg-white/60 dark:border-white/[0.16] d
 export const strip = (first: boolean, last: boolean) =>
   first && last
     ? cn("mx-margin overflow-hidden rounded-card", glass)
-    : cn("mx-margin overflow-hidden border-x", glassFill, first && "rounded-t-card border-t", last && "rounded-b-card border-b");
+    : cn("mx-margin overflow-hidden border-x", glassFill, first && "strip-first rounded-t-card border-t", last && "strip-last rounded-b-card border-b");
 /** For what scrolls under a header, or down to a fixed foot: the browser lets its edges melt away instead of cutting them. */
 export const melt = "melt";
 export const meltFoot = "melt-foot";
