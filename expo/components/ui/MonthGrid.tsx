@@ -18,6 +18,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 
+import { FlameFill } from "@/components/app/Flame";
 import { tick } from "@/lib/haptics";
 import { getLang, type Lang, useL, useLang } from "@/lib/i18n";
 import { tempo, useReduceMotion } from "@/lib/motion";
@@ -452,7 +453,7 @@ const Day = memo(function Day({ dayKey: key, day, label, mark, isToday, isSelect
       accessibilityState={{ selected: isSelected, disabled: isFuture }}
     >
       {isToday ? <View style={[styles.ring, { borderColor: foreground }]} /> : null}
-      {mark ? <View style={[styles.disc, { backgroundColor: color, opacity: LEVEL_OPACITY[mark.level] }]} /> : null}
+      {mark?.level === 3 ? <View className="flame-spark" style={styles.disc}><FlameFill radius={DISC / 2} /></View> : mark ? <View style={[styles.disc, { backgroundColor: color, opacity: LEVEL_OPACITY[mark.level] }]} /> : null}
       <Text
         style={[styles.number, { color: ink, fontWeight: isToday || isSelected ? "700" : "400", opacity: isFuture ? 0.5 : 1 }]}
         allowFontScaling={false}

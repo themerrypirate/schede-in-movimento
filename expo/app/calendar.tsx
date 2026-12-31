@@ -15,7 +15,7 @@ import { readable } from "@/lib/layout";
 import { dayKey, keyToTime, resolveSlot, sameSlot, sessionMinutes, some } from "@/lib/stats";
 import { addPlan, myPlans, setSchedule, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
-import { display, space, useThemeColors } from "@/lib/theme";
+import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 import type { Slot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -125,7 +125,7 @@ export default function CalendarScreen() {
         initialMonth={{ year: shown.getFullYear(), month: shown.getMonth() }}
         range={{ from, to: { year: to.getFullYear(), month: to.getMonth() } }}
         firstWeekday={1}
-        onTint={c.primaryForeground}
+        onTint={onFlame}
       />
       </Group>
 

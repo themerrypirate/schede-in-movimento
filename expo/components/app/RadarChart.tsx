@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Line, Polygon, Text as SvgText } from "react-native-svg";
 
-import { useThemeColors } from "@/lib/theme";
+import { flame, useAppColorScheme, useThemeColors } from "@/lib/theme";
 
 export interface RadarAxis { label: string; value: number; text: string }
 
@@ -10,6 +10,7 @@ export interface RadarAxis { label: string; value: number; text: string }
 /** One spoke per body section; the shape reaches further where more was trained. The widest spoke is the largest value. */
 export function RadarChart({ axes, label }: { axes: RadarAxis[]; label: string }) {
   const c = useThemeColors();
+  const hot = useAppColorScheme() === "dark" ? flame[1] : flame[2];
   const [w, setW] = useState(0);
   const n = axes.length;
   const cx = w / 2;
@@ -42,9 +43,9 @@ export function RadarChart({ axes, label }: { axes: RadarAxis[]; label: string }
           {axes.map((_, i) => (
             <Line key={i} x1={cx} y1={cy} x2={cx + dir(i).x * R} y2={cy + dir(i).y * R} stroke={c.border} strokeWidth={1} />
           ))}
-          <Polygon points={axes.map((a, i) => at(i, reach(a.value))).join(" ")} fill={c.primary} fillOpacity={0.22} stroke={c.primary} strokeWidth={2.5} strokeLinejoin="round" />
+          <Polygon points={axes.map((a, i) => at(i, reach(a.value))).join(" ")} fill={flame[1]} fillOpacity={0.38} stroke={hot} strokeWidth={2.5} strokeLinejoin="round" />
           {axes.map((a, i) => (
-            <Circle key={i} cx={cx + dir(i).x * reach(a.value)} cy={cy + dir(i).y * reach(a.value)} r={3.5} fill={c.primary} />
+            <Circle key={i} cx={cx + dir(i).x * reach(a.value)} cy={cy + dir(i).y * reach(a.value)} r={3.5} fill={hot} />
           ))}
           {axes.map((a, i) => {
             const d = dir(i);
