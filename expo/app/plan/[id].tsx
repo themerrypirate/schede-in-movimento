@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,8 +8,8 @@ import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { NumField } from "@/components/app/NumField";
 import { RepsField } from "@/components/app/RepsField";
 import { SetTargets } from "@/components/app/SetTargets";
-import { BigButton, Chip, meltFoot, strip } from "@/components/app/ui";
-import { EmptyState, HeaderActions } from "@/components/native";
+import { BigButton, Chip, meltFoot, SectionTitle, strip } from "@/components/app/ui";
+import { EmptyState, HeaderActions, SegmentedControl } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
@@ -19,10 +19,11 @@ import { useL } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
 import { useOnLeave } from "@/lib/leave";
-import { isTimed } from "@/lib/reps";
-import { setTarget, setTimed, targetsOf, unify, vary } from "@/lib/set-targets";
+import { isTimed, repsText } from "@/lib/reps";
+import { setTarget, setTimed, showTarget, targetsOf, targetText, unify, vary } from "@/lib/set-targets";
 import { sharePlan } from "@/lib/share/actions";
-import { getState, isBlank, keepBlank, removePlan, restorePlan, updateDay, updatePlan, useStore } from "@/lib/store";
+import { fmtNum } from "@/lib/stats";
+import { getState, isBlank, keepBlank, removePlan, restorePlan, updateDay, updatePlan, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Circuit, PlanItem } from "@/lib/types";
@@ -42,6 +43,9 @@ export default function PlanScreen() {
   const owner = useStore((s) => (plan?.clientId ? s.clients.find((x) => x.id === plan.clientId) : undefined));
   // The exercise whose pictures are open.
   const [shown, setShown] = useState<string | null>(null);
+  // Compact: one line per exercise, and this is the one opened to be changed.
+  const compact = useStore((s) => s.settings.compactPlans) ?? false;
+  const [wide, setWide] = useState<string | null>(null);
   const [dayId, setDayId] = useState<string | null>(dayParam ?? null);
 
   // Opened with "New" and left as it was: it does not stay behind as an empty plan.
@@ -51,6 +55,17 @@ export default function PlanScreen() {
     keepBlank(id);
     if (p && untouched && !p.note && !p.from && DEFAULT_NAMES.includes(p.name) && p.days.length === 1 && p.days[0].items.length === 0 && !Object.values(getState().schedule).some((x) => x.planId === id)) removePlan(p.id);
   });
+
+  // An exercise just added opens by itself: its numbers are the next thing to set.
+  const ids = (plan?.days.find((d) => d.id === dayId) ?? plan?.days[0])?.items.map((i) => i.id);
+  const seen = useRef({ day: dayId, ids });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { day: dayId, ids };
+    if (before.day !== dayId || !ids || !before.ids || ids.length !== before.ids.length + 1) return;
+    setWide(ids.find((x) => !before.ids?.includes(x)) ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayId, ids?.join()]);
 
   if (!plan) {
     return (
@@ -123,7 +138,7 @@ export default function PlanScreen() {
       <FlatList
         className={meltFoot}
         data={day?.items ?? []}
-        extraData={shown}
+        extraData={`${shown}|${wide}|${compact}`}
         keyExtractor={(i) => i.id}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
@@ -170,6 +185,18 @@ export default function PlanScreen() {
             ) : null}
             </>
             )}
+            {day?.items.length ? (
+              <View className="mb-item flex-row items-center justify-between pr-margin">
+                <SectionTitle>{L("Esercizi", "Exercises")}</SectionTitle>
+                <View style={{ width: 172 }}>
+                  <SegmentedControl
+                    options={[{ label: L("Estesa", "Full"), value: "full" }, { label: L("Compatta", "Compact"), value: "compact" }]}
+                    value={compact ? "compact" : "full"}
+                    onChange={(v) => { setWide(null); updateSettings({ compactPlans: v === "compact" }); }}
+                  />
+                </View>
+              </View>
+            ) : null}
           </View>
         }
         ListEmptyComponent={
@@ -188,6 +215,7 @@ export default function PlanScreen() {
             changeItem(item.id, (i) => setTimed(i, time));
             toast.show({ message: time ? L("Ora si conta il tempo", "Counting time now") : L("Ora si contano le ripetizioni", "Counting reps now"), action: { label: L("Annulla", "Undo"), onPress: () => changeItem(item.id, () => item) } });
           };
+          const closed = compact && wide !== item.id;
           const canMoveUp = circuit ? (w?.at ?? 0) > 0 : (w?.block ?? 0) > 0;
           return (
           <View className={cn(strip(!circuit || Boolean(w?.first), !circuit || Boolean(w?.last)), "px-item py-item", (!circuit || w?.last) && "mb-inset")}>
@@ -229,6 +257,37 @@ export default function PlanScreen() {
               </View>
             ) : null}
             <View className={circuit && !w?.first ? "border-t-hairline border-border pt-stack" : ""}>
+            {closed ? (
+              <>
+                <View className="flex-row items-center">
+                  <Pressable accessible={false} focusable={false} onPress={() => setWide(item.id)} className="shrink justify-center" style={{ minHeight: 44 }}>
+                    <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={3}>{ex.name(item.exId)}</RNText>
+                  </Pressable>
+                  <MotionButton id={item.exId} name={ex.name(item.exId)} open={shown === item.id} onToggle={() => setShown(shown === item.id ? null : item.id)} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={L(`Modifica ${ex.name(item.exId)}`, `Edit ${ex.name(item.exId)}`)}
+                    accessibilityState={{ expanded: false }}
+                    onPress={() => setWide(item.id)}
+                    className="grow items-end justify-center"
+                    style={{ minWidth: 44, height: 44, paddingRight: 12 }}
+                  >
+                    <SymbolView {...symbolProps("chevron.down")} size={20} tintColor={c.mutedForeground} />
+                  </Pressable>
+                </View>
+                <Pressable accessible={false} focusable={false} onPress={() => setWide(item.id)}>
+                  <Text variant="caption">
+                    {[
+                      each ? showTarget(targetText(each)) : circuit ? `${repsText(item.reps) || "–"}${!timed && /^\d/.test(item.reps) ? ` ${L("ripetizioni", "reps")}` : ""}` : `${item.sets} × ${repsText(item.reps) || "–"}`,
+                      !each && item.weight ? `${fmtNum(item.weight)} kg` : "",
+                      item.side ? L("per lato", "per side") : "",
+                      !circuit && item.rest ? L(`pausa ${item.rest} s`, `rest ${item.rest} s`) : "",
+                    ].filter(Boolean).join(" · ")}
+                  </Text>
+                  {item.note ? <Text variant="caption" numberOfLines={2}>{item.note}</Text> : null}
+                </Pressable>
+              </>
+            ) : (
             <View className="flex-row items-center">
               <View className="flex-1 flex-row items-center">
                 <RNText className="shrink text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={3}>
@@ -256,10 +315,18 @@ export default function PlanScreen() {
                 <SymbolView {...symbolProps("xmark")} size={20} tintColor={c.mutedForeground} />
               </Pressable>
             </View>
-            {shown === item.id ? <View className="mb-item"><ExerciseMotion key={item.exId} id={item.exId} name={ex.name(item.exId)} size={260} /></View> : null}
-            <View className="mb-stack flex-row gap-stack">
+            )}
+            {shown === item.id ? <View className={closed ? "mt-item" : "mb-item"}><ExerciseMotion key={item.exId} id={item.exId} name={ex.name(item.exId)} size={260} /></View> : null}
+            {closed ? null : (
+            <>
+            <View className="mb-stack flex-row items-center gap-stack">
               <Chip label={L("Ripetizioni", "Reps")} selected={!timed} onPress={() => countIn(false)} />
               <Chip label={L("Tempo", "Time")} selected={timed} onPress={() => countIn(true)} />
+              {compact ? (
+                <Pressable accessibilityRole="button" onPress={() => setWide(null)} className="ml-auto items-center justify-center active:opacity-60" style={{ minHeight: 44, minWidth: 44 }}>
+                  <Text className="text-[15px] font-semibold text-primary">{L("Chiudi", "Close")}</Text>
+                </Pressable>
+              ) : null}
             </View>
             {/* All on one line from 360 px up: each field grows from the width its numbers need. */}
             <View className="flex-row flex-wrap items-end" style={{ gap: 6 }}>
@@ -310,6 +377,8 @@ export default function PlanScreen() {
               <Chip label={L("Per lato", "Per side")} selected={Boolean(item.side)} onPress={() => setItem(item.id, { side: item.side ? undefined : true })} />
             </View>
             <Input className="mt-stack" value={item.note ?? ""} onChangeText={(note) => setItem(item.id, { note: note || undefined })} placeholder={L("Nota per questo esercizio", "Note for this exercise")} />
+            </>
+            )}
             </View>
             {circuit && w?.last ? (
               <View className="mt-item">

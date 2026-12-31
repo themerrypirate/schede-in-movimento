@@ -148,6 +148,8 @@ export interface Settings {
   passOn: boolean;
   /** Appearance: follow the phone, or stay light or dark. Missing in older data means "auto". */
   theme?: "auto" | "light" | "dark";
+  /** Plans and routines show each exercise on one line, opened with a tap. */
+  compactPlans?: boolean;
   /** When the last backup file was saved, epoch ms. */
   lastBackupAt?: number;
 }
