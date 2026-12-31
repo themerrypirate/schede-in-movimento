@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { AppState as Phase } from "react-native";
 
-import { trainingOf } from "./circuits";
+import { circuitsOf, trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
 import { findExercise, startOf } from "./exercises";
 import { getLang, GONE, pick } from "./i18n";
@@ -10,7 +11,7 @@ import { circuitSamples, sampleData } from "./sample";
 import { isTimed, minutesLogged, minutesOf, repsText, tidyReps, timeText } from "./reps";
 import { setsAs, startingSets, targetText } from "./set-targets";
 import { lastSets } from "./stats";
-import { allKeys, readText, writeText } from "./storage";
+import { allKeys, readText, watchText, writeText } from "./storage";
 import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetTarget, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
@@ -185,11 +186,32 @@ export async function hydrate(): Promise<void> {
   ready = true;
   emit();
   persist();
+  watch();
   // Pictures whose photo or pass was removed (and not brought back with Undo) go now.
   // Not while a damaged copy exists: its pictures are the ones nothing points to.
   allKeys()
     .then((keys) => (keys.some((k) => k.startsWith(BROKEN)) ? undefined : sweepPhotos([...state.photos.map((p) => p.file), ...(state.pass ? [state.pass] : [])])))
     .catch(() => {});
+}
+
+let watching = false;
+function watch() {
+  if (watching) return;
+  watching = true;
+  // Closed right after a change: it is written at once, not a moment later.
+  Phase.addEventListener("change", (phase) => {
+    if (phase !== "active" && saveTimer) save();
+  });
+  watchText(KEY, (raw) => {
+    try {
+      const saved = JSON.parse(raw) as AppState;
+      if (!Array.isArray(saved?.plans) || !Array.isArray(saved.sessions)) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
+      state = adopt(saved);
+      emit();
+    } catch {}
+  });
 }
 
 /** The text of the damaged data set aside at launch. */
@@ -245,8 +267,15 @@ export function clearSample() {
 }
 
 // ---- plans
+/** Plans and clients made with "New" whose first screen is still open, and nothing was written there yet. */
+const blank = new Set<string>();
+export const isBlank = (id: string): boolean => blank.has(id);
+/** They were saved, or their screen was closed: from now on they stay. */
+export const keepBlank = (id: string): boolean => blank.delete(id);
+
 export function addPlan(name: string, routine = false, clientId?: string): Plan {
   const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now(), ...(routine ? { routine: true } : {}), ...(clientId ? { clientId } : {}) };
+  blank.add(plan.id);
   setState((s) => ({ ...s, plans: [plan, ...s.plans] }));
   return plan;
 }
@@ -265,6 +294,7 @@ export function restorePlan(plan: Plan) {
 
 /** Saves a finished workout as a routine: the same exercises, with the sets, reps and weight it was done with. */
 export function saveAsRoutine(session: Session, name: string): Plan {
+  const { circuits, marks } = circuitsOf(session.entries);
   const plan: Plan = {
     id: newId(),
     shareId: newId(),
@@ -274,12 +304,13 @@ export function saveAsRoutine(session: Session, name: string): Plan {
     days: [{
       id: newId(),
       name: "A",
-      items: session.entries.map((e) => {
+      ...(circuits.length ? { circuits } : {}),
+      items: session.entries.map((e, n) => {
         const done = e.sets.filter((x) => x.done);
         const first = done[0] ?? e.sets[0];
         const each = (done.length ? done : e.sets).map((x): SetTarget => ({ reps: x.m != null ? timeText(x.m) : String(x.r || 10), ...(x.w ? { weight: x.w } : {}) }));
         const differ = each.some((t) => t.reps !== each[0].reps || t.weight !== each[0].weight);
-        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? timeText(first.m) : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.side ? { side: true } : {}), ...(e.rest ? { rest: e.rest } : {}) };
+        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? timeText(first.m) : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.side ? { side: true } : {}), ...(e.rest && !marks[n] ? { rest: e.rest } : {}), ...(marks[n] ? { circuit: marks[n] } : {}), ...(e.planNote ? { note: e.planNote } : {}) };
       }),
     }],
   };
@@ -456,6 +487,7 @@ export function setPass(file: string | undefined) {
 // ---- clients
 export function addClient(name: string): Client {
   const client: Client = { id: newId(), name, sessions: [], lastReceived: 0, local: true };
+  blank.add(client.id);
   setState((s) => ({ ...s, clients: [...s.clients, client] }));
   return client;
 }

@@ -12,7 +12,7 @@ import { daysAgo, fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { useOnLeave } from "@/lib/leave";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume, some } from "@/lib/stats";
-import { addPlan, getState, removeClient, setState, updateClient, useStore } from "@/lib/store";
+import { addPlan, getState, isBlank, keepBlank, removeClient, setState, updateClient, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
 
 export default function ClientScreen() {
@@ -29,7 +29,9 @@ export default function ClientScreen() {
   useOnLeave(() => {
     const s = getState();
     const x = s.clients.find((y) => y.id === id);
-    if (x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !s.plans.some((p) => p.clientId === id)) removeClient(id);
+    const untouched = isBlank(id);
+    keepBlank(id);
+    if (untouched && x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !s.plans.some((p) => p.clientId === id)) removeClient(id);
   });
   if (!client) {
     return (

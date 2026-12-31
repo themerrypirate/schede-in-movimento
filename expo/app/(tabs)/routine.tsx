@@ -5,6 +5,7 @@ import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/ExerciseFilter";
 import { BigButton, glass, Group, IconButton, Panel, Row, ScreenTitle, strip, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
+import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { exerciseName, startLabel } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
@@ -23,6 +24,8 @@ type Item =
 
 /** Three parts: the routines saved one at a time, the structured plans, and the exercise library. */
 export default function RoutineScreen() {
+  // Tabs stay open for days: "today" must follow the clock.
+  useNow("hour");
   const L = useL();
   const lang = useLang();
   const pad = useTabInsets();

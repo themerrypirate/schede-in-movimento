@@ -80,6 +80,26 @@ export function trainingOf(day: PlanDay): { item: PlanItem; sets: number; rest?:
   );
 }
 
+/** The circuits a workout was done with, and which one each exercise belongs to: the way back from `trainingOf`. */
+export function circuitsOf(entries: SessionEntry[]): { circuits: Circuit[]; marks: (string | undefined)[] } {
+  const circuits: Circuit[] = [];
+  const marks: (string | undefined)[] = entries.map(() => undefined);
+  for (let from = 0; from < entries.length; ) {
+    const id = entries[from].circuit;
+    let to = from + 1;
+    while (id && to < entries.length && entries[to].circuit === id) to++;
+    // Left with one exercise, it is no longer a round.
+    if (id && to - from > 1 && !circuits.some((c) => c.id === id)) {
+      const group = entries.slice(from, to);
+      const rest = group[group.length - 1].rest;
+      circuits.push({ id, rounds: Math.max(1, ...group.map((e) => e.sets.filter((x) => x.done).length)), ...(rest ? { rest } : {}) });
+      marks.fill(id, from, to);
+    }
+    from = to;
+  }
+  return { circuits, marks };
+}
+
 /**
  * The set to do now in a running workout: the next one of the exercise (or circuit) already begun, the furthest on
  * when several are; else the first of one not begun. A circuit goes round by round. Nothing when all are done.

@@ -9,6 +9,14 @@ export function readIncomingHash(): string | null {
   return code;
 }
 
+/** A shared link opened in a tab where the app is already open changes only the part after `#`. */
+export function onIncomingHash(run: (code: string) => void): void {
+  window.addEventListener("hashchange", () => {
+    const code = readIncomingHash();
+    if (code) run(code);
+  });
+}
+
 /** What iPhone's "Add to Home Screen" reads: the icon, the name and full-screen mode. */
 export function installHomeScreenTags(): void {
   const base = (process.env.EXPO_BASE_URL ?? "").replace(/\/$/, "");

@@ -14,7 +14,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { RestAlert } from "../components/app/RestAlert";
 import { Ground } from "../components/app/Backdrop";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
-import { isEmbeddedWeb, LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
+import { LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
 import { LovablePreviewTextSelection } from "../components/lovable-preview-text-selection";
 import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
 import { platformStackOptions } from "../components/native/stackOptions";
@@ -22,7 +22,7 @@ import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { useL } from "../lib/i18n";
-import { installHomeScreenTags, readIncomingHash } from "../lib/share/incoming";
+import { installHomeScreenTags, onIncomingHash, readIncomingHash } from "../lib/share/incoming";
 import { installOffline } from "../lib/offline";
 import { setPending } from "../lib/share/pending";
 import { hydrate, useBlocked, useReady, useStore } from "../lib/store";
@@ -36,32 +36,8 @@ declare const document: {
 
 const userInterfaceStyle = Constants.expoConfig?.userInterfaceStyle ?? "light";
 
-// A screen opened directly by a reload gets the home screen under it, so back works.
-// Resolved from existing routes: an anchor naming a missing route throws on launch.
-const homeRoutes =
-  __DEV__ && isEmbeddedWeb
-    ? require.context("./", true, /^\.\/(?:(?:\([^/]+\)\/)?index|\([^/]+\)\/_layout)\.[jt]sx?$/)
-    : null;
-
-/** Returns the route name of the app's home screen, or undefined when there is no single one. */
-function findHomeRoute(routeFiles: string[]): string | undefined {
-  const groups = routeFiles
-    .filter((file) => /\/index\.[jt]sx?$/.test(file))
-    .map((file) => /^\.\/(\([^/]+\))\//.exec(file)?.[1]);
-  if (groups.includes(undefined)) return "index";
-  if (groups.length !== 1) return undefined;
-  // A group without its own _layout names its home route "(group)/index".
-  const group = groups[0];
-  // Expo Router splits an array group such as "(home,search)" into routes named per member.
-  if (group?.includes(",")) return undefined;
-  return routeFiles.some((file) => file.startsWith(`./${group}/_layout.`)) ? group : `${group}/index`;
-}
-
-export const unstable_settings = {
-  get anchor() {
-    return homeRoutes ? findHomeRoute(homeRoutes.keys()) : undefined;
-  },
-};
+// A screen opened directly by a reload, as phones do with a tab left aside, gets Home under it, so back works.
+export const unstable_settings = { anchor: "(tabs)" };
 
 export default function RootLayout() {
   const scheme = useAppColorScheme();
@@ -82,11 +58,13 @@ export default function RootLayout() {
   useEffect(() => {
     if (!shown) return;
     // The browser version: a shared link carries its data after "#".
-    const code = readIncomingHash();
-    if (code) {
+    const open = (code: string) => {
       setPending(code);
       router.push("/import");
-    }
+    };
+    const code = readIncomingHash();
+    if (code) open(code);
+    onIncomingHash(open);
   }, [shown]);
 
   const theme = useStore((s) => s.settings.theme) ?? "auto";

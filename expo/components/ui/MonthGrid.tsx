@@ -19,6 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { tick } from "@/lib/haptics";
+import { getLang, type Lang, useL, useLang } from "@/lib/i18n";
 import { tempo, useReduceMotion } from "@/lib/motion";
 import { symbolProps } from "@/lib/symbols";
 import { space, useAppColorScheme, useThemeColors } from "@/lib/theme";
@@ -110,12 +111,15 @@ export function deviceFirstWeekday(): number {
   return region ? regionFirstWeekday(region) : 1;
 }
 
-let formatters: { day: Intl.DateTimeFormat; month: Intl.DateTimeFormat; weekday: Intl.DateTimeFormat } | null = null;
+let formatters: { lang: Lang; day: Intl.DateTimeFormat; month: Intl.DateTimeFormat; weekday: Intl.DateTimeFormat } | null = null;
 function format() {
-  formatters ??= {
-    day: new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }),
-    month: new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }),
-    weekday: new Intl.DateTimeFormat(undefined, { weekday: "narrow" }),
+  // The app's language, which can differ from the device's.
+  const lang = getLang();
+  if (formatters?.lang !== lang) formatters = {
+    lang,
+    day: new Intl.DateTimeFormat(lang, { weekday: "long", month: "long", day: "numeric" }),
+    month: new Intl.DateTimeFormat(lang, { month: "long", year: "numeric" }),
+    weekday: new Intl.DateTimeFormat(lang, { weekday: "narrow" }),
   };
   return formatters;
 }
@@ -156,6 +160,8 @@ export function MonthGrid({
   allowFuture = false,
   ref,
 }: MonthGridProps) {
+  const L = useL();
+  const lang = useLang();
   const c = useThemeColors();
   const color = tint ?? c.primary;
   const reduceMotion = useReduceMotion();
@@ -181,7 +187,8 @@ export function MonthGrid({
 
   const weekdays = useMemo(
     () => Array.from({ length: 7 }, (_, i) => format().weekday.format(new Date(2026, 0, 4 + ((first + i) % 7)))),
-    [first],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [first, lang],
   );
 
   const settle = (next: number) => {
@@ -228,10 +235,10 @@ export function MonthGrid({
             ))}
           </Animated.View>
         </View>
-        <Arrow symbol="chevron.left" label="Previous month" disabled={page === 0} onPress={() => go(page - 1)} />
+        <Arrow symbol="chevron.left" label={L("Mese precedente", "Previous month")} disabled={page === 0} onPress={() => go(page - 1)} />
         <Arrow
           symbol="chevron.right"
-          label="Next month"
+          label={L("Mese successivo", "Next month")}
           disabled={page === months.length - 1}
           onPress={() => go(page + 1)}
         />
@@ -459,7 +466,7 @@ const Day = memo(function Day({ dayKey: key, day, label, mark, isToday, isSelect
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", paddingLeft: space.margin, paddingRight: space.margin - 10, height: 44 },
   titleWindow: { flex: 1, height: TITLE, overflow: "hidden" },
-  title: { height: TITLE, fontSize: 20, lineHeight: TITLE, fontWeight: "600", textTransform: "capitalize" },
+  title: { height: TITLE, fontSize: 18, lineHeight: TITLE, fontWeight: "600", textTransform: "capitalize" },
   arrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   weekdays: { flexDirection: "row", paddingHorizontal: space.margin, paddingTop: space.stack, paddingBottom: space.inline },
   weekday: { flex: 1, textAlign: "center", fontSize: 13, lineHeight: 18, fontWeight: "600" },
