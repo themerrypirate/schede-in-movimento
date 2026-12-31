@@ -64,8 +64,22 @@
 .flame-mark {
   filter: drop-shadow(0 0 14px rgba(255, 122, 20, 0.5));
 }
+.flame-blaze {
+  filter: drop-shadow(0 0 16px rgba(255, 140, 20, 0.7));
+}
 .flame-ring {
   box-shadow: 0 0 20px -2px rgba(255, 122, 20, 0.45);
+}
+
+/* The one word that ends a workout, in the colours of the flame; on light from its darker half, to be read. */
+:root .flame-text {
+  color: transparent;
+  background-image: linear-gradient(180deg, #ff9416 5%, #e85a06 60%, #ad4500 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.dark:root .flame-text {
+  background-image: linear-gradient(180deg, #ffb52e 10%, #ff9416 50%, #fb6a0c 95%);
 }
 
 /* The large titles are steel: a shade from top to bottom, dark on light and light on dark. */
