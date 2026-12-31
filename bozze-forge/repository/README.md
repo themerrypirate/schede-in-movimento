@@ -7,6 +7,12 @@
 <p align="center"><b><a href="#install">Download for Android</a></b> · <b><a href="#install">Open on iPhone</a></b></p>
 
 <p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https%3A%2F%2Fgithub.com%2Fthemerrypirate%2Fforge"><img src="docs/badge-obtainium.png" height="48" alt="Get it on Obtainium"></a>
+  &nbsp;
+  <a href="#automatic-updates-with-fonte"><img src="docs/badge-fonte.png" height="48" alt="Get it with Fonte"></a>
+</p>
+
+<p align="center">
   <img src="docs/home.png" width="24%" alt="Home">
   <img src="docs/session.png" width="24%" alt="A running workout">
   <img src="docs/progress.png" width="24%" alt="Muscle map">
@@ -45,6 +51,18 @@ No account, no ads, no paid features. Your data stays on your device, and a back
 
 - **Android:** download the APK from [Releases](../../releases) and open it.
 - **iPhone:** open the web app in Safari, then Share → Add to Home Screen. Open it once online and it works offline.
+
+### Automatic updates with Obtainium
+
+With [Obtainium](https://github.com/ImranR98/Obtainium/releases) installed, tap its button at the top of this page and confirm. It installs Forge and tells you when there is a new version.
+
+### Automatic updates with Fonte
+
+[Fonte](https://github.com/Turtlecute33/Fonte/releases) needs Android 15 or later. Open this page in your phone's browser, tap **Share** and choose **Fonte**. You can also paste this link into Fonte:
+
+```text
+https://github.com/themerrypirate/forge
+```
 
 ## Development
 
