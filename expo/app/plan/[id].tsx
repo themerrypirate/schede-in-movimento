@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -22,7 +22,7 @@ import { useOnLeave } from "@/lib/leave";
 import { isTimed } from "@/lib/reps";
 import { setTarget, setTimed, targetsOf, unify, vary } from "@/lib/set-targets";
 import { sharePlan } from "@/lib/share/actions";
-import { getState, removePlan, restorePlan, updateDay, updatePlan, useStore } from "@/lib/store";
+import { getState, isBlank, keepBlank, removePlan, restorePlan, updateDay, updatePlan, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Circuit, PlanItem } from "@/lib/types";
@@ -45,10 +45,11 @@ export default function PlanScreen() {
   const [dayId, setDayId] = useState<string | null>(dayParam ?? null);
 
   // Opened with "New" and left as it was: it does not stay behind as an empty plan.
-  const kept = useRef(false);
   useOnLeave(() => {
     const p = getState().plans.find((x) => x.id === id);
-    if (p && !kept.current && !p.note && !p.from && DEFAULT_NAMES.includes(p.name) && p.days.length === 1 && p.days[0].items.length === 0) removePlan(p.id);
+    const untouched = isBlank(id);
+    keepBlank(id);
+    if (p && untouched && !p.note && !p.from && DEFAULT_NAMES.includes(p.name) && p.days.length === 1 && p.days[0].items.length === 0 && !Object.values(getState().schedule).some((x) => x.planId === id)) removePlan(p.id);
   });
 
   if (!plan) {
@@ -76,7 +77,7 @@ export default function PlanScreen() {
   };
   // Every change is already kept: this says so and leaves. Workouts start from Home.
   const save = () => {
-    kept.current = true;
+    keepBlank(plan.id);
     if (router.canGoBack()) router.back();
     else router.replace("/routine");
     toast.show({ message: routine ? L("Routine salvata", "Routine saved") : L("Scheda salvata", "Plan saved") });
@@ -96,7 +97,10 @@ export default function PlanScreen() {
     updateDay(plan.id, day.id, (d) => ({ ...d, circuits: d.circuits?.map((x) => (x.id === cid ? { ...x, ...patch } : x)) }));
   const pick = (circuit?: string) => router.push(`/exercise-picker?mode=plan&planId=${plan.id}&dayId=${day.id}${circuit ? `&circuit=${circuit}` : ""}`);
   const addDay = () => {
-    const nd = { id: newId(), name: String.fromCharCode(65 + (plan.days.length % 26)), items: [] };
+    // The first letter not taken: with A deleted, a second B would look the same.
+    const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+    const name = letters.find((x) => !plan.days.some((d) => d.name.trim() === x)) ?? "A";
+    const nd = { id: newId(), name, items: [] };
     updatePlan(plan.id, (p) => ({ ...p, days: [...p.days, nd] }));
     setDayId(nd.id);
   };
@@ -227,7 +231,7 @@ export default function PlanScreen() {
             <View className={circuit && !w?.first ? "border-t-hairline border-border pt-stack" : ""}>
             <View className="flex-row items-center">
               <View className="flex-1 flex-row items-center">
-                <RNText className="shrink text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={2}>
+                <RNText className="shrink text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }} numberOfLines={3}>
                   {ex.name(item.exId)}
                 </RNText>
                 <MotionButton id={item.exId} name={ex.name(item.exId)} open={shown === item.id} onToggle={() => setShown(shown === item.id ? null : item.id)} />

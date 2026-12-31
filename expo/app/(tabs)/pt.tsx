@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { FlatList, View } from "react-native";
 
 import { BigButton, IconButton, Row, ScreenTitle, SectionTitle, strip, useTabInsets } from "@/components/app/ui";
+import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { daysAgo, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
@@ -10,6 +11,8 @@ import { addClient, useStore } from "@/lib/store";
 
 /** The trainer's side: the people they coach. A client opens to the plans written for them and what they sent back. */
 export default function PtScreen() {
+  // Tabs stay open for days: "today" must follow the clock.
+  useNow("hour");
   const L = useL();
   const lang = useLang();
   const pad = useTabInsets();

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { addToCircuit, blocksOf, changeSets, dissolve, moveBlockUp, moveItemUp, nextSet, tidy, trainingOf, withoutEntry } from "./circuits";
+import { addToCircuit, blocksOf, changeSets, circuitsOf, dissolve, moveBlockUp, moveItemUp, nextSet, tidy, trainingOf, withoutEntry } from "./circuits";
 import { decodePayload, encodePayload } from "./share/codec";
 import { importPlan, planToPayload } from "./share/merge";
 import type { AppState, Plan, PlanDay, PlanItem, SessionEntry } from "./types";
@@ -97,4 +97,13 @@ test("without the exercise that closed the round, the pause passes to the one be
   expect(withoutEntry(e, 1).map((x) => x.rest)).toEqual([90, 60, 30]);
   expect(withoutEntry(e, 3).map((x) => x.rest)).toEqual([90, 0, 60]);
   expect(withoutEntry([entry("b", "z", 0), entry("c", "z", 60)], 0).map((x) => x.rest)).toEqual([60]);
+});
+
+test("a workout done as a circuit gives the circuit back, with the rounds done", () => {
+  const done = (n: number) => Array.from({ length: 3 }, (_, i) => ({ w: 0, r: 10, done: i < n }));
+  const e = (exId: string, n: number, circuit?: string, rest?: number) => ({ exId, exName: exId, sets: done(n), circuit, rest });
+  expect(circuitsOf([e("a", 3), e("b", 2, "c1", 0), e("c", 3, "c1", 75), e("d", 1, "c2", 60)])).toEqual({
+    circuits: [{ id: "c1", rounds: 3, rest: 75 }],
+    marks: [undefined, "c1", "c1", undefined],
+  });
 });

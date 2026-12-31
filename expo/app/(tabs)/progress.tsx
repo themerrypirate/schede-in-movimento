@@ -11,6 +11,7 @@ import { Totals } from "@/components/app/Totals";
 import { cn } from "@/lib/utils";
 import { BigButton, Disclosure, Figure, glassFill, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
+import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
 import { fmtDate, GROUP_NAMES, MEASURE_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
@@ -24,6 +25,8 @@ const PERIODS = ["30", "90", "180", "365"] as const;
 const RADAR_ORDER: MuscleGroup[] = ["chest", "shoulders", "arms", "core", "legs", "back"];
 
 export default function ProgressScreen() {
+  // Tabs stay open for days: "today" must follow the clock.
+  const hour = useNow("hour").getTime();
   const L = useL();
   const lang = useLang();
   const pad = useTabInsets();
@@ -41,7 +44,7 @@ export default function ProgressScreen() {
   const others = latest ? MEASURE_KEYS.filter((k) => k !== "weight" && latest[k] != null) : [];
   const weights = measures.filter((m) => m.weight != null).map((m) => ({ x: m.date, y: m.weight as number })).reverse();
   const weightDelta = weights.length > 1 ? Math.round((weights[weights.length - 1].y - weights[0].y) * 10) / 10 : 0;
-  const load = useMemo(() => muscleLoad(sessions, Date.now() - days * DAY, ex.find), [sessions, ex, days]);
+  const load = useMemo(() => muscleLoad(sessions, hour - days * DAY, ex.find), [sessions, ex, days, hour]);
   const shares = groupShares(load);
   const total = Object.values(load).reduce((a, b) => a + b, 0);
   const round = (n: number) => fmtNum(Math.round(n * 10) / 10);

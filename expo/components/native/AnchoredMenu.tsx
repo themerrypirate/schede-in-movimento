@@ -2,6 +2,7 @@ import { type SFSymbol, SymbolView } from "expo-symbols";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
+import { useL } from "@/lib/i18n";
 import { symbolProps } from "@/lib/symbols";
 import { radius, space, useThemeColors } from "@/lib/theme";
 
@@ -24,6 +25,7 @@ export interface AnchoredMenuProps {
  * menu (AnchoredMenu.android.tsx); this is Quick view's stand-in.
  */
 export function AnchoredMenu({ open, onClose, items }: AnchoredMenuProps) {
+  const L = useL();
   const c = useThemeColors();
   const window = useWindowDimensions();
   const anchor = useRef<ComponentRef<typeof View>>(null);
@@ -38,7 +40,7 @@ export function AnchoredMenu({ open, onClose, items }: AnchoredMenuProps) {
   return (
     <View ref={anchor} pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Modal transparent visible={open && frame !== null} onRequestClose={onClose}>
-        <Pressable accessibilityLabel="Close menu" onPress={onClose} style={StyleSheet.absoluteFill} />
+        <Pressable accessibilityLabel={L("Chiudi il menu", "Close menu")} onPress={onClose} style={StyleSheet.absoluteFill} />
         {frame ? (
           <View
             style={[

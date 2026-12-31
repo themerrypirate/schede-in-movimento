@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { showTarget } from "./set-targets";
-import { dayKey, fieldNum, fmtDelta, fmtNum, groupShares, muscleLoad, nextPlannedDay, parseNum, plannedFor, restDay, setDecimalComma, some, startOfDay, trainedDays } from "./stats";
+import { dayKey, fieldNum, fmtDelta, fmtNum, groupShares, muscleLoad, nextPlannedDay, parseNum, plannedFor, restDay, setDecimalComma, some, startOfDay, trainedDays, weeklyVolume } from "./stats";
 import type { Plan } from "./types";
 import type { Session } from "./types";
 
@@ -90,4 +90,10 @@ test("numbers follow the language, and fields keep quarter kilos", () => {
   setDecimalComma(false);
   expect([fmtNum(61.25), fmtNum(14588), fmtNum(1234567)]).toEqual(["61.25", "14,588", "1,234,567"]);
   expect([some(1, "giorno", "giorni"), some(0, "giorno", "giorni")]).toEqual(["1 giorno", "0 giorni"]);
+});
+
+test("every week of the volume line starts on a Monday, also across a clock change", () => {
+  const weeks = weeklyVolume([], 30, new Date(2026, 4, 6).getTime());
+  expect(weeks).toHaveLength(30);
+  expect(weeks.every((w) => new Date(w.x).getDay() === 1 && new Date(w.x).getHours() === 0)).toBe(true);
 });

@@ -7,6 +7,7 @@ import { LiveTime } from "@/components/native";
 import { EmberMark, FlameFill, FlameMark } from "@/components/app/Flame";
 import { TrainingGrid } from "@/components/app/TrainingGrid";
 import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { fmtDate, fmtDayShort, fmtDayTitle, useL, useLang } from "@/lib/i18n";
@@ -38,6 +39,8 @@ function DayCard({ title, detail, hint, calm, done, onPress, children }: { title
 }
 
 export default function HomeScreen() {
+  // Tabs stay open for days: "today" must follow the clock.
+  useNow("hour");
   const L = useL();
   const lang = useLang();
   const c = useThemeColors();

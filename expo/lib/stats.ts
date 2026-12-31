@@ -141,8 +141,13 @@ export function parseNum(text: string): number {
 
 /** Total kg lifted per week for the last `weeks` weeks, oldest first; a week off is zero. */
 export function weeklyVolume(sessions: Session[], weeks: number, now: number): { x: number; y: number }[] {
-  const first = startOfWeek(now) - (weeks - 1) * 7 * DAY;
-  const out = Array.from({ length: weeks }, (_, i) => ({ x: first + i * 7 * DAY, y: 0 }));
+  // By calendar days: a clock change in between makes a week an hour longer or shorter.
+  const out = Array.from({ length: weeks }, (_, i) => {
+    const d = new Date(startOfWeek(now));
+    d.setDate(d.getDate() - (weeks - 1 - i) * 7);
+    return { x: d.getTime(), y: 0 };
+  });
+  const first = out[0].x;
   for (const s of sessions) {
     if (!s.end || s.start < first) continue;
     const i = Math.min(weeks - 1, Math.floor((startOfWeek(s.start) - first) / (7 * DAY) + 0.5));

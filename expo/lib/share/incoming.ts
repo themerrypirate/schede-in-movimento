@@ -2,6 +2,7 @@
 export function readIncomingHash(): string | null {
   return null;
 }
+export function onIncomingHash(_run: (code: string) => void): void {}
 export function installHomeScreenTags(): void {}
 export function isAndroidBrowser(): boolean {
   return false;
