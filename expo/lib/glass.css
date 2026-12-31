@@ -19,13 +19,64 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.28);
 }
 
-/* The accent button: tinted glass, lit from above, with its own colour in the shadow. */
-.glass-tint {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.08) 100%);
-  box-shadow:
-    0 10px 22px -8px rgb(var(--primary) / 0.55),
-    inset 0 1px 1px rgba(255, 255, 255, 0.45),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+/* The edge of a pane: lit from the top left, hot at the bottom right, like the anvil of the icon. */
+.glass {
+  position: relative;
+}
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, #fff 0%, rgba(255, 255, 255, 0.5) 28%, transparent 45%, rgb(255, 122, 20) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.dark .glass::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 28%, transparent 45%, rgb(255, 122, 20) 100%);
+}
+/* The pane of the day's workout: the heat of its button lights it from below. */
+.glass-hot {
+  background-image: radial-gradient(120% 90% at 85% 110%, rgba(255, 122, 20, 0.3), transparent 70%), linear-gradient(150deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.15) 50%) !important;
+}
+.dark .glass-hot {
+  background-image: radial-gradient(120% 90% at 85% 110%, rgba(255, 122, 20, 0.36), transparent 70%), linear-gradient(150deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02) 50%) !important;
+}
+
+/* The same on a day off: only what the embers give. */
+.glass-warm {
+  background-image: radial-gradient(70% 80% at 92% 45%, rgba(255, 122, 20, 0.16), transparent 75%), linear-gradient(150deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.15) 50%) !important;
+}
+.dark .glass-warm {
+  background-image: radial-gradient(70% 80% at 92% 45%, rgba(255, 122, 20, 0.2), transparent 75%), linear-gradient(150deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02) 50%) !important;
+}
+
+/* What is lit (components/app/Flame.tsx) throws its own colour around. */
+.flame-glow {
+  box-shadow: 0 12px 26px -8px rgba(255, 122, 20, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+.flame-spark {
+  box-shadow: 0 0 12px -2px rgba(255, 122, 20, 0.55);
+}
+.flame-mark {
+  filter: drop-shadow(0 0 14px rgba(255, 122, 20, 0.5));
+}
+.flame-ring {
+  box-shadow: 0 0 20px -2px rgba(255, 122, 20, 0.45);
+}
+
+/* The large titles are steel: a shade from top to bottom, dark on light and light on dark. */
+:root .steel {
+  color: transparent;
+  background-image: linear-gradient(180deg, #4a5468 5%, #262c38 55%, #12151b 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.dark:root .steel {
+  background-image: linear-gradient(180deg, #fff 15%, #e9edf8 50%, #aab6d2 95%);
 }
 
 /* Quiet fills (chips, grey buttons, empty squares) become a lighter pane set into the glass instead of a flat grey;

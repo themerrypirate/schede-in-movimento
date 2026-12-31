@@ -1,5 +1,5 @@
 import { targetsOf } from "./set-targets";
-import type { Circuit, PlanDay, PlanItem, SetTarget } from "./types";
+import type { Circuit, PlanDay, PlanItem, SessionEntry, SetTarget } from "./types";
 
 /** A stretch of a day: one exercise on its own, or the exercises of a circuit, done one after the other for `rounds`. */
 export interface Block { circuit?: Circuit; items: PlanItem[] }
@@ -78,4 +78,29 @@ export function trainingOf(day: PlanDay): { item: PlanItem; sets: number; rest?:
         : { item, sets, rest: item.rest, each };
     }),
   );
+}
+
+/**
+ * The set to do now in a running workout: the next one of the exercise (or circuit) already begun, the furthest on
+ * when several are; else the first of one not begun. A circuit goes round by round. Nothing when all are done.
+ */
+export function nextSet(entries: SessionEntry[]): { entry: number; set: number } | undefined {
+  let begun: { entry: number; set: number } | undefined;
+  let fresh: { entry: number; set: number } | undefined;
+  for (let from = 0; from < entries.length; ) {
+    let to = from + 1;
+    while (entries[from].circuit && entries[to]?.circuit === entries[from].circuit) to++;
+    const block = entries.slice(from, to);
+    const order = Array.from({ length: Math.max(...block.map((e) => e.sets.length)) }, (_, set) =>
+      block.flatMap((e, n) => (e.sets[set] ? [{ entry: from + n, set, done: e.sets[set].done }] : [])),
+    ).flat();
+    const open = order.find((x) => !x.done);
+    if (open) {
+      const at = { entry: open.entry, set: open.set };
+      if (order.some((x) => x.done)) begun = at;
+      else fresh ??= at;
+    }
+    from = to;
+  }
+  return begun ?? fresh;
 }

@@ -5,22 +5,24 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, Vi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
+import { FlameFill } from "@/components/app/Flame";
 import { SetFields } from "@/components/app/SetFields";
 import { BigButton, Figure, glass, meltFoot, Panel, strip } from "@/components/app/ui";
 import { cn } from "@/lib/utils";
 import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
-import { useToast } from "@/components/ui/Toast";
+import { useToast, useToastClearance } from "@/components/ui/Toast";
 import { readyChime } from "@/lib/chime";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
 import { readable, useNarrow } from "@/lib/layout";
+import { nextSet } from "@/lib/circuits";
 import { setsAs } from "@/lib/set-targets";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText } from "@/lib/stats";
 import { discardActive, finishActive, getState, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
-import { display, space, useThemeColors } from "@/lib/theme";
+import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 import type { SessionEntry, SetLog } from "@/lib/types";
 
 export default function SessionScreen() {
@@ -37,6 +39,9 @@ export default function SessionScreen() {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   // The one exercise whose picture is open.
   const [shown, setShown] = useState<string | null>(null);
+
+  // What is pinned at the foot: the finish button, with the rest box above it while there is one.
+  useToastClearance(space.item * 2 + 52 + (restOn && restUntil !== null ? 56 + space.item : 0));
 
   if (!active) {
     return (
@@ -83,6 +88,7 @@ export default function SessionScreen() {
     toast.show({ message: L("Allenamento annullato", "Workout discarded"), action: { label: L("Ripristina", "Restore"), onPress: () => setState((s) => ({ ...s, active: saved })) } });
   };
 
+  const up = nextSet(active.entries);
   const resting = restOn && restUntil !== null && restUntil > Date.now();
   const rested = restOn && restUntil !== null && !resting;
 
@@ -100,7 +106,7 @@ export default function SessionScreen() {
         ListHeaderComponent={
           <View className="mb-inset">
             <View className="px-margin">
-            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
+            <RNText className="steel text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
               {active.title || L("Allenamento libero", "Free workout")}
             </RNText>
             <View className="mb-item flex-row items-baseline gap-inset">
@@ -168,6 +174,9 @@ export default function SessionScreen() {
               {shown === entry.exId ? <View className="mb-item"><ExerciseMotion key={entry.exId} id={entry.exId} name={entry.exName} size={260} /></View> : null}
               {entry.sets.map((set, j) => (
                 <View key={j} className="mb-stack flex-row items-center gap-stack">
+                  {up?.entry === i && up.set === j ? (
+                    <View pointerEvents="none" className="flame-ring border-primary bg-primary/10" style={{ position: "absolute", top: -3, bottom: -3, left: -7, right: -5, borderWidth: 1.5, borderRadius: 15 }} />
+                  ) : null}
                   <View style={{ width: 20 }}>
                     <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
                   </View>
@@ -178,10 +187,11 @@ export default function SessionScreen() {
                     accessibilityState={{ checked: set.done }}
                     accessibilityLabel={inCircuit ? L(`${entry.exName}, giro ${j + 1} fatto`, `${entry.exName}, round ${j + 1} done`) : L(`Serie ${j + 1} fatta`, `Set ${j + 1} done`)}
                     onPress={() => toggle(i, j)}
-                    className={set.done ? "items-center justify-center rounded-control bg-primary active:opacity-80" : "items-center justify-center rounded-control bg-secondary active:opacity-70"}
+                    className={set.done ? "items-center justify-center rounded-control flame-spark active:opacity-80" : "items-center justify-center rounded-control bg-secondary active:opacity-70"}
                     style={{ width: 52, height: 44 }}
                   >
-                    <SymbolView {...symbolProps("checkmark")} size={24} tintColor={set.done ? c.primaryForeground : c.mutedForeground} />
+                    {set.done ? <FlameFill radius={12} /> : null}
+                    <SymbolView {...symbolProps("checkmark")} size={24} tintColor={set.done ? onFlame : c.mutedForeground} />
                   </Pressable>
                 </View>
               ))}
@@ -246,8 +256,9 @@ export default function SessionScreen() {
             </View>
           ) : null}
           {rested ? (
-            <Pressable accessibilityRole="button" accessibilityHint={L("Chiude l'avviso", "Closes the notice")} onPress={() => setRest(null)} className="items-center justify-center rounded-control bg-primary active:opacity-80" style={{ minHeight: 56 }}>
-              <RNText accessibilityLiveRegion="assertive" className="uppercase text-primary-foreground" style={{ fontFamily: display.bold, fontSize: 26, lineHeight: 32 }}>{L("Recupero finito", "Rest is over")}</RNText>
+            <Pressable accessibilityRole="button" accessibilityHint={L("Chiude l'avviso", "Closes the notice")} onPress={() => setRest(null)} className="items-center justify-center rounded-control flame-glow active:opacity-80" style={{ minHeight: 56 }}>
+              <FlameFill radius={12} />
+              <RNText accessibilityLiveRegion="assertive" className="uppercase" style={{ color: onFlame, fontFamily: display.bold, fontSize: 26, lineHeight: 32 }}>{L("Recupero finito", "Rest is over")}</RNText>
             </Pressable>
           ) : null}
           <BigButton tone={rested ? "quiet" : "primary"} label={L("Termina allenamento", "Finish workout")} onPress={finish} />
