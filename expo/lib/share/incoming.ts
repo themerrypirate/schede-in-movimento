@@ -1,3 +1,5 @@
+import { PUBLISHED_SITE } from "../config";
+
 /** Phones get links through app/+native-intent.tsx; only the browser version reads the address bar. */
 export function readIncomingHash(): string | null {
   return null;
@@ -11,7 +13,7 @@ export function isIphoneBrowser(): boolean {
   return false;
 }
 export function openInApp(_url: string): void {}
-/** The browser version's own address; phones have none. */
+/** A phone has no address of its own: links use the published browser version, which opens on any phone. */
 export function currentSiteBase(): string | null {
-  return null;
+  return PUBLISHED_SITE;
 }

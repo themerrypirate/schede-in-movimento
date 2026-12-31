@@ -1,4 +1,5 @@
 import { isPlaceholderBase, MAX_LINK_LENGTH, SHARE_FILE_EXT } from "../config";
+import { IMPORTED } from "../other-apps";
 import { getState, updateSettings } from "../store";
 import type { Plan } from "../types";
 import { buildLink, encodePayload } from "./codec";
@@ -35,6 +36,12 @@ export async function sharePlan(plan: Plan, L: (it: string, en: string) => strin
 export function pendingReportCount(): number {
   const s = getState();
   return buildReport(s, s.settings.lastSentAt, Date.now()).s.length;
+}
+
+/** Since when nothing was sent: the last send, or the first workout done here (examples and other apps' workouts say nothing about it). */
+export function waitingSince(now: number): number {
+  const { settings, sessions } = getState();
+  return settings.lastSentAt || sessions.reduce((a, s) => (s.end && !s.sample && !s.id.startsWith(IMPORTED) ? Math.min(a, s.start) : a), now);
 }
 
 /** Sends the workouts done since the last send, then remembers when; `undo` puts the mark back. */

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { AppState as Phase } from "react-native";
 
-import { circuitsOf, trainingOf } from "./circuits";
+import { circuitsOf, trainingOf, withoutEntry } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
 import { findExercise, startOf } from "./exercises";
 import { getLang, GONE, pick } from "./i18n";
@@ -9,8 +9,8 @@ import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
 import { isTimed, minutesLogged, minutesOf, repsText, tidyReps, timeText } from "./reps";
-import { setsAs, startingSets, targetText } from "./set-targets";
-import { lastSets } from "./stats";
+import { asksSame, sameTarget, setsAs, startingSets, targetText } from "./set-targets";
+import { lastEntry, lastSets } from "./stats";
 import { allKeys, readText, watchText, writeText } from "./storage";
 import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetTarget, Settings, Slot } from "./types";
 
@@ -352,19 +352,28 @@ function nameOf(exId: string, lang: "it" | "en"): string {
   return e?.name ?? (lang === "it" ? e?.it : e?.en) ?? pick(GONE, lang);
 }
 
-function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string): SessionEntry {
+/** `target` is what a plan asks, when the exercise comes from one. */
+function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string, target?: string): SessionEntry {
   // Start from last time's numbers, so most sets need one tap.
-  const prev = lastSets(state.sessions, exId);
+  const latest = lastEntry(state.sessions, exId);
+  let last = latest;
+  // Last time the plan asked something else (the trainer changed it, or another day trains it differently):
+  // the last time it asked this, else the plan's own numbers.
+  if (target && last?.target && !asksSame(last.target, target)) last = lastEntry(state.sessions, exId, (e) => e.target !== undefined && asksSame(e.target, target));
+  const prev = last?.sets.filter((x) => x.done) ?? [];
+  // What the plan leaves open ("max", no kilos) still comes from the last time.
+  const before = latest?.sets.filter((x) => x.done) ?? [];
   // A timed set ("5 min") has no repetitions to count.
   const minutes = isTimed(reps) ? minutesOf(reps) ?? 0 : undefined;
   const targetReps = parseInt(reps ?? "", 10) || 0;
   const sets = Array.from({ length: Math.max(1, count) }, (_, i) => {
     const p = prev[Math.min(i, prev.length - 1)];
-    const w = p?.w ?? weight ?? 0;
-    if (minutes != null) return { w, r: 0, m: p?.m ?? minutes, done: false };
-    return { w, r: p && p.m == null ? p.r : targetReps, done: false };
+    const old = before[Math.min(i, before.length - 1)];
+    const w = p?.w ?? weight ?? old?.w ?? 0;
+    if (minutes != null) return { w, r: 0, m: p?.m ?? (minutes || old?.m || 0), done: false };
+    return { w, r: p && p.m == null ? p.r : targetReps || (old?.r ?? 0), done: false };
   });
-  return { exId, exName: nameOf(exId, lang), sets };
+  return { exId, exName: nameOf(exId, lang), ...(target ? { target } : {}), sets };
 }
 
 /** An exercise whose sets differ from one another. */
@@ -383,7 +392,7 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
     dayId: day?.id,
     start: Date.now(),
     entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit, each }) => ({
-      ...(each ? variedEntry(i.exId, lang, each) : { ...entryFor(i.exId, lang, sets, i.weight, i.reps), target: `${sets} × ${repsText(i.reps)}` }),
+      ...(each ? variedEntry(i.exId, lang, each) : entryFor(i.exId, lang, sets, i.weight, i.reps, sameTarget(sets, i))),
       ...(i.side ? { side: true } : {}),
       rest,
       ...(circuit ? { circuit } : {}),
@@ -398,16 +407,17 @@ export function updateActive(fn: (a: Session) => Session) {
   setState((s) => (s.active ? { ...s, active: fn(s.active) } : s));
 }
 export function addEntryToActive(exId: string, lang: "it" | "en") {
-  updateActive((a) => ({ ...a, entries: [...a.entries, (() => {
-    const e = findExercise(exId, state.customExercises);
-    const s = startOf(e);
-    const own = e && (e.sets || e.reps || e.minutes);
-    const entry: SessionEntry = { ...entryFor(exId, lang, s.sets, s.weight, s.reps), free: true };
-    // Done the other way last time (a plank for a time): it starts that way again.
-    const last = lastSets(state.sessions, exId);
-    if (last.length && (last[0].m != null) !== isTimed(s.reps)) return { ...entry, sets: setsAs(entry.sets, last[0].m != null, last) };
-    return { ...entry, ...(own ? { target: `${s.sets} × ${repsText(s.reps)}` } : {}) };
-  })()] }));
+  updateActive((a) => ({ ...a, entries: [...a.entries, { ...chosenEntry(exId, lang), free: true }] }));
+}
+/** An exercise picked by hand: last time's numbers, or those it starts from. */
+function chosenEntry(exId: string, lang: "it" | "en"): SessionEntry {
+  const e = findExercise(exId, state.customExercises);
+  const s = startOf(e);
+  const entry = entryFor(exId, lang, s.sets, s.weight, s.reps);
+  // Done the other way last time (a plank for a time): it starts that way again.
+  const last = lastSets(state.sessions, exId);
+  if (last.length && (last[0].m != null) !== isTimed(s.reps)) return { ...entry, sets: setsAs(entry.sets, last[0].m != null, last) };
+  return { ...entry, ...(e && (e.sets || e.reps || e.minutes) ? { target: `${s.sets} × ${repsText(s.reps)}` } : {}) };
 }
 export function setRest(until: number | null) {
   setState((s) => ({ ...s, restUntil: until }));
@@ -430,7 +440,8 @@ export function finishActive(): Session | null {
     end: forgotten ? Math.max(a.start, lastSetAt) : now,
     // Its end may come before the last send: marked as changed now, the next one still carries it.
     ...(forgotten ? { editedAt: now } : {}),
-    entries: a.entries.filter((e) => e.sets.some((x) => x.done)).map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })),
+    // From the last one back: a skipped exercise that closed a circuit's round leaves its pause to the one before.
+    entries: a.entries.reduceRight((list, e, i) => (e.sets.some((x) => x.done) ? list : withoutEntry(list, i)), a.entries).map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })),
   };
   setState((s) => ({ ...s, active: null, restUntil: null, sessions: [done, ...s.sessions] }));
   return done;
@@ -445,8 +456,7 @@ export function updateSession(id: string, fn: (s: Session) => Session) {
 }
 /** Adds a forgotten exercise to a finished workout, with last time's numbers to correct. */
 export function addEntryToSession(id: string, exId: string, lang: "it" | "en") {
-  const s = startOf(findExercise(exId, state.customExercises));
-  const entry = entryFor(exId, lang, s.sets, s.weight, s.reps);
+  const { target: _, ...entry } = chosenEntry(exId, lang);
   updateSession(id, (x) => ({ ...x, entries: [...x.entries, { ...entry, sets: entry.sets.map((y) => ({ ...y, done: true })) }] }));
 }
 export function removeSession(id: string) {

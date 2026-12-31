@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { fmtDate, fmtDayShort, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
-import { pendingReportCount, sendReport } from "@/lib/share/actions";
+import { pendingReportCount, sendReport, waitingSince } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
 import { DAY, dayKey, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, some, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { addPlan, clearSample, closeRescued, myPlans, rescuedText, setSchedule, startSession, useStore, useUnsaved } from "@/lib/store";
@@ -76,13 +76,13 @@ export default function HomeScreen() {
     });
   };
 
-  const week = startOfWeek(now);
+  const week = new Date(startOfWeek(now));
   const today = startOfDay(now);
   const trained = trainedDays(sessions);
   const doneToday = sessions.find((s) => s.end && startOfDay(s.start) === today);
   const hasTrainer = plans.some((p) => p.from);
   const toSend = hasTrainer || settings.remindOn ? pendingReportCount() : 0;
-  const lastMark = settings.lastSentAt || (sessions.length ? sessions[sessions.length - 1].start : now);
+  const lastMark = waitingSince(now);
   const overdue = settings.remindOn && toSend > 0 && now - lastMark >= settings.remindDays * DAY;
 
   reminders.useSchedule(
@@ -206,7 +206,7 @@ export default function HomeScreen() {
       {/* The week so far: one mark per day, filled where a workout was done. */}
       <Panel className="mt-group flex-row justify-between px-stack">
         {Array.from({ length: 7 }, (_, i) => {
-          const t = week + i * DAY;
+          const t = new Date(week.getFullYear(), week.getMonth(), week.getDate() + i).getTime();
           const done = trained.has(t);
           const isToday = today === t;
           const hasRoutine = !done && t >= today && Boolean(resolveSlot(schedule[dayKey(t)], plans));

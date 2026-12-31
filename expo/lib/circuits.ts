@@ -28,6 +28,17 @@ export function tidy(day: PlanDay): PlanDay {
   return { ...day, items, circuits: circuits.length ? circuits : undefined };
 }
 
+/** Undoes the removal of an exercise: it goes back after the one it followed, with its circuit if that went away too; changes made since stay. */
+export function putBack(day: PlanDay, before: PlanDay, item: PlanItem): PlanDay {
+  if (day.items.some((i) => i.id === item.id)) return day;
+  const was = before.items.findIndex((i) => i.id === item.id);
+  const prev = before.items.slice(0, was).reverse().find((x) => day.items.some((i) => i.id === x.id));
+  const at = prev ? day.items.findIndex((i) => i.id === prev.id) + 1 : 0;
+  const circuit = before.circuits?.find((c) => c.id === item.circuit);
+  const circuits = circuit && !day.circuits?.some((c) => c.id === circuit.id) ? [...(day.circuits ?? []), circuit] : day.circuits;
+  return { ...day, items: [...day.items.slice(0, at), item, ...day.items.slice(at)], circuits };
+}
+
 /** Adds an exercise to a circuit, right after its last one; a circuit not there yet starts at the end of the day. */
 export function addToCircuit(day: PlanDay, circuitId: string, item: PlanItem): PlanDay {
   const placed = { ...item, circuit: circuitId };
@@ -57,15 +68,16 @@ export function moveItemUp(day: PlanDay, itemId: string): PlanDay {
   return { ...day, items };
 }
 
-/** Turns a circuit back into plain exercises; one with a target per round keeps them all, as sets. */
+/** Turns a circuit back into plain exercises: its rounds become their sets. */
 export function dissolve(day: PlanDay, circuitId: string): PlanDay {
   const rounds = day.circuits?.find((c) => c.id === circuitId)?.rounds;
-  return tidy({ ...day, items: day.items.map((i) => (i.circuit === circuitId ? { ...i, circuit: undefined, ...(i.each && rounds ? { sets: rounds } : {}) } : i)) });
+  return tidy({ ...day, items: day.items.map((i) => (i.circuit === circuitId ? { ...i, circuit: undefined, ...(rounds ? { sets: rounds } : {}) } : i)) });
 }
 
 /**
  * How each exercise of the day is trained: in a circuit the rounds are its sets, and only the last exercise
  * of the round carries a rest (the pause between rounds); the others carry 0, which means no pause.
+ * A new circuit starts with a pause, so one without it had it taken away: its rounds follow one another.
  * `each` holds one target per set, when they differ.
  */
 export function trainingOf(day: PlanDay): { item: PlanItem; sets: number; rest?: number; circuit?: string; each?: SetTarget[] }[] {
@@ -74,7 +86,7 @@ export function trainingOf(day: PlanDay): { item: PlanItem; sets: number; rest?:
       const sets = b.circuit ? Math.max(1, b.circuit.rounds) : item.sets;
       const each = targetsOf(item, sets);
       return b.circuit
-        ? { item, sets, rest: n === b.items.length - 1 ? b.circuit.rest ?? DEFAULT_ROUND_REST : 0, circuit: b.circuit.id, each }
+        ? { item, sets, rest: n === b.items.length - 1 ? b.circuit.rest ?? 0 : 0, circuit: b.circuit.id, each }
         : { item, sets, rest: item.rest, each };
     }),
   );
@@ -148,4 +160,10 @@ export function withoutEntry(entries: SessionEntry[], at: number): SessionEntry[
   const { from, to } = roundOf(entries, at);
   const rest = entries[at].rest;
   return entries.map((e, n) => (n === at - 1 && at === to - 1 && at > from ? { ...e, rest } : e)).filter((_, n) => n !== at);
+}
+/** Undoes `withoutEntry`: the exercise goes back to its place, and everything else stays as it is now. */
+export function withEntry(entries: SessionEntry[], before: SessionEntry[], at: number): SessionEntry[] {
+  const back = [...entries.slice(0, at), before[at], ...entries.slice(at)];
+  // The pause between rounds that had passed to the one before goes back too.
+  return back.map((e, n) => (n === at - 1 && e.exId === before[n]?.exId && e.circuit && e.circuit === before[at].circuit ? { ...e, rest: before[n].rest } : e));
 }

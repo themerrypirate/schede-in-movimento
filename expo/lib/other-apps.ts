@@ -345,6 +345,8 @@ function hash(text: string): string {
 /** Names an app gives on its own ("Evening Workout"): not a routine the person made. */
 const AUTOMATIC = /^((early |late )?(morning|midday|noon|lunch|afternoon|evening|night) )?workout\b|^(quick|empty|new) workout/i;
 const MAX_ROUTINES = 12;
+/** How the id of a workout that came from another app starts. */
+export const IMPORTED = "i_";
 
 export interface OtherAppResult {
   state: AppState;
@@ -377,7 +379,7 @@ export function addOtherApp(state: AppState, file: OtherAppFile, o: OtherAppOpti
   const held = new Set(state.sessions.map((s) => s.id));
   const fresh: Session[] = [];
   const all = file.workouts.map((w): Session => {
-    const id = `i_${hash(w.key)}${w.start.toString(36)}`;
+    const id = `${IMPORTED}${hash(w.key)}${w.start.toString(36)}`;
     // Not resolved when already there: a second import must not bring back exercises the person deleted.
     if (held.has(id)) return { id, title: w.title, start: w.start, entries: [] };
     const entries: Session["entries"] = [];
@@ -400,6 +402,8 @@ export function addOtherApp(state: AppState, file: OtherAppFile, o: OtherAppOpti
   const routines: Plan[] = [];
   if (o.routines) {
     const taken = new Set(state.plans.map((p) => p.name.trim().toLowerCase()));
+    // Rebuilt by an earlier import and renamed since: it is still that routine.
+    const rebuilt = new Set(state.plans.map((p) => p.id));
     const times = new Map<string, number>();
     for (const w of file.workouts) times.set(w.title.toLowerCase(), (times.get(w.title.toLowerCase()) ?? 0) + 1);
     file.workouts.forEach((w, i) => {
@@ -407,6 +411,7 @@ export function addOtherApp(state: AppState, file: OtherAppFile, o: OtherAppOpti
       if (!name || AUTOMATIC.test(w.title) || taken.has(name) || (times.get(name) ?? 0) < 2 || routines.length >= MAX_ROUTINES || all[i].entries.length === 0) return;
       taken.add(name);
       const id = `i_r${hash(`${file.app}|${name}`)}`;
+      if (rebuilt.has(id)) return;
       routines.push({
         id, shareId: id, name: w.title, routine: true, updatedAt: w.start,
         days: [{

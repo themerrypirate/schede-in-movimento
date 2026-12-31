@@ -31,7 +31,7 @@ describe("a target per set", () => {
 
   test("in a circuit there is a target per round, kept as sets once dissolved", () => {
     expect(trainingOf(day).map((t) => t.each?.map((x) => x.reps))).toEqual([["12", "10", "8"], ["1 min", "1.5 min", "2 min", "2 min"], undefined]);
-    expect(dissolve(day, "c1").items.map((i) => i.sets)).toEqual([3, 4, 3]);
+    expect(dissolve(day, "c1").items.map((i) => i.sets)).toEqual([3, 4, 4]);
   });
 
   test("the target reads as one line", () => {
