@@ -1,0 +1,2 @@
+const http=require('http'),fs=require('fs'),p=require('path');const r=__dirname+'/dist2',B='';
+module.exports=http.createServer((q,s)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(!u.startsWith(B)){s.statusCode=404;return s.end()}let f=p.join(r,u.slice(B.length));if(!fs.existsSync(f)||fs.statSync(f).isDirectory())f=r+'/index.html';const t={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json'}[p.extname(f)];if(t)s.setHeader('content-type',t);fs.createReadStream(f).pipe(s)}).listen(8124)
