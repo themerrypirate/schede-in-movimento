@@ -8,6 +8,12 @@ import Constants from "expo-constants";
  */
 export const DEFAULT_SHARE_BASE_URL = "https://TUO-UTENTE.github.io/allenamenti/";
 
+/**
+ * Dove sta la versione browser pubblicata: l'app installata la usa per i link finché in Opzioni non se ne scrive un'altra.
+ * Da cambiare insieme al nome del repository.
+ */
+export const PUBLISHED_SITE = "https://themerrypirate.github.io/schede-in-movimento/";
+
 /** Oltre questa lunghezza il link diventa un file da allegare. */
 export const MAX_LINK_LENGTH = 6000;
 

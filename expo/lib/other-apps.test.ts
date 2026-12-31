@@ -117,6 +117,14 @@ describe("adding to the app", () => {
     expect(twice.state.sessions).toEqual(once.sessions);
     expect(twice.state.customExercises).toEqual(once.customExercises);
   });
+  test("a rebuilt routine the person renamed is not made again by a later file", () => {
+    const days = (list: number[]) => readOtherApp(["title,start_time,end_time,exercise_title,set_index,weight_kg,reps", ...list.map((d) => `Push,"${d} Mar 2026, 10:00","${d} Mar 2026, 11:00",Bench Press (Barbell),0,60,8`)].join("\n"))!;
+    const once = addOtherApp(empty, days([1, 3]), opts).state;
+    const renamed = { ...once, plans: once.plans.map((p) => ({ ...p, name: "Spinta" })) };
+    const r = addOtherApp(renamed, days([1, 3, 5]), opts);
+    expect([r.added, r.routines, r.state.plans.map((p) => p.name)]).toEqual([1, [], ["Spinta"]]);
+  });
+
   test("what is already there stays, and routines can be left out", () => {
     const mine = { id: "s1", title: "Mio", start: Date.now(), end: Date.now(), entries: [] };
     const r = addOtherApp({ ...empty, sessions: [mine] }, f, { ...opts, routines: false });

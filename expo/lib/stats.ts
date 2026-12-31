@@ -1,5 +1,5 @@
 import { fmtTime } from "./reps";
-import type { Exercise, MuscleId, Plan, PlanDay, Session, SetLog, Slot } from "./types";
+import type { Exercise, MuscleId, Plan, PlanDay, Session, SessionEntry, SetLog, Slot } from "./types";
 
 export const DAY = 86_400_000;
 
@@ -17,9 +17,9 @@ export function sessionMinutes(s: Session): number {
   return Math.max(1, Math.round(((s.end ?? s.start) - s.start) / 60000));
 }
 
-/** Estimated one-rep max (Epley). */
+/** Estimated one-rep max (Epley); a set with no repetitions says nothing about it. */
 export function e1rm(w: number, r: number): number {
-  return r <= 1 ? w : w * (1 + r / 30);
+  return r <= 0 ? 0 : r === 1 ? w : w * (1 + r / 30);
 }
 
 /** One set as short text: "60×8", or "1 min" and "10 kg · 1 min" when it was done for a time. */
@@ -28,7 +28,7 @@ export function setText(x: SetLog): string {
   return `${x.w ? `${fmtNum(x.w)} kg · ` : ""}${fmtTime(x.m)}`;
 }
 
-/** `minutes` is the longest timed set, 0 when the exercise counts repetitions. */
+/** `minutes` is the longest timed set, 0 when the exercise counts repetitions; `e1rm` is 0 when no max can be estimated. */
 export interface ExercisePoint { date: number; top: number; e1rm: number; volume: number; minutes: number }
 
 /** One point per workout that included the exercise, oldest first. */
@@ -54,6 +54,18 @@ export function exerciseHistory(sessions: Session[], exId: string): ExercisePoin
     if (any) out.push({ date: s.start, top, e1rm: Math.round(best * 10) / 10, volume, minutes });
   }
   return out.sort((a, b) => a.date - b.date);
+}
+
+/** The latest entry of an exercise that was really done, among those `fits` accepts. */
+export function lastEntry(sessions: Session[], exId: string, fits: (e: SessionEntry) => boolean = () => true): SessionEntry | undefined {
+  let start = -Infinity;
+  let found: SessionEntry | undefined;
+  for (const s of sessions) {
+    if (!s.end || s.start < start) continue;
+    const e = s.entries.find((x) => x.exId === exId && x.sets.some((y) => y.done) && fits(x));
+    if (e) [found, start] = [e, s.start];
+  }
+  return found;
 }
 
 /** The sets logged the last time this exercise was done; with `target`, those of the entry that followed it, if any. */
@@ -156,13 +168,16 @@ export function weeklyVolume(sessions: Session[], weeks: number, now: number): {
   return out;
 }
 
-/** The exercises done most often, timed ones aside, with where the estimated max started and where it is now. */
+/** The exercises done most often, with where the estimated max started and where it is now; those without one (timed, no weight) are left out. */
 export function topExercises(sessions: Session[], n: number): { exId: string; name: string; count: number; first: number; last: number }[] {
   const count = new Map<string, { name: string; count: number }>();
   for (const s of sessions) {
     if (!s.end) continue;
+    // Once per workout, even when it comes up twice there.
+    const seen = new Set<string>();
     for (const e of s.entries) {
-      if (e.sets.length > 0 && e.sets.every((x) => x.m != null)) continue;
+      if (seen.has(e.exId) || !e.sets.some((x) => x.done && x.m == null && e1rm(x.w, x.r) > 0)) continue;
+      seen.add(e.exId);
       const row = count.get(e.exId) ?? { name: e.exName, count: 0 };
       row.count++;
       count.set(e.exId, row);
@@ -172,7 +187,8 @@ export function topExercises(sessions: Session[], n: number): { exId: string; na
     .sort((a, b) => b[1].count - a[1].count)
     .slice(0, n)
     .map(([exId, row]) => {
-      const h = exerciseHistory(sessions, exId);
+      // A day it was done for a time has no max: it must not read as a fall to zero.
+      const h = exerciseHistory(sessions, exId).filter((p) => p.e1rm > 0);
       return { exId, name: row.name, count: row.count, first: h[0]?.e1rm ?? 0, last: h[h.length - 1]?.e1rm ?? 0 };
     });
 }

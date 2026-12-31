@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useExercises } from "@/lib/hooks";
-import { blocksOf, dissolve, moveBlockUp, moveItemUp, tidy } from "@/lib/circuits";
+import { blocksOf, dissolve, moveBlockUp, moveItemUp, putBack, tidy } from "@/lib/circuits";
 import { useL } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
@@ -120,10 +120,10 @@ export default function PlanScreen() {
     setDayId(nd.id);
   };
   const removeDay = () => {
-    const saved = plan.days;
+    const at = plan.days.indexOf(day);
     updatePlan(plan.id, (p) => ({ ...p, days: p.days.filter((d) => d.id !== day.id) }));
     setDayId(null);
-    toast.show({ message: L("Giorno eliminato", "Day deleted"), action: { label: L("Annulla", "Undo"), onPress: () => updatePlan(plan.id, (p) => ({ ...p, days: saved })) } });
+    toast.show({ message: L("Giorno eliminato", "Day deleted"), action: { label: L("Annulla", "Undo"), onPress: () => updatePlan(plan.id, (p) => ({ ...p, days: [...p.days.slice(0, at), day, ...p.days.slice(at)] })) } });
   };
 
   return (
@@ -304,10 +304,8 @@ export default function PlanScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={L(`Rimuovi ${ex.name(item.exId)}`, `Remove ${ex.name(item.exId)}`)}
                 onPress={() => {
-                  const saved = day.items;
-                  const circuits = day.circuits;
                   updateDay(plan.id, day.id, (d) => tidy({ ...d, items: d.items.filter((i) => i.id !== item.id) }));
-                  toast.show({ message: L("Esercizio rimosso", "Exercise removed"), action: { label: L("Annulla", "Undo"), onPress: () => updateDay(plan.id, day.id, (d) => ({ ...d, items: saved, circuits })) } });
+                  toast.show({ message: L("Esercizio rimosso", "Exercise removed"), action: { label: L("Annulla", "Undo"), onPress: () => updateDay(plan.id, day.id, (d) => putBack(d, day, item)) } });
                 }}
                 className="items-center justify-center rounded-full active:bg-secondary"
                 style={{ width: 44, height: 44 }}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { addToCircuit, blocksOf, changeSets, circuitsOf, dissolve, moveBlockUp, moveItemUp, nextSet, tidy, trainingOf, withoutEntry } from "./circuits";
+import { addToCircuit, blocksOf, changeSets, circuitsOf, dissolve, moveBlockUp, moveItemUp, nextSet, putBack, tidy, trainingOf, withEntry, withoutEntry } from "./circuits";
 import { decodePayload, encodePayload } from "./share/codec";
 import { importPlan, planToPayload } from "./share/merge";
 import type { AppState, Plan, PlanDay, PlanItem, SessionEntry } from "./types";
@@ -45,6 +45,24 @@ describe("circuits", () => {
     expect(plain.circuits).toBeUndefined();
     expect(plain.items.every((i) => !i.circuit)).toBe(true);
     expect(ids(plain)).toEqual(ids(day));
+    expect(plain.items.map((i) => i.sets)).toEqual([4, 3, 3, 3, 4]);
+  });
+
+  test("a circuit whose pause was taken away has none", () => {
+    expect(trainingOf({ ...day, circuits: [{ id: "c1", rounds: 3 }] }).map((t) => t.rest)).toEqual([90, 0, 0, 0, 90]);
+  });
+
+  test("undoing a removal puts the exercise back in its place and keeps what changed since", () => {
+    const without = tidy({ ...day, items: day.items.filter((i) => i.id !== "lunge") });
+    const later = { ...without, items: without.items.map((i) => (i.id === "curl" ? { ...i, sets: 9 } : i)) };
+    const back = putBack(later, day, day.items[2]);
+    expect(ids(back)).toEqual(ids(day));
+    expect(back.items[4].sets).toBe(9);
+    // The only exercise of a circuit: the circuit comes back with it.
+    const one: PlanDay = { ...day, items: [it("bench"), it("pushup", "c1")] };
+    const gone = tidy({ ...one, items: [one.items[0]] });
+    expect(gone.circuits).toBeUndefined();
+    expect(putBack(gone, one, one.items[1])).toEqual(one);
   });
 
   test("a circuit survives the trip through a share link", () => {
@@ -106,4 +124,12 @@ test("a workout done as a circuit gives the circuit back, with the rounds done",
     circuits: [{ id: "c1", rounds: 3, rest: 75 }],
     marks: [undefined, "c1", "c1", undefined],
   });
+});
+
+test("undoing a removal in a workout keeps the sets ticked since, and the pause where it was", () => {
+  const e = [entry("a", undefined, 90), entry("b", "z", 0), entry("c", "z", 60)];
+  const ticked = withoutEntry(e, 2).map((x) => (x.exId === "a" ? { ...x, sets: [] } : x));
+  const back = withEntry(ticked, e, 2);
+  expect(back.map((x) => [x.exId, x.rest])).toEqual([["a", 90], ["b", 0], ["c", 60]]);
+  expect(back[0].sets).toEqual([]);
 });

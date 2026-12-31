@@ -8,10 +8,11 @@ import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { APP_SCHEME } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
+import { useOnLeave } from "@/lib/leave";
 import { buildLink, decodePayload, extractCode, type Payload } from "@/lib/share/codec";
 import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@/lib/share/incoming";
 import { clientFor, importPlan, mergeReport, planImportStatus, reportStatus } from "@/lib/share/merge";
-import { takePending } from "@/lib/share/pending";
+import { dropPending, readPending } from "@/lib/share/pending";
 import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
 import { some } from "@/lib/stats";
 import { commit, getState, useStore } from "@/lib/store";
@@ -23,7 +24,15 @@ export default function ImportScreen() {
   const lang = useLang();
   const toast = useToast();
   const params = useLocalSearchParams<{ d?: string }>();
-  const [code, setCode] = useState<string | null>(() => params.d ?? takePending());
+  const [code, setCode] = useState<string | null>(() => params.d ?? readPending());
+  const [opened] = useState(code);
+  useOnLeave(() => dropPending(opened));
+  // On the phone a second link can reach this screen while it is still open: it shows the new one.
+  const [from, setFrom] = useState(params.d);
+  if (params.d !== from) {
+    setFrom(params.d);
+    if (params.d) setCode(params.d);
+  }
   const [text, setText] = useState("");
   const [failed, setFailed] = useState(false);
   const plans = useStore((s) => s.plans);

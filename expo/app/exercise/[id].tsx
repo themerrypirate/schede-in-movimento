@@ -37,6 +37,8 @@ export default function ExerciseScreen() {
   // Done for a time: the minutes take the place of the estimated max.
   const longest = points.reduce((a, p) => Math.max(a, p.minutes), 0);
   const timed = longest > 0 && best === 0;
+  // A day without a max (done for a time, or no repetitions) is not a fall to zero.
+  const line = timed ? points.filter((p) => p.minutes > 0).map((p) => ({ x: p.date, y: p.minutes })) : points.filter((p) => p.e1rm > 0).map((p) => ({ x: p.date, y: p.e1rm }));
   const recent = sessions.filter((s) => s.end && s.entries.some((x) => x.exId === id)).slice(0, 8);
 
   return (
@@ -74,10 +76,10 @@ export default function ExerciseScreen() {
               <Figure value={timed ? clock(longest)[0] : fmtNum(Math.round(best))} unit={timed ? clock(longest)[1] : "kg"} size={40} />
             </View>
           </View>
-          {points.length > 1 ? (
+          {line.length > 1 ? (
             <View className="mt-inset">
               <LineChart
-                data={points.map((p) => ({ x: p.date, y: timed ? p.minutes : p.e1rm }))}
+                data={line}
                 format={(y) => (timed ? fmtTime(y) : `${fmtNum(Math.round(y))} kg`)}
                 label={timed ? L("Tempo massimo per allenamento", "Longest time per workout") : L("Massimale stimato nel tempo", "Estimated 1RM over time")}
               />

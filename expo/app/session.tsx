@@ -17,7 +17,7 @@ import { readyChime } from "@/lib/chime";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
 import { readable, useNarrow } from "@/lib/layout";
-import { changeSets, nextSet, withoutEntry } from "@/lib/circuits";
+import { changeSets, nextSet, withEntry, withoutEntry } from "@/lib/circuits";
 import { setsAs, showTarget } from "@/lib/set-targets";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText, some } from "@/lib/stats";
 import { discardActive, finishActive, getState, resumeActive, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
@@ -74,15 +74,17 @@ export default function SessionScreen() {
   const finish = () => {
     const left = active.entries.reduce((n, e) => n + e.sets.filter((x) => !x.done).length, 0);
     const done = finishActive();
-    const resume = { label: L("Riprendi", "Resume"), onPress: () => { resumeActive(active, done?.id); router.replace("/session"); } };
-    if (done && done.entries.length > 0) {
+    // Tapped twice: the first tap has already closed it.
+    if (!done) return;
+    const resume = { label: L("Riprendi", "Resume"), onPress: () => { resumeActive(active, done.id); router.replace("/session"); } };
+    if (done.entries.length > 0) {
       success();
       router.replace(`/history/${done.id}?done=1`);
       // Ended early, or by mistake: the way back is one tap.
       if (left) toast.show({ message: L(`${some(left, "serie non segnata", "serie non segnate")}`, `${some(left, "set not ticked", "sets not ticked")}`), action: resume });
     } else {
       // Nothing was logged: there is no workout to keep.
-      if (done) setState((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== done.id) }));
+      setState((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== done.id) }));
       router.replace("/");
       if (active.entries.length) toast.show({ message: L("Nessuna serie segnata: non ho salvato nulla", "No set ticked: nothing was saved"), action: resume });
     }
@@ -142,6 +144,9 @@ export default function SessionScreen() {
           const inCircuit = Boolean(entry.circuit);
           const opens = inCircuit && active.entries[i - 1]?.circuit !== entry.circuit;
           const closes = inCircuit && active.entries[i + 1]?.circuit !== entry.circuit;
+          let end = i;
+          while (inCircuit && active.entries[end + 1]?.circuit === entry.circuit) end++;
+          const pause = active.entries[end].rest !== 0;
           return (
             <View className={cn(strip(!inCircuit || opens, !inCircuit || closes), "px-item py-item", (!inCircuit || closes) && "mb-inset")}>
               {opens ? (
@@ -149,7 +154,7 @@ export default function SessionScreen() {
                   <RNText accessibilityRole="header" className="uppercase text-primary" style={{ fontFamily: display.bold, fontSize: 20, lineHeight: 26, letterSpacing: 0.6 }}>
                     {L(`Circuito · ${some(entry.sets.length, "giro", "giri")}`, `Circuit · ${some(entry.sets.length, "round", "rounds")}`)}
                   </RNText>
-                  <Text variant="caption">{L("Un giro: una serie di ogni esercizio, senza pausa. Il recupero parte dopo l'ultimo.", "One round: a set of each exercise, no pause. Rest starts after the last one.")}</Text>
+                  <Text variant="caption">{`${L("Un giro: una serie di ogni esercizio, senza pausa.", "One round: a set of each exercise, no pause.")}${pause ? ` ${L("Il recupero parte dopo l'ultimo.", "Rest starts after the last one.")}` : ""}`}</Text>
                 </View>
               ) : null}
               <View className={inCircuit && !opens ? "border-t-hairline border-border pt-stack" : ""}>
@@ -166,7 +171,8 @@ export default function SessionScreen() {
                   onPress={() => {
                     const saved = active.entries;
                     updateActive((a) => ({ ...a, entries: withoutEntry(a.entries, i) }));
-                    toast.show({ message: L("Esercizio rimosso", "Exercise removed"), action: { label: L("Annulla", "Undo"), onPress: () => updateActive((a) => ({ ...a, entries: saved })) } });
+                    // Put back where it was; what was ticked meanwhile stays.
+                    toast.show({ message: L("Esercizio rimosso", "Exercise removed"), action: { label: L("Annulla", "Undo"), onPress: () => updateActive((a) => ({ ...a, entries: withEntry(a.entries, saved, i) })) } });
                   }}
                   className="items-center justify-center rounded-full active:bg-secondary"
                   style={{ width: 44, height: 44 }}

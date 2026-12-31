@@ -13,7 +13,7 @@ import { readable } from "@/lib/layout";
 import { askNotificationPermission } from "@/lib/os/notifications";
 import { pendingReportCount, sendReport, shareBase } from "@/lib/share/actions";
 import { some } from "@/lib/stats";
-import { clearSample, updateSettings, useStore } from "@/lib/store";
+import { clearSample, setRest, updateSettings, useStore } from "@/lib/store";
 
 export default function SettingsScreen() {
   const L = useL();
@@ -66,7 +66,7 @@ export default function SettingsScreen() {
 
       <SectionTitle className="mb-stack">{L("Allenamento", "Workout")}</SectionTitle>
       <Panel className="mb-group gap-item">
-        <Toggle label={L("Timer di recupero", "Rest timer")} detail={L("Parte da solo dopo ogni serie segnata", "Starts on its own after each logged set")} value={s.restOn} onChange={(restOn) => updateSettings({ restOn })} />
+        <Toggle label={L("Timer di recupero", "Rest timer")} detail={L("Parte da solo dopo ogni serie segnata", "Starts on its own after each logged set")} value={s.restOn} onChange={(restOn) => { updateSettings({ restOn }); if (!restOn) setRest(null); }} />
         {s.restOn ? (
           <>
           <Stepper label={L("Durata del recupero", "Rest length")} detail={L("Se l'esercizio non la indica", "When the exercise has none")} value={s.restSec} min={15} max={600} step={15} onChange={(restSec) => updateSettings({ restSec })} format={(v) => `${v} s`} />

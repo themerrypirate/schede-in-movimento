@@ -68,8 +68,10 @@ export default function CalendarScreen() {
     });
   };
   const select = (key: string) => {
-    setSel(key);
-    setPicked(null);
+    if (key !== sel) {
+      setSel(key);
+      setPicked(null);
+    }
     // Opened from a routine: a tap on a day puts that routine there.
     if (assigning && key >= today && schedule[key]?.planId !== assigning.id) put(key, { planId: assigning.id });
   };

@@ -103,7 +103,7 @@ export default function HistoryScreen() {
           <FlameMark size={34} />
           <View className="flex-1">
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }}>{L("Nuovo record", "New record")}</RNText>
-            <Text variant="caption">{records.map((r) => ex.name(r.exId, r.exName)).join(", ")}</Text>
+            <Text variant="caption">{[...new Set(records.map((r) => ex.name(r.exId, r.exName)))].join(", ")}</Text>
           </View>
         </Panel>
       ) : null}

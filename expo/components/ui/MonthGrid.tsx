@@ -437,18 +437,18 @@ type DayProps = {
 };
 
 const Day = memo(function Day({ dayKey: key, day, label, mark, isToday, isSelected, isFuture, color, onTint, foreground, muted, onSelect }: DayProps) {
+  const L = useL();
   const ink = isFuture ? muted : mark?.level === 3 ? onTint : foreground;
   return (
     <Pressable
       style={styles.cell}
       disabled={isFuture}
       onPress={() => {
-        if (isSelected) return;
-        tick();
+        if (!isSelected) tick();
         onSelect?.(key);
       }}
       accessibilityRole="button"
-      accessibilityLabel={[label, mark?.label, isToday ? "today" : null].filter(Boolean).join(", ")}
+      accessibilityLabel={[label, mark?.label, isToday ? L("oggi", "today") : null].filter(Boolean).join(", ")}
       accessibilityState={{ selected: isSelected, disabled: isFuture }}
     >
       {isToday ? <View style={[styles.ring, { borderColor: foreground }]} /> : null}

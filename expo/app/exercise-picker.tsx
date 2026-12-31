@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -31,7 +31,11 @@ export default function ExercisePicker() {
   const needle = q.trim().toLowerCase();
   const list = filterExercises(ex.all, q, muscle, tool, lang);
 
+  // A second tap while the screen closes must not add it twice, nor go back twice.
+  const chosen = useRef(false);
   const choose = (exId: string) => {
+    if (chosen.current) return;
+    chosen.current = true;
     if (mode === "plan" && planId && dayId) {
       const item = { id: newId(), exId, ...startOf(ex.find(exId)) };
       updateDay(planId, dayId, (d) => (circuit ? addToCircuit(d, circuit, item) : { ...d, items: [...d.items, item] }));
