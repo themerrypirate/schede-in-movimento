@@ -14,13 +14,15 @@ import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
-import { DAY, dayKey, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
-import { addPlan, clearSample, closeRescued, myPlans, rescuedText, startSession, useStore, useUnsaved } from "@/lib/store";
+import { DAY, dayKey, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
+import { addPlan, clearSample, closeRescued, myPlans, rescuedText, setSchedule, startSession, useStore, useUnsaved } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 
-/** The card at the top: what today holds, under the flame. `calm` is for a day that asks for nothing. */
-function DayCard({ title, detail, hint, calm, onPress, children }: { title: string; detail?: string; hint?: string; calm?: boolean; onPress?: () => void; children?: ReactNode }) {
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The card at the top: what today holds, under the flame. `calm` is for a day that asks for nothing, `done` for one whose workout is finished. */
+function DayCard({ title, detail, hint, calm, done, onPress, children }: { title: string; detail?: string; hint?: string; calm?: boolean; done?: boolean; onPress?: () => void; children?: ReactNode }) {
   return (
     <Panel className={calm ? "glass-warm mt-item gap-item" : "glass-hot mt-item gap-item"}>
       <Pressable accessibilityRole={onPress ? "button" : undefined} accessibilityHint={hint} disabled={!onPress} onPress={onPress} className="flex-row items-center gap-item active:opacity-60">
@@ -30,7 +32,7 @@ function DayCard({ title, detail, hint, calm, onPress, children }: { title: stri
           </RNText>
           {detail ? <Text variant="caption">{detail}</Text> : null}
         </View>
-        {calm ? <EmberMark size={64} /> : <FlameMark size={58} />}
+        {done ? <FlameMark size={84} full /> : calm ? <EmberMark size={64} /> : <FlameMark size={58} />}
       </Pressable>
       {children}
     </Panel>
@@ -60,6 +62,18 @@ export default function HomeScreen() {
   const day = planned?.day;
   const rest = restDay(plans, schedule, now);
   const openPlan = () => { if (plan && day) router.push(`/plan/${plan.id}${planned?.kind === "plan" ? `?day=${day.id}` : ""}`); };
+  // The workout moves to today: left on its day too, it would come up twice.
+  const bringForward = () => {
+    if (!rest) return;
+    setSchedule(rest.key, null);
+    setSchedule(dayKey(now), rest.slot);
+    startSession(lang, rest.next.plan, rest.next.day, L("Allenamento libero", "Free workout"));
+    router.push("/session");
+    toast.show({
+      message: L("Spostato a oggi nel calendario", "Moved to today in the calendar"),
+      action: { label: L("Annulla", "Undo"), onPress: () => { setSchedule(dayKey(now), null); setSchedule(rest.key, rest.slot); } },
+    });
+  };
 
   const week = startOfWeek(now);
   const today = startOfDay(now);
@@ -145,18 +159,20 @@ export default function HomeScreen() {
         </DayCard>
       ) : doneToday ? (
         <DayCard
-          title={doneToday.title || L("Allenamento libero", "Free workout")}
-          detail={L(`Fatto oggi · ${sessionMinutes(doneToday)} min`, `Done today · ${sessionMinutes(doneToday)} min`)}
+          done
+          title={L("Fatto per oggi", "Done for today")}
+          detail={`${doneToday.title || L("Allenamento libero", "Free workout")}\n${sessionMinutes(doneToday)} min · ${sessionSets(doneToday)} ${L("serie", "sets")}${sessionVolume(doneToday) ? ` · ${fmtNum(sessionVolume(doneToday))} kg` : ""}`}
           onPress={() => router.push(`/history/${doneToday.id}`)}
         />
       ) : rest ? (
         <DayCard
           calm
           title={L("Oggi riposo", "Rest day")}
-          detail={`${rest.key === dayKey(startOfDay(now) + DAY * 1.5) ? L("Domani", "Tomorrow") : fmtDate(keyToTime(rest.key), lang, true)} · ${rest.next.kind === "free" ? L("Allenamento libero", "Free workout") : rest.next.kind === "routine" ? rest.next.plan?.name : rest.next.day?.name}`}
-          hint={L("Apre il calendario", "Opens the calendar")}
+          detail={`${rest.key === dayKey(startOfDay(now) + DAY * 1.5) ? L("Domani", "Tomorrow") : capital(fmtDate(keyToTime(rest.key), lang, true))} · ${rest.next.kind === "free" ? L("Allenamento libero", "Free workout") : rest.next.kind === "routine" ? rest.next.plan?.name : rest.next.day?.name}`}
           onPress={() => router.push(`/calendar?date=${rest.key}`)}
-        />
+        >
+          {rest.next.kind === "free" || rest.next.day?.items.length ? <BigButton tone="ember" label={L("Anticipa a oggi", "Do it today")} onPress={bringForward} /> : null}
+        </DayCard>
       ) : planned?.kind === "free" ? (
         <DayCard title={L("Allenamento libero", "Free workout")} detail={L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go")}>
           <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }} />
