@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { FlatList, View } from "react-native";
 
+import { onTabGround } from "@/components/app/Backdrop";
 import { BigButton, IconButton, Row, ScreenTitle, SectionTitle, strip, useTabInsets } from "@/components/app/ui";
 import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
@@ -10,7 +11,7 @@ import { some } from "@/lib/stats";
 import { addClient, useStore } from "@/lib/store";
 
 /** The trainer's side: the people they coach. A client opens to the plans written for them and what they sent back. */
-export default function PtScreen() {
+function PtScreen() {
   // Tabs stay open for days: "today" must follow the clock.
   useNow("hour");
   const L = useL();
@@ -70,3 +71,5 @@ export default function PtScreen() {
     />
   );
 }
+
+export default onTabGround(PtScreen);

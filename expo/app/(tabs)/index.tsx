@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text as RNText, View } from "react-native";
 
 import { LiveTime } from "@/components/native";
+import { onTabGround } from "@/components/app/Backdrop";
 import { EmberMark, FlameFill, FlameMark } from "@/components/app/Flame";
 import { TrainingGrid } from "@/components/app/TrainingGrid";
 import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
@@ -38,7 +39,7 @@ function DayCard({ title, detail, hint, calm, done, onPress, children }: { title
   );
 }
 
-export default function HomeScreen() {
+function HomeScreen() {
   // Tabs stay open for days: "today" must follow the clock.
   useNow("hour");
   const L = useL();
@@ -283,3 +284,5 @@ export default function HomeScreen() {
     </ScrollView>
   );
 }
+
+export default onTabGround(HomeScreen);

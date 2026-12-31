@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type ComponentType, type ReactNode, useId } from "react";
 import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
@@ -53,4 +53,16 @@ export function Ground({ children }: { children: ReactNode }) {
       {children}
     </View>
   );
+}
+
+/** The same ground for a tab's own screen: on Android the tabs sit in an opaque box that hides the ground behind them. The browser's tabs bring theirs. */
+export function onTabGround(Screen: ComponentType): ComponentType {
+  if (Platform.OS === "web") return Screen;
+  return function GroundedTab() {
+    return (
+      <Ground>
+        <Screen />
+      </Ground>
+    );
+  };
 }

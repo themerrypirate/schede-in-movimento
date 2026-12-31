@@ -126,7 +126,7 @@ export default function SessionScreen() {
             <Panel className="py-stack">
             <Toggle
               label={L("Timer di recupero", "Rest timer")}
-              detail={restOn ? L(`Parte dopo ogni serie · ${restSec} s`, `Starts after each set · ${restSec} s`) : L("Spento", "Off")}
+              detail={restOn ? L(`Parte dopo ogni serie · ${restSec}\u00a0s`, `Starts after each set · ${restSec}\u00a0s`) : L("Spento", "Off")}
               value={restOn}
               onChange={(v) => { updateSettings({ restOn: v }); if (!v) setRest(null); }}
             />

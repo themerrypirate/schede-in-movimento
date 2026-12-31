@@ -38,6 +38,13 @@
         }
       ],
       "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#fb6a0c"
+        }
+      ],
       "expo-sharing",
       [
         "expo-image-picker",
