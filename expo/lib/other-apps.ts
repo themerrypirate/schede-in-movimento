@@ -1,4 +1,5 @@
 import { BUILTIN } from "./exercises";
+import { timeText } from "./reps";
 import type { AppState, Equip, Exercise, Measure, MeasureKey, MuscleId, Plan, Session, SetLog } from "./types";
 
 // Reads the CSV files other workout apps export (Strong, Hevy, FitNotes, or any table with a date and an exercise).
@@ -413,7 +414,7 @@ export function addOtherApp(state: AppState, file: OtherAppFile, o: OtherAppOpti
           items: all[i].entries.map((e, n) => {
             // The heaviest set, so a warm-up does not set the routine's weight.
             const top = e.sets.reduce((a, b) => (b.w > a.w ? b : a));
-            return { id: `${id}i${n}`, exId: e.exId, sets: e.sets.length, reps: top.m != null ? `${top.m} min` : String(top.r || 10), ...(top.w ? { weight: top.w } : {}) };
+            return { id: `${id}i${n}`, exId: e.exId, sets: e.sets.length, reps: top.m != null ? timeText(top.m) : String(top.r || 10), ...(top.w ? { weight: top.w } : {}) };
           }),
         }],
       });

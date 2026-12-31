@@ -160,7 +160,7 @@ export default function SessionScreen() {
                 </Pressable>
               </View>
               <Text variant="caption" className="mb-stack">
-                {[entry.target ? `${L("Obiettivo", "Target")} ${entry.target}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map(setText).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
+                {[entry.target ? `${L("Obiettivo", "Target")} ${entry.target}${entry.side ? L(" per lato", " per side") : ""}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map(setText).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
               </Text>
               {shown === entry.exId ? <View className="mb-item"><ExerciseMotion key={entry.exId} id={entry.exId} name={entry.exName} size={260} /></View> : null}
               {entry.sets.map((set, j) => (

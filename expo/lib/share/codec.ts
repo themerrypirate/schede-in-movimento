@@ -17,8 +17,8 @@ export interface PlanPayload {
     /** 1 for a routine (a single saved workout). */
     r?: 1;
     u: number;
-    /** `i[][6]` is the id of the exercise's circuit, when it has one; `i[][7]` the target of each set, when they differ; `c` lists the day's circuits. */
-    d: { id: string; n: string; i: [exId: string, sets: number, reps: string, weight: number, rest: number, note: string, circuit?: string, each?: [reps: string, weight: number][]][]; c?: [id: string, rounds: number, rest: number][] }[];
+    /** `i[][6]` is the id of the exercise's circuit, when it has one; `i[][7]` the target of each set, when they differ; `i[][8]` is 1 when the numbers are for each side; `c` lists the day's circuits. */
+    d: { id: string; n: string; i: [exId: string, sets: number, reps: string, weight: number, rest: number, note: string, circuit?: string, each?: [reps: string, weight: number][], side?: 1][]; c?: [id: string, rounds: number, rest: number][] }[];
   };
   /** `cx[][4]` lists every tool of a custom exercise, when it names more than its main one. */
   /** `cx[][5]` lists its secondary muscles, which count half on the muscle map. */
@@ -123,7 +123,7 @@ function cleanPlan(x: Record<string, unknown>): PlanPayload {
       d: list(p.d).map(obj).map((d) => ({
         id: id(d.id),
         n: str(d.n),
-        i: list(d.i).map(list).map((i) => [id(i[0]), times(i[1]), str(i[2]), num(i[3]), num(i[4]), str(i[5]), ...(targets(i[7]).length ? [str(i[6]), targets(i[7])] : str(i[6]) ? [str(i[6])] : [])] as PlanPayload["p"]["d"][number]["i"][number]),
+        i: list(d.i).map(list).map((i) => [id(i[0]), times(i[1]), str(i[2]), num(i[3]), num(i[4]), str(i[5]), ...(i[8] ? [str(i[6]), targets(i[7]), 1] : targets(i[7]).length ? [str(i[6]), targets(i[7])] : str(i[6]) ? [str(i[6])] : [])] as PlanPayload["p"]["d"][number]["i"][number]),
         ...(Array.isArray(d.c) ? { c: d.c.map(list).map((c): [string, number, number] => [id(c[0]), times(c[1]), num(c[2])]) } : {}),
       })),
     },

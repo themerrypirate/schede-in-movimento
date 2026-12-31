@@ -11,6 +11,7 @@ import { startLabel } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
+import { clock, fmtTime } from "@/lib/reps";
 import { exerciseHistory, fmtNum, setText } from "@/lib/stats";
 import { removeCustomExercise, useStore } from "@/lib/store";
 import { display, space } from "@/lib/theme";
@@ -64,14 +65,14 @@ export default function ExerciseScreen() {
             )}
             <View>
               <Text variant="caption">{timed ? L("Tempo massimo", "Longest time") : L("Massimale stimato", "Estimated 1RM")}</Text>
-              <Figure value={fmtNum(timed ? longest : Math.round(best))} unit={timed ? "min" : "kg"} size={40} />
+              <Figure value={timed ? clock(longest)[0] : fmtNum(Math.round(best))} unit={timed ? clock(longest)[1] : "kg"} size={40} />
             </View>
           </View>
           {points.length > 1 ? (
             <View className="mt-inset">
               <LineChart
                 data={points.map((p) => ({ x: p.date, y: timed ? p.minutes : p.e1rm }))}
-                format={(y) => (timed ? `${fmtNum(y)} min` : `${fmtNum(Math.round(y))} kg`)}
+                format={(y) => (timed ? fmtTime(y) : `${fmtNum(Math.round(y))} kg`)}
                 label={timed ? L("Tempo massimo per allenamento", "Longest time per workout") : L("Massimale stimato nel tempo", "Estimated 1RM over time")}
               />
             </View>

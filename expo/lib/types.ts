@@ -28,7 +28,7 @@ export interface Exercise {
   kind?: ExerciseKind;
 }
 
-/** What one set asks for: "12", "8-10" or "1 min", with its kilos. */
+/** What one set asks for: "12", "8-10", "max" or a time (see `lib/reps`), with its kilos. */
 export interface SetTarget { reps: string; weight?: number }
 
 export interface PlanItem {
@@ -39,6 +39,8 @@ export interface PlanItem {
   weight?: number;
   /** One target per set (or round), when they differ; read only through `lib/set-targets`. `reps` and `weight` then repeat the first. */
   each?: SetTarget[];
+  /** The numbers are for each side (arm or leg). Only said, never counted twice. */
+  side?: boolean;
   rest?: number;
   note?: string;
   /** The circuit this exercise belongs to, by id; its sets and rest then come from the circuit. */
@@ -71,6 +73,8 @@ export interface SessionEntry {
   exName: string;
   note?: string;
   target?: string;
+  /** The target is for each side. */
+  side?: boolean;
   /** Seconds; 0 means no pause after a set (inside a circuit round). */
   rest?: number;
   /** Set on the exercises that are done as one circuit. */

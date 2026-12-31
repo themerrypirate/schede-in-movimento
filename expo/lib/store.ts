@@ -2,11 +2,12 @@ import { useSyncExternalStore } from "react";
 
 import { trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
-import { findExercise, minutesOf, startOf } from "./exercises";
+import { findExercise, startOf } from "./exercises";
 import { getLang } from "./i18n";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
+import { isTimed, minutesLogged, minutesOf, repsText, tidyReps, timeText } from "./reps";
 import { startingSets, targetText } from "./set-targets";
 import { lastSets } from "./stats";
 import { allKeys, readText, writeText } from "./storage";
@@ -106,15 +107,18 @@ export function setState(next: AppState | ((s: AppState) => AppState)) {
   if (ready) persist();
 }
 
-/** Timed sets logged before their minutes were kept: the target they were done with has them. */
+/** Sets done for a time but logged without it: the target they were done with says what their number was. */
 function withMinutes(s: Session): Session {
-  // Only targets such as "3 × 1 min": one with a target per set came later, and may mix minutes and repetitions.
-  const shared = (e: SessionEntry) => (/^\d+ × /.test(e.target ?? "") ? minutesOf(e.target) : undefined);
-  if (!s.entries.some((e) => shared(e) != null && e.sets.some((x) => x.m == null))) return s;
-  return { ...s, entries: s.entries.map((e) => {
-    const m = shared(e);
-    return m == null ? e : { ...e, sets: e.sets.map((x) => (x.m == null ? { ...x, r: 0, m } : x)) };
-  }) };
+  if (!s.entries.some((e) => e.sets.some((x) => x.m == null && minutesLogged(e.target, x.r) != null))) return s;
+  return { ...s, entries: s.entries.map((e) => ({ ...e, sets: e.sets.map((x) => {
+    const m = x.m == null ? minutesLogged(e.target, x.r) : undefined;
+    return m == null ? x : { ...x, r: 0, m };
+  }) })) };
+}
+/** Times written by hand ("30 sec") become times; everything else stays as written. */
+function withTimes(p: Plan): Plan {
+  const fix = <T extends SetTarget>(t: T): T => (typeof t.reps === "string" ? { ...t, reps: tidyReps(t.reps) } : t);
+  return { ...p, days: p.days.map((d) => ({ ...d, items: d.items.map((i) => fix(i.each ? { ...i, each: i.each.map(fix) } : i)) })) };
 }
 
 /** Saved data, from this device or a backup file, brought up to today's shape. */
@@ -127,8 +131,9 @@ function adopt(saved: AppState): AppState {
   // Saved before the PT section existed: whoever already has clients keeps seeing them.
   const ptOn = saved.settings?.ptOn ?? (saved.clients?.length ?? 0) > 0;
   const sessions = (saved.sessions ?? []).map(withMinutes);
+  const plans = saved.plans.map(withTimes);
   const active = saved.active ? withMinutes(saved.active) : null;
-  return { ...base, ...saved, sessions, active, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
+  return { ...base, ...saved, plans, sessions, active, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
 }
 
 /** Replaces everything on this device with a backup's data; returns what was there, for Undo, or null when there is no room for it. */
@@ -272,9 +277,9 @@ export function saveAsRoutine(session: Session, name: string): Plan {
       items: session.entries.map((e) => {
         const done = e.sets.filter((x) => x.done);
         const first = done[0] ?? e.sets[0];
-        const each = (done.length ? done : e.sets).map((x): SetTarget => ({ reps: x.m != null ? `${x.m} min` : String(x.r || 10), ...(x.w ? { weight: x.w } : {}) }));
+        const each = (done.length ? done : e.sets).map((x): SetTarget => ({ reps: x.m != null ? timeText(x.m) : String(x.r || 10), ...(x.w ? { weight: x.w } : {}) }));
         const differ = each.some((t) => t.reps !== each[0].reps || t.weight !== each[0].weight);
-        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? `${first.m} min` : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.rest ? { rest: e.rest } : {}) };
+        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? timeText(first.m) : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.side ? { side: true } : {}), ...(e.rest ? { rest: e.rest } : {}) };
       }),
     }],
   };
@@ -316,7 +321,7 @@ function entryFor(exId: string, lang: "it" | "en", count: number, weight?: numbe
   // Start from last time's numbers, so most sets need one tap.
   const prev = lastSets(state.sessions, exId);
   // A timed set ("5 min") has no repetitions to count.
-  const minutes = minutesOf(reps);
+  const minutes = isTimed(reps) ? minutesOf(reps) ?? 0 : undefined;
   const targetReps = parseInt(reps ?? "", 10) || 0;
   const sets = Array.from({ length: Math.max(1, count) }, (_, i) => {
     const p = prev[Math.min(i, prev.length - 1)];
@@ -343,7 +348,8 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
     dayId: day?.id,
     start: Date.now(),
     entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit, each }) => ({
-      ...(each ? variedEntry(i.exId, lang, each) : { ...entryFor(i.exId, lang, sets, i.weight, i.reps), target: `${sets} × ${i.reps}` }),
+      ...(each ? variedEntry(i.exId, lang, each) : { ...entryFor(i.exId, lang, sets, i.weight, i.reps), target: `${sets} × ${repsText(i.reps)}` }),
+      ...(i.side ? { side: true } : {}),
       rest,
       ...(circuit ? { circuit } : {}),
       note: undefined,
@@ -360,7 +366,7 @@ export function addEntryToActive(exId: string, lang: "it" | "en") {
     const e = findExercise(exId, state.customExercises);
     const s = startOf(e);
     const own = e && (e.sets || e.reps || e.minutes);
-    return { ...entryFor(exId, lang, s.sets, s.weight, s.reps), ...(own ? { target: `${s.sets} × ${s.reps}` } : {}) };
+    return { ...entryFor(exId, lang, s.sets, s.weight, s.reps), ...(own ? { target: `${s.sets} × ${repsText(s.reps)}` } : {}) };
   })()] }));
 }
 export function setRest(until: number | null) {

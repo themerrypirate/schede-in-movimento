@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { isTimed, minutesOf, startLabel, startOf } from "./exercises";
+import { startLabel, startOf } from "./exercises";
+import { isTimed, minutesOf } from "./reps";
 import type { Exercise } from "./types";
 
 const base: Exercise = { id: "c1", name: "Rotazioni", muscle: "shoulders", equip: "dumbbell", custom: true };

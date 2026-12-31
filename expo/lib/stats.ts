@@ -1,3 +1,4 @@
+import { fmtTime } from "./reps";
 import type { Exercise, MuscleId, Plan, PlanDay, Session, SetLog, Slot } from "./types";
 
 export const DAY = 86_400_000;
@@ -24,7 +25,7 @@ export function e1rm(w: number, r: number): number {
 /** One set as short text: "60×8", or "1 min" and "10 kg · 1 min" when it was done for a time. */
 export function setText(x: SetLog): string {
   if (x.m == null) return `${fmtNum(x.w)}×${x.r}`;
-  return `${x.w ? `${fmtNum(x.w)} kg · ` : ""}${fmtNum(x.m)} min`;
+  return `${x.w ? `${fmtNum(x.w)} kg · ` : ""}${fmtTime(x.m)}`;
 }
 
 /** `minutes` is the longest timed set, 0 when the exercise counts repetitions. */

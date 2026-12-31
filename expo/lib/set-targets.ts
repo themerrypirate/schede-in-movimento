@@ -1,4 +1,4 @@
-import { minutesOf } from "./exercises";
+import { isTimed, minutesOf, repsText, switchKind } from "./reps";
 import { fmtNum } from "./stats";
 import type { PlanItem, SetLog, SetTarget } from "./types";
 
@@ -30,6 +30,12 @@ export function unify(item: PlanItem): PlanItem {
   return { ...item, each: undefined };
 }
 
+/** Counts the whole exercise in time, or in repetitions. */
+export function setTimed(item: PlanItem, timed: boolean): PlanItem {
+  const each = item.each?.map((t) => ({ ...t, reps: switchKind(t.reps, timed) }));
+  return { ...item, reps: switchKind(item.reps, timed), ...(each ? { each } : {}) };
+}
+
 /** Changes one set. Targets past `count` are kept, so lowering the sets by mistake loses nothing. */
 export function setTarget(item: PlanItem, count: number, index: number, patch: Partial<SetTarget>): PlanItem {
   const now = targetsOf(item, count);
@@ -39,8 +45,8 @@ export function setTarget(item: PlanItem, count: number, index: number, patch: P
 
 /** One line for all the sets: "12 / 10 / 8", or "60×12  65×10  70×8" as finished sets are written. */
 export function targetText(each: SetTarget[]): string {
-  if (!each.some((t) => t.weight)) return each.map((t) => t.reps || "–").join(" / ");
-  return each.map((t) => (minutesOf(t.reps) != null ? `${t.weight ? `${fmtNum(t.weight)} kg · ` : ""}${t.reps}` : `${fmtNum(t.weight ?? 0)}×${t.reps || "–"}`)).join("  ");
+  if (!each.some((t) => t.weight)) return each.map((t) => repsText(t.reps) || "–").join(" / ");
+  return each.map((t) => (isTimed(t.reps) ? `${t.weight ? `${fmtNum(t.weight)} kg · ` : ""}${repsText(t.reps)}` : `${fmtNum(t.weight ?? 0)}×${t.reps || "–"}`)).join("  ");
 }
 
 /**
@@ -53,8 +59,7 @@ export function startingSets(each: SetTarget[], last: SetLog[], again: boolean):
   return each.map((t, i) => {
     const p = last[Math.min(i, last.length - 1)];
     const w = (repeat ? p?.w : t.weight ?? p?.w) ?? 0;
-    const minutes = minutesOf(t.reps);
-    if (minutes != null) return { w, r: 0, m: (repeat ? p?.m : undefined) ?? minutes, done: false };
+    if (isTimed(t.reps)) return { w, r: 0, m: (repeat ? p?.m : undefined) ?? minutesOf(t.reps) ?? p?.m ?? 0, done: false };
     const r = parseInt(t.reps, 10) || 0;
     return { w, r: (repeat && p?.m == null ? p?.r : undefined) ?? (r || (p?.r ?? 0)), done: false };
   });

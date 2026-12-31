@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { dissolve, trainingOf } from "./circuits";
-import { setTarget, startingSets, targetText, unify, vary } from "./set-targets";
+import { setTarget, setTimed, startingSets, targetText, unify, vary } from "./set-targets";
 import { decodePayload, encodePayload, type PlanPayload } from "./share/codec";
 import { importPlan, planToPayload } from "./share/merge";
 import type { AppState, Plan, PlanDay, PlanItem } from "./types";
@@ -37,7 +37,8 @@ describe("a target per set", () => {
   test("the target reads as one line", () => {
     expect(targetText(pyramid.each!)).toBe("60×12  65×10  70×8");
     expect(targetText([{ reps: "12" }, { reps: "8-10" }])).toBe("12 / 8-10");
-    expect(targetText([{ reps: "1 min", weight: 5 }, { reps: "2 min" }])).toBe("5 kg · 1 min  2 min");
+    expect(targetText([{ reps: "1 min", weight: 5 }, { reps: "0.75 min" }])).toBe("5 kg · 1 min  45 s");
+    expect(targetText([{ reps: "10" }, { reps: "max" }])).toBe("10 / max");
   });
 
   test("a workout starts from the plan, or from last time when it followed the same targets", () => {
@@ -49,6 +50,17 @@ describe("a target per set", () => {
     expect(nums(true, last.slice(0, 2))).toEqual([[60, 12], [65, 10], [70, 8]]);
     expect(startingSets([{ reps: "12" }, { reps: "1.5 min" }], [done(20, 9)], false)).toEqual([{ w: 20, r: 12, done: false }, { w: 20, r: 0, m: 1.5, done: false }]);
   });
+});
+
+test("max starts from last time's number, or empty", () => {
+  const each = [{ reps: "10" }, { reps: "max" }];
+  expect(startingSets(each, [], false).map((x) => x.r)).toEqual([10, 0]);
+  expect(startingSets(each, [done(0, 10), done(0, 14)], false).map((x) => x.r)).toEqual([10, 14]);
+  expect(startingSets([{ reps: "max min" }], [], false)).toEqual([{ w: 0, r: 0, m: 0, done: false }]);
+});
+
+test("switched to time, every set is timed", () => {
+  expect(setTimed(pyramid, true)).toMatchObject({ reps: "1 min", each: [{ reps: "1 min", weight: 60 }, { reps: "1 min", weight: 65 }, { reps: "1 min", weight: 70 }] });
 });
 
 describe("a target per set in share links", () => {
@@ -64,6 +76,12 @@ describe("a target per set in share links", () => {
     const got = trip(planToPayload(plan, state));
     expect(trainingOf(got).map((t) => t.each)).toEqual(trainingOf(day).map((t) => t.each));
     expect(got.items.map((i) => i.circuit)).toEqual([undefined, "c1", "c1"]);
+  });
+
+  test("per side travels with or without a target per set, and hand-written times arrive as times", () => {
+    const items = [{ ...pyramid, side: true }, { id: "i5", exId: "lunge", sets: 3, reps: "30 sec", side: true }, { id: "i6", exId: "curl", sets: 3, reps: "12" }];
+    const got = trip(planToPayload({ ...plan, days: [{ id: "d1", name: "A", items }] }, state)).items;
+    expect(got.map((i) => [i.reps, i.side, i.each?.length])).toEqual([["12", true, 3], ["0.5 min", true, undefined], ["12", undefined, undefined]]);
   });
 
   test("the shared numbers stay where an older app reads them, and a damaged list is dropped", () => {
