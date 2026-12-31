@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { Text, View, type ViewStyle } from "react-native";
 
+import { FlameFill } from "@/components/app/Flame";
 import { useAppColorScheme, useThemeColors } from "@/lib/theme";
 
 import type { ToggleProps } from "./types";
@@ -22,6 +23,7 @@ export function Toggle({ label, detail, value, onChange, disabled, tint }: Toggl
         {detail ? <Text style={{ fontSize: 15, color: c.mutedForeground }}>{detail}</Text> : null}
       </View>
       <View className="switch" style={[{ width: W, height: H, borderRadius: H / 2, padding: GAP, backgroundColor: value ? (tint ?? c.primary) : off }, slide]}>
+        {value && !tint ? <FlameFill radius={H / 2} /> : null}
         <View className="switch-thumb" style={[{ width: H - GAP * 2, height: H - GAP * 2, borderRadius: H / 2, backgroundColor: "#ffffff", transform: [{ translateX: value ? W - H : 0 }] }, slide]} />
         {createElement("input", {
           type: "checkbox",

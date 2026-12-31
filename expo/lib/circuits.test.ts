@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { addToCircuit, blocksOf, dissolve, moveBlockUp, moveItemUp, tidy, trainingOf } from "./circuits";
+import { addToCircuit, blocksOf, dissolve, moveBlockUp, moveItemUp, nextSet, tidy, trainingOf } from "./circuits";
 import { decodePayload, encodePayload } from "./share/codec";
 import { importPlan, planToPayload } from "./share/merge";
-import type { AppState, Plan, PlanDay, PlanItem } from "./types";
+import type { AppState, Plan, PlanDay, PlanItem, SessionEntry } from "./types";
 
 const it = (id: string, circuit?: string): PlanItem => ({ id, exId: id, sets: 4, reps: "10", rest: 90, ...(circuit ? { circuit } : {}) });
 const day: PlanDay = {
@@ -55,5 +55,26 @@ describe("circuits", () => {
     const got = importPlan({ ...state, settings: { ...state.settings, userId: "c1" } }, payload).plans[0].days[0];
     expect(got.circuits).toEqual([{ id: "c1", rounds: 3, rest: 75 }]);
     expect(got.items.map((i) => i.circuit ?? "")).toEqual(["", "c1", "c1", "c1", ""]);
+  });
+});
+
+describe("the set to do now", () => {
+  const e = (done: string, circuit?: string): SessionEntry => ({ exId: "x", exName: "x", sets: [...done].map((d) => ({ w: 0, r: 1, done: d === "x" })), ...(circuit ? { circuit } : {}) });
+
+  test("the next of the exercise begun, else the first one not begun", () => {
+    expect(nextSet([e("---"), e("---")])).toEqual({ entry: 0, set: 0 });
+    expect(nextSet([e("xx-"), e("---")])).toEqual({ entry: 0, set: 2 });
+    expect(nextSet([e("xxx"), e("---")])).toEqual({ entry: 1, set: 0 });
+    expect(nextSet([e("---"), e("x--")])).toEqual({ entry: 1, set: 1 });
+  });
+
+  test("a circuit goes round by round", () => {
+    expect(nextSet([e("x--", "c"), e("---", "c")])).toEqual({ entry: 1, set: 0 });
+    expect(nextSet([e("x--", "c"), e("x--", "c")])).toEqual({ entry: 0, set: 1 });
+  });
+
+  test("nothing when all is done, or there is nothing", () => {
+    expect(nextSet([e("xx"), e("")])).toBeUndefined();
+    expect(nextSet([])).toBeUndefined();
   });
 });

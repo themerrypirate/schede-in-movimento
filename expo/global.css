@@ -2,14 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Il quaderno di ghisa: fondo ghisa, inchiostro gesso, ambra dei numeri fusi sui dischi. lib/theme.ts mirrors these as hex. */
+/* Il quaderno di ghisa: fondo ghisa, inchiostro gesso, arancio della fiamma. lib/theme.ts mirrors these as hex. */
 @layer base {
   :root {
     --background: 238 240 244;
     --foreground: 21 23 26;
     --card: 255 255 255;
     --card-foreground: 21 23 26;
-    --primary: 154 98 0;
+    --primary: 173 69 0;
     --primary-foreground: 255 255 255;
     --secondary: 232 233 235;
     --secondary-foreground: 21 23 26;
@@ -26,7 +26,7 @@
     --foreground: 242 241 236;
     --card: 45 50 58;
     --card-foreground: 242 241 236;
-    --primary: 245 184 28;
+    --primary: 255 148 22;
     --primary-foreground: 23 19 10;
     --secondary: 65 71 80;
     --secondary-foreground: 242 241 236;

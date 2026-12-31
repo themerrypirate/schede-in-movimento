@@ -54,7 +54,7 @@ function Side({
       {(Object.keys(shapes) as MuscleId[]).map((m) => {
         const worked = load[m] > 0;
         const t = max > 0 ? Math.min(1, load[m] / max) : 0;
-        // On the heat scale the colour says how much, so it stays solid; otherwise amber fades in with the load.
+        // On the heat scale the colour says how much, so it stays solid; otherwise the orange fades in with the load.
         const hot = worked && scale ? heat(t) : null;
         const own = `${lit}-${m}`;
         return (

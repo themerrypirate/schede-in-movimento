@@ -1,5 +1,6 @@
 import { Text as RNText, useWindowDimensions, View } from "react-native";
 
+import { FlameFill } from "@/components/app/Flame";
 import { type Lang } from "@/lib/i18n";
 import { READABLE_WIDTH } from "@/lib/layout";
 import { DAY, startOfDay, startOfWeek } from "@/lib/stats";
@@ -59,9 +60,11 @@ export function TrainingGrid({ trained, now, lang, label, inset = 0 }: { trained
             {week.map((d) => (
               <View
                 key={d.t}
-                className={d.lit ? "bg-primary" : "bg-secondary"}
+                className={d.lit ? "flame-spark" : "bg-secondary"}
                 style={{ width: cell, height: cell, borderRadius: 5, opacity: d.future ? 0.4 : 1, borderWidth: d.today ? 2 : 0, borderColor: c.foreground }}
-              />
+              >
+                {d.lit ? <FlameFill radius={d.today ? 3 : 5} /> : null}
+              </View>
             ))}
           </View>
         ))}
