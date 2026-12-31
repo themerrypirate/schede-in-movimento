@@ -1,0 +1,61 @@
+import { minutesOf } from "./exercises";
+import { fmtNum } from "./stats";
+import type { PlanItem, SetLog, SetTarget } from "./types";
+
+// An exercise asks the same of every set (`reps`, `weight`), or has one target per set in `each`.
+// The number of sets lives elsewhere (`sets`, or the rounds of its circuit), so `each` is always read through `targetsOf`.
+
+/** As many as a share link carries: a slip on the number of sets must not fill the screen with rows. */
+const MAX_SETS = 99;
+
+/** The target of each of the `count` sets: missing ones repeat the last. Undefined when every set is the same. */
+export function targetsOf(item: PlanItem, count: number): SetTarget[] | undefined {
+  const each = item.each;
+  if (!each?.length) return undefined;
+  return Array.from({ length: Math.min(MAX_SETS, Math.max(1, count)) }, (_, i) => each[Math.min(i, each.length - 1)]);
+}
+
+/** `reps` and `weight` follow the first set: what an older copy of the app, which ignores `each`, will show. */
+function withEach(item: PlanItem, each: SetTarget[]): PlanItem {
+  return { ...item, each, reps: each[0].reps, weight: each[0].weight };
+}
+
+/** Gives each set its own target, all starting from the shared one. */
+export function vary(item: PlanItem, count: number): PlanItem {
+  return withEach(item, Array.from({ length: Math.min(MAX_SETS, Math.max(1, count)) }, () => ({ reps: item.reps, ...(item.weight ? { weight: item.weight } : {}) })));
+}
+
+/** Back to one target for every set: the first one's. */
+export function unify(item: PlanItem): PlanItem {
+  return { ...item, each: undefined };
+}
+
+/** Changes one set. Targets past `count` are kept, so lowering the sets by mistake loses nothing. */
+export function setTarget(item: PlanItem, count: number, index: number, patch: Partial<SetTarget>): PlanItem {
+  const now = targetsOf(item, count);
+  if (!now) return item;
+  return withEach(item, [...now.map((t, i) => (i === index ? { ...t, ...patch } : t)), ...(item.each ?? []).slice(count)]);
+}
+
+/** One line for all the sets: "12 / 10 / 8", or "60×12  65×10  70×8" as finished sets are written. */
+export function targetText(each: SetTarget[]): string {
+  if (!each.some((t) => t.weight)) return each.map((t) => t.reps || "–").join(" / ");
+  return each.map((t) => (minutesOf(t.reps) != null ? `${t.weight ? `${fmtNum(t.weight)} kg · ` : ""}${t.reps}` : `${fmtNum(t.weight ?? 0)}×${t.reps || "–"}`)).join("  ");
+}
+
+/**
+ * The sets a workout starts with when each has its own target. What the plan asks comes first, so a change made by
+ * the trainer shows at once; `last` fills what the plan leaves open. `again`: last time followed these same targets,
+ * set by set, so its numbers win.
+ */
+export function startingSets(each: SetTarget[], last: SetLog[], again: boolean): SetLog[] {
+  const repeat = again && last.length === each.length;
+  return each.map((t, i) => {
+    const p = last[Math.min(i, last.length - 1)];
+    const w = (repeat ? p?.w : t.weight ?? p?.w) ?? 0;
+    const minutes = minutesOf(t.reps);
+    if (minutes != null) return { w, r: 0, m: (repeat ? p?.m : undefined) ?? minutes, done: false };
+    const r = parseInt(t.reps, 10) || 0;
+    return { w, r: (repeat && p?.m == null ? p?.r : undefined) ?? (r || (p?.r ?? 0)), done: false };
+  });
+}

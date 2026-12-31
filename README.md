@@ -4,7 +4,7 @@ A clean, offline workout log for Android and the browser. No account, no server:
 
 ## What it does
 
-- **Plans and routines**: build multi-day plans or single reusable routines, with circuits.
+- **Plans and routines**: build multi-day plans or single reusable routines, with circuits, and different reps, weight or time for each set when needed.
 - **Workouts**: run a workout from a plan, a routine or freely, with an optional rest timer.
 - **Exercise library**: over 700 exercises, strength, cardio and stretching; pick them by muscle on a body map, by equipment or by typing; add your own, with equipment, secondary muscles, and sets, reps, minutes and weight to start from.
 - **Exercise pictures**: the start and end pose of the built-in exercises, alternating.

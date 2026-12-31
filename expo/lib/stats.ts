@@ -55,14 +55,14 @@ export function exerciseHistory(sessions: Session[], exId: string): ExercisePoin
   return out.sort((a, b) => a.date - b.date);
 }
 
-/** The sets logged the last time this exercise was done. */
-export function lastSets(sessions: Session[], exId: string): SetLog[] {
+/** The sets logged the last time this exercise was done; with `target`, those of the entry that followed it, if any. */
+export function lastSets(sessions: Session[], exId: string, target?: string): SetLog[] {
   let latest: Session | undefined;
   for (const s of sessions) {
     if (!s.end || (latest && s.start < latest.start)) continue;
     if (s.entries.some((e) => e.exId === exId && e.sets.some((x) => x.done))) latest = s;
   }
-  return latest?.entries.find((e) => e.exId === exId)?.sets.filter((x) => x.done) ?? [];
+  return latest?.entries.find((e) => e.exId === exId && (target === undefined || e.target === target))?.sets.filter((x) => x.done) ?? [];
 }
 
 /** Done sets per muscle since `since`: a primary muscle counts 1, a secondary 0.5. */

@@ -1,4 +1,5 @@
-import type { Circuit, PlanDay, PlanItem } from "./types";
+import { targetsOf } from "./set-targets";
+import type { Circuit, PlanDay, PlanItem, SetTarget } from "./types";
 
 /** A stretch of a day: one exercise on its own, or the exercises of a circuit, done one after the other for `rounds`. */
 export interface Block { circuit?: Circuit; items: PlanItem[] }
@@ -56,21 +57,25 @@ export function moveItemUp(day: PlanDay, itemId: string): PlanDay {
   return { ...day, items };
 }
 
-/** Turns a circuit back into plain exercises. */
+/** Turns a circuit back into plain exercises; one with a target per round keeps them all, as sets. */
 export function dissolve(day: PlanDay, circuitId: string): PlanDay {
-  return tidy({ ...day, items: day.items.map((i) => (i.circuit === circuitId ? { ...i, circuit: undefined } : i)) });
+  const rounds = day.circuits?.find((c) => c.id === circuitId)?.rounds;
+  return tidy({ ...day, items: day.items.map((i) => (i.circuit === circuitId ? { ...i, circuit: undefined, ...(i.each && rounds ? { sets: rounds } : {}) } : i)) });
 }
 
 /**
  * How each exercise of the day is trained: in a circuit the rounds are its sets, and only the last exercise
  * of the round carries a rest (the pause between rounds); the others carry 0, which means no pause.
+ * `each` holds one target per set, when they differ.
  */
-export function trainingOf(day: PlanDay): { item: PlanItem; sets: number; rest?: number; circuit?: string }[] {
+export function trainingOf(day: PlanDay): { item: PlanItem; sets: number; rest?: number; circuit?: string; each?: SetTarget[] }[] {
   return blocksOf(day).flatMap((b) =>
-    b.items.map((item, n) =>
-      b.circuit
-        ? { item, sets: Math.max(1, b.circuit.rounds), rest: n === b.items.length - 1 ? b.circuit.rest ?? DEFAULT_ROUND_REST : 0, circuit: b.circuit.id }
-        : { item, sets: item.sets, rest: item.rest },
-    ),
+    b.items.map((item, n) => {
+      const sets = b.circuit ? Math.max(1, b.circuit.rounds) : item.sets;
+      const each = targetsOf(item, sets);
+      return b.circuit
+        ? { item, sets, rest: n === b.items.length - 1 ? b.circuit.rest ?? DEFAULT_ROUND_REST : 0, circuit: b.circuit.id, each }
+        : { item, sets, rest: item.rest, each };
+    }),
   );
 }

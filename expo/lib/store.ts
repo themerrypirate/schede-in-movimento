@@ -7,9 +7,10 @@ import { getLang } from "./i18n";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
+import { startingSets, targetText } from "./set-targets";
 import { lastSets } from "./stats";
 import { allKeys, readText, writeText } from "./storage";
-import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, Settings, Slot } from "./types";
+import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetTarget, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
 /** Copies of saved data that could not be read are kept under this, never deleted by the app. */
@@ -107,9 +108,11 @@ export function setState(next: AppState | ((s: AppState) => AppState)) {
 
 /** Timed sets logged before their minutes were kept: the target they were done with has them. */
 function withMinutes(s: Session): Session {
-  if (!s.entries.some((e) => minutesOf(e.target) != null && e.sets.some((x) => x.m == null))) return s;
+  // Only targets such as "3 × 1 min": one with a target per set came later, and may mix minutes and repetitions.
+  const shared = (e: SessionEntry) => (/^\d+ × /.test(e.target ?? "") ? minutesOf(e.target) : undefined);
+  if (!s.entries.some((e) => shared(e) != null && e.sets.some((x) => x.m == null))) return s;
   return { ...s, entries: s.entries.map((e) => {
-    const m = minutesOf(e.target);
+    const m = shared(e);
     return m == null ? e : { ...e, sets: e.sets.map((x) => (x.m == null ? { ...x, r: 0, m } : x)) };
   }) };
 }
@@ -269,7 +272,9 @@ export function saveAsRoutine(session: Session, name: string): Plan {
       items: session.entries.map((e) => {
         const done = e.sets.filter((x) => x.done);
         const first = done[0] ?? e.sets[0];
-        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? `${first.m} min` : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(e.rest ? { rest: e.rest } : {}) };
+        const each = (done.length ? done : e.sets).map((x): SetTarget => ({ reps: x.m != null ? `${x.m} min` : String(x.r || 10), ...(x.w ? { weight: x.w } : {}) }));
+        const differ = each.some((t) => t.reps !== each[0].reps || t.weight !== each[0].weight);
+        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? `${first.m} min` : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.rest ? { rest: e.rest } : {}) };
       }),
     }],
   };
@@ -322,6 +327,13 @@ function entryFor(exId: string, lang: "it" | "en", count: number, weight?: numbe
   return { exId, exName: nameOf(exId, lang), sets };
 }
 
+/** An exercise whose sets differ from one another. */
+function variedEntry(exId: string, lang: "it" | "en", each: SetTarget[]): SessionEntry {
+  const target = targetText(each);
+  const same = lastSets(state.sessions, exId, target);
+  return { exId, exName: nameOf(exId, lang), target, sets: startingSets(each, same.length ? same : lastSets(state.sessions, exId), same.length > 0) };
+}
+
 export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, title?: string) {
   const session: Session = {
     id: newId(),
@@ -330,9 +342,8 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
     planShareId: plan?.shareId,
     dayId: day?.id,
     start: Date.now(),
-    entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit }) => ({
-      ...entryFor(i.exId, lang, sets, i.weight, i.reps),
-      target: `${sets} × ${i.reps}`,
+    entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit, each }) => ({
+      ...(each ? variedEntry(i.exId, lang, each) : { ...entryFor(i.exId, lang, sets, i.weight, i.reps), target: `${sets} × ${i.reps}` }),
       rest,
       ...(circuit ? { circuit } : {}),
       note: undefined,

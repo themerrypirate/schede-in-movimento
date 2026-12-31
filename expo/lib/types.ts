@@ -28,12 +28,17 @@ export interface Exercise {
   kind?: ExerciseKind;
 }
 
+/** What one set asks for: "12", "8-10" or "1 min", with its kilos. */
+export interface SetTarget { reps: string; weight?: number }
+
 export interface PlanItem {
   id: string;
   exId: string;
   sets: number;
   reps: string;
   weight?: number;
+  /** One target per set (or round), when they differ; read only through `lib/set-targets`. `reps` and `weight` then repeat the first. */
+  each?: SetTarget[];
   rest?: number;
   note?: string;
   /** The circuit this exercise belongs to, by id; its sets and rest then come from the circuit. */
