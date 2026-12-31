@@ -6,7 +6,6 @@ import { useThemeColors } from "@/lib/theme";
 
 export interface RadarAxis { label: string; value: number; text: string }
 
-const HEIGHT = 292;
 
 /** One spoke per body section; the shape reaches further where more was trained. The widest spoke is the largest value. */
 export function RadarChart({ axes, label }: { axes: RadarAxis[]; label: string }) {
@@ -14,8 +13,10 @@ export function RadarChart({ axes, label }: { axes: RadarAxis[]; label: string }
   const [w, setW] = useState(0);
   const n = axes.length;
   const cx = w / 2;
-  const cy = HEIGHT / 2;
-  const R = Math.max(40, Math.min(w / 2 - 78, HEIGHT / 2 - 54));
+  // The side labels take 60 pt each; the box is only as tall as the shape and its labels need.
+  const R = Math.max(40, Math.min((w / 2 - 74) / Math.cos(Math.PI / 6), 100));
+  const height = R * 2 + 108;
+  const cy = height / 2;
   const max = Math.max(...axes.map((a) => a.value), 0.0001);
   const dir = (i: number) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -31,10 +32,10 @@ export function RadarChart({ axes, label }: { axes: RadarAxis[]; label: string }
       accessible
       accessibilityLabel={`${label}: ${axes.map((a) => `${a.label} ${a.text}`).join(", ")}`}
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ height: HEIGHT }}
+      style={{ height }}
     >
       {w > 0 ? (
-        <Svg width={w} height={HEIGHT}>
+        <Svg width={w} height={height}>
           {[1 / 3, 2 / 3, 1].map((f) => (
             <Polygon key={f} points={ring(f)} fill="none" stroke={c.border} strokeWidth={1} />
           ))}

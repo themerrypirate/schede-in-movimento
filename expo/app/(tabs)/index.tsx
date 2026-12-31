@@ -9,17 +9,15 @@ import { TrainingGrid } from "@/components/app/TrainingGrid";
 import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
-import { fmtDate, fmtDayShort, useL, useLang } from "@/lib/i18n";
+import { fmtDate, fmtDayShort, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
 import { pendingReportCount, sendReport } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
-import { DAY, dayKey, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
+import { DAY, dayKey, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, some, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { addPlan, clearSample, closeRescued, myPlans, rescuedText, setSchedule, startSession, useStore, useUnsaved } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, onFlame, space, useThemeColors } from "@/lib/theme";
-
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The card at the top: what today holds, under the flame. `calm` is for a day that asks for nothing, `done` for one whose workout is finished. */
 function DayCard({ title, detail, hint, calm, done, onPress, children }: { title: string; detail?: string; hint?: string; calm?: boolean; done?: boolean; onPress?: () => void; children?: ReactNode }) {
@@ -89,7 +87,7 @@ export default function HomeScreen() {
       ? [{
           id: "send",
           kind: "send" as const,
-          title: L(`Non mandi i tuoi allenamenti da ${settings.remindDays} giorni`, `You haven't sent your workouts for ${settings.remindDays} days`),
+          title: L(`Non mandi i tuoi allenamenti da ${some(settings.remindDays, "giorno", "giorni")}`, `You haven't sent your workouts for ${some(settings.remindDays, "day", "days")}`),
           body: L("Apri l'app e tocca Invia al trainer.", "Open the app and tap Send to trainer."),
           at: new Date(Math.max(lastMark + settings.remindDays * DAY, now + 60_000)),
         }]
@@ -105,7 +103,7 @@ export default function HomeScreen() {
     else if (r.outcome === "unavailable") toast.show({ message: L("Invio di file non disponibile in questa versione", "File sharing isn't available in this version") });
     else if (r.undo)
       toast.show({
-        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : L(`${r.count} allenamenti inviati`, `${r.count} workouts sent`),
+        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : L(some(r.count, "allenamento inviato", "allenamenti inviati"), some(r.count, "workout sent", "workouts sent")),
         action: { label: L("Annulla", "Undo"), onPress: r.undo },
       });
   };
@@ -113,7 +111,7 @@ export default function HomeScreen() {
   return (
     <ScrollView className="flex-1" contentContainerStyle={[readable, pad]}>
       <View className="px-margin">
-        <Text variant="caption" className="capitalize">{fmtDate(now, lang, true)}</Text>
+        <Text variant="caption">{fmtDayTitle(now, lang)}</Text>
       </View>
       <ScreenTitle
         right={
@@ -153,7 +151,7 @@ export default function HomeScreen() {
         <DayCard title={active.title || L("Allenamento libero", "Free workout")}>
           <View className="flex-row items-baseline gap-stack">
             <LiveTime date={new Date(active.start)} format="timer" size={22} weight="bold" color={c.primary} />
-            <Text variant="caption">{L(`${sessionSets(active)} serie fatte`, `${sessionSets(active)} sets done`)}</Text>
+            <Text variant="caption">{L(some(sessionSets(active), "serie fatta", "serie fatte"), some(sessionSets(active), "set done", "sets done"))}</Text>
           </View>
           <BigButton label={L("Riprendi", "Resume")} onPress={() => router.push("/session")} />
         </DayCard>
@@ -168,7 +166,7 @@ export default function HomeScreen() {
         <DayCard
           calm
           title={L("Oggi riposo", "Rest day")}
-          detail={`${rest.key === dayKey(startOfDay(now) + DAY * 1.5) ? L("Domani", "Tomorrow") : capital(fmtDate(keyToTime(rest.key), lang, true))} · ${rest.next.kind === "free" ? L("Allenamento libero", "Free workout") : rest.next.kind === "routine" ? rest.next.plan?.name : rest.next.day?.name}`}
+          detail={`${rest.key === dayKey(startOfDay(now) + DAY * 1.5) ? L("Domani", "Tomorrow") : fmtDayTitle(keyToTime(rest.key), lang)} · ${rest.next.kind === "free" ? L("Allenamento libero", "Free workout") : rest.next.kind === "routine" ? rest.next.plan?.name : rest.next.day?.name}`}
           onPress={() => router.push(`/calendar?date=${rest.key}`)}
         >
           {rest.next.kind === "free" || rest.next.day?.items.length ? <BigButton tone="ember" label={L("Anticipa a oggi", "Do it today")} onPress={bringForward} /> : null}
@@ -181,7 +179,7 @@ export default function HomeScreen() {
         <DayCard
           calm={day.items.length === 0}
           title={planned?.kind === "routine" ? plan.name : day.name}
-          detail={day.items.length === 0 ? L("Non ha ancora esercizi", "No exercises yet") : planned?.kind === "routine" ? L(`Routine · ${day.items.length} esercizi`, `Routine · ${day.items.length} exercises`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}
+          detail={day.items.length === 0 ? L("Non ha ancora esercizi", "No exercises yet") : planned?.kind === "routine" ? L(`Routine · ${some(day.items.length, "esercizio", "esercizi")}`, `Routine · ${some(day.items.length, "exercise", "exercises")}`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}
           hint={planned?.kind === "routine" ? L("Apre la routine", "Opens the routine") : L("Apre la scheda", "Opens the plan")}
           onPress={openPlan}
         >
@@ -238,7 +236,7 @@ export default function HomeScreen() {
           trained={trained}
           now={now}
           lang={lang}
-          label={(n, w) => L(`${n} allenamenti nelle ultime ${w} settimane`, `${n} workouts in the last ${w} weeks`)}
+          label={(n, w) => L(`${some(n, "allenamento", "allenamenti")} nelle ultime ${w} settimane`, `${some(n, "workout", "workouts")} in the last ${w} weeks`)}
         />
       </Panel>
 
@@ -260,8 +258,8 @@ export default function HomeScreen() {
           <SectionTitle className="mt-group mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
           <Group>
             <Row
-              title={overdue ? L(`Non mandi i tuoi allenamenti da ${Math.floor((now - lastMark) / DAY)} giorni`, `You haven't sent your workouts for ${Math.floor((now - lastMark) / DAY)} days`) : L("Invia al trainer", "Send to trainer")}
-              detail={L(`${toSend} allenamenti da inviare`, `${toSend} workouts to send`)}
+              title={overdue ? L(`Non mandi i tuoi allenamenti da ${some(Math.floor((now - lastMark) / DAY), "giorno", "giorni")}`, `You haven't sent your workouts for ${some(Math.floor((now - lastMark) / DAY), "day", "days")}`) : L("Invia al trainer", "Send to trainer")}
+              detail={L(`${some(toSend, "allenamento", "allenamenti")} da inviare`, `${some(toSend, "workout", "workouts")} to send`)}
               onPress={send}
               chevron
               last

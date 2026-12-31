@@ -17,10 +17,10 @@ import { readyChime } from "@/lib/chime";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
 import { readable, useNarrow } from "@/lib/layout";
-import { nextSet } from "@/lib/circuits";
-import { setsAs } from "@/lib/set-targets";
-import { fmtNum, lastSets, sessionSets, sessionVolume, setText } from "@/lib/stats";
-import { discardActive, finishActive, getState, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
+import { changeSets, nextSet, withoutEntry } from "@/lib/circuits";
+import { setsAs, showTarget } from "@/lib/set-targets";
+import { fmtNum, lastSets, sessionSets, sessionVolume, setText, some } from "@/lib/stats";
+import { discardActive, finishActive, getState, resumeActive, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 import type { SessionEntry, SetLog } from "@/lib/types";
@@ -60,6 +60,7 @@ export default function SessionScreen() {
     const entry = active.entries[i];
     const done = !entry.sets[j].done;
     setSet(i, j, { done });
+    if (done) updateActive((a) => ({ ...a, lastSetAt: Date.now() }));
     tick();
     // The rest timer is optional: it starts only while it is switched on.
     // Inside a circuit round there is no pause: only its last exercise carries the rest between rounds.
@@ -71,13 +72,19 @@ export default function SessionScreen() {
   };
 
   const finish = () => {
+    const left = active.entries.reduce((n, e) => n + e.sets.filter((x) => !x.done).length, 0);
     const done = finishActive();
-    success();
-    if (done && done.entries.length > 0) router.replace(`/history/${done.id}?done=1`);
-    else {
+    const resume = { label: L("Riprendi", "Resume"), onPress: () => { resumeActive(active, done?.id); router.replace("/session"); } };
+    if (done && done.entries.length > 0) {
+      success();
+      router.replace(`/history/${done.id}?done=1`);
+      // Ended early, or by mistake: the way back is one tap.
+      if (left) toast.show({ message: L(`${some(left, "serie non segnata", "serie non segnate")}`, `${some(left, "set not ticked", "sets not ticked")}`), action: resume });
+    } else {
       // Nothing was logged: there is no workout to keep.
       if (done) setState((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== done.id) }));
       router.replace("/");
+      if (active.entries.length) toast.show({ message: L("Nessuna serie segnata: non ho salvato nulla", "No set ticked: nothing was saved"), action: resume });
     }
   };
 
@@ -140,7 +147,7 @@ export default function SessionScreen() {
               {opens ? (
                 <View className="mb-stack">
                   <RNText accessibilityRole="header" className="uppercase text-primary" style={{ fontFamily: display.bold, fontSize: 20, lineHeight: 26, letterSpacing: 0.6 }}>
-                    {L(`Circuito · ${entry.sets.length} giri`, `Circuit · ${entry.sets.length} rounds`)}
+                    {L(`Circuito · ${some(entry.sets.length, "giro", "giri")}`, `Circuit · ${some(entry.sets.length, "round", "rounds")}`)}
                   </RNText>
                   <Text variant="caption">{L("Un giro: una serie di ogni esercizio, senza pausa. Il recupero parte dopo l'ultimo.", "One round: a set of each exercise, no pause. Rest starts after the last one.")}</Text>
                 </View>
@@ -158,7 +165,7 @@ export default function SessionScreen() {
                   accessibilityLabel={L(`Rimuovi ${entry.exName}`, `Remove ${entry.exName}`)}
                   onPress={() => {
                     const saved = active.entries;
-                    updateActive((a) => ({ ...a, entries: a.entries.filter((_, n) => n !== i) }));
+                    updateActive((a) => ({ ...a, entries: withoutEntry(a.entries, i) }));
                     toast.show({ message: L("Esercizio rimosso", "Exercise removed"), action: { label: L("Annulla", "Undo"), onPress: () => updateActive((a) => ({ ...a, entries: saved })) } });
                   }}
                   className="items-center justify-center rounded-full active:bg-secondary"
@@ -168,7 +175,7 @@ export default function SessionScreen() {
                 </Pressable>
               </View>
               <Text variant="caption" className="mb-stack">
-                {[entry.target ? `${L("Obiettivo", "Target")} ${entry.target}${entry.side ? L(" per lato", " per side") : ""}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map(setText).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
+                {[entry.target ? `${L("Obiettivo", "Target")} ${showTarget(entry.target)}${entry.side ? L(" per lato", " per side") : ""}` : "", prev.length ? `${L("Ultima volta", "Last time")} ${prev.map(setText).join("  ")}` : ""].filter(Boolean).join("\n") || L("Prima volta", "First time")}
               </Text>
               {entry.planNote ? <Text className="mb-stack">{entry.planNote}</Text> : null}
               {shown === entry.exId ? <View className="mb-item"><ExerciseMotion key={entry.exId} id={entry.exId} name={entry.exName} size={260} /></View> : null}
@@ -198,7 +205,7 @@ export default function SessionScreen() {
               <View className="flex-row flex-wrap gap-stack">
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setEntry(i, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { w: 0, r: 0 }), done: false }] }))}
+                  onPress={() => updateActive((a) => ({ ...a, entries: changeSets(a.entries, i, true) }))}
                   className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70"
                 >
                   <Text className="text-[15px] font-semibold">+ {inCircuit ? L("Giro", "Round") : L("Serie", "Set")}</Text>
@@ -206,7 +213,7 @@ export default function SessionScreen() {
                 {entry.sets.length > 1 ? (
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => setEntry(i, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}
+                    onPress={() => updateActive((a) => ({ ...a, entries: changeSets(a.entries, i, false) }))}
                     className="min-h-[44px] justify-center rounded-control px-4 active:bg-secondary"
                   >
                     <Text className="text-[15px] font-medium text-muted-foreground">− {inCircuit ? L("Giro", "Round") : L("Serie", "Set")}</Text>

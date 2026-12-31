@@ -1,17 +1,18 @@
 import { router } from "expo-router";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 
-import { BigButton, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { BigButton, Disclosure, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl, Stepper, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { playChime, readyChime } from "@/lib/chime";
-import { DEFAULT_SHARE_BASE_URL, isPlaceholderBase } from "@/lib/config";
+import { isPlaceholderBase } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { askNotificationPermission } from "@/lib/os/notifications";
 import { pendingReportCount, sendReport, shareBase } from "@/lib/share/actions";
+import { some } from "@/lib/stats";
 import { clearSample, updateSettings, useStore } from "@/lib/store";
 
 export default function SettingsScreen() {
@@ -32,7 +33,7 @@ export default function SettingsScreen() {
     else if (r.outcome === "unavailable") toast.show({ message: L("Invio di file non disponibile in questa versione", "File sharing isn't available in this version") });
     else if (r.undo)
       toast.show({
-        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : L(`${r.count} allenamenti inviati`, `${r.count} workouts sent`),
+        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : L(some(r.count, "allenamento inviato", "allenamenti inviati"), some(r.count, "workout sent", "workouts sent")),
         action: { label: L("Annulla", "Undo"), onPress: r.undo },
       });
   };
@@ -68,7 +69,7 @@ export default function SettingsScreen() {
         <Toggle label={L("Timer di recupero", "Rest timer")} detail={L("Parte da solo dopo ogni serie segnata", "Starts on its own after each logged set")} value={s.restOn} onChange={(restOn) => updateSettings({ restOn })} />
         {s.restOn ? (
           <>
-          <Stepper label={L("Durata del recupero", "Rest length")} detail={L("Se l'esercizio non ne indica una", "When the exercise doesn't set one")} value={s.restSec} min={15} max={600} step={15} onChange={(restSec) => updateSettings({ restSec })} format={(v) => `${v} s`} />
+          <Stepper label={L("Durata del recupero", "Rest length")} detail={L("Se l'esercizio non la indica", "When the exercise has none")} value={s.restSec} min={15} max={600} step={15} onChange={(restSec) => updateSettings({ restSec })} format={(v) => `${v} s`} />
           <Toggle
             label={L("Suono", "Sound")}
             detail={L("Tre bip a fine recupero", "Three beeps when the rest ends")}
@@ -109,48 +110,36 @@ export default function SettingsScreen() {
         />
       </Panel>
 
-      <SectionTitle className="mb-stack">{L("Personal trainer", "Personal trainer")}</SectionTitle>
-      <Panel className="mb-group">
-        <Toggle
-          label={L("Sezione PT", "PT section")}
-          detail={L("Per chi segue altre persone: aggiunge in basso la sezione PT, con i clienti, le schede che prepari per loro e i loro progressi", "For those who coach others: adds the PT section to the bottom bar, with your clients, the plans you write for them and their progress")}
-          value={s.ptOn}
-          onChange={(ptOn) => updateSettings({ ptOn })}
-        />
-      </Panel>
-
       <SectionTitle className="mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
       <Panel className="mb-item gap-inline">
         <Text variant="caption">{L("Il tuo nome (compare nei link che condividi)", "Your name (shown in the links you share)")}</Text>
         <Input value={s.name} onChangeText={(name) => updateSettings({ name })} placeholder={L("Nome", "Name")} autoComplete="name" textContentType="name" />
       </Panel>
       <Group className="mb-item">
-        <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${toSend} allenamenti dall'ultimo invio`, `${toSend} workouts since the last send`) : L("Niente di nuovo da inviare", "Nothing new to send")} onPress={send} chevron />
+        <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${some(toSend, "allenamento", "allenamenti")} dall'ultimo invio`, `${some(toSend, "workout", "workouts")} since the last send`) : L("Niente di nuovo da inviare", "Nothing new to send")} onPress={send} chevron />
         <Row title={L("Importa da link o file", "Import from a link or file")} onPress={() => router.push("/import")} chevron last />
       </Group>
-      <Panel className="mb-item gap-item">
+      <Panel className="mb-group gap-item">
         <Toggle
           label={L("Promemoria di invio", "Send reminder")}
-          detail={L(`«Non mandi i tuoi allenamenti da ${s.remindDays} giorni»`, `“You haven't sent your workouts for ${s.remindDays} days”`)}
+          detail={L(`«Non mandi i tuoi allenamenti da ${some(s.remindDays, "giorno", "giorni")}»`, `“You haven't sent your workouts for ${some(s.remindDays, "day", "days")}”`)}
           value={s.remindOn}
           onChange={(remindOn) => {
             updateSettings({ remindOn });
             if (remindOn) askNotificationPermission();
           }}
         />
-        {s.remindOn ? <Stepper label={L("Dopo quanti giorni", "After how many days")} value={s.remindDays} min={1} max={30} onChange={(remindDays) => updateSettings({ remindDays })} format={(v) => L(`${v} giorni`, `${v} days`)} /> : null}
+        {s.remindOn ? <Stepper label={L("Dopo quanti giorni", "After how many days")} value={s.remindDays} min={1} max={30} onChange={(remindDays) => updateSettings({ remindDays })} format={(v) => L(some(v, "giorno", "giorni"), some(v, "day", "days"))} /> : null}
       </Panel>
 
-      <Panel className="mb-group gap-stack">
-        <Text variant="caption">{L("Indirizzo dei link condivisi", "Address of shared links")}</Text>
-        <Input value={s.baseUrl} onChangeText={(baseUrl) => updateSettings({ baseUrl })} placeholder={DEFAULT_SHARE_BASE_URL} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-        <Text variant="caption">
-          {isPlaceholderBase(s.baseUrl) || !s.baseUrl.trim()
-            ? base
-              ? L(`Non ancora impostato: per ora i link usano ${base}`, `Not set yet: for now links use ${base}`)
-              : L("Scrivi qui l'indirizzo della versione browser (per esempio la tua pagina GitHub Pages). Finché non lo imposti, i link non si possono creare.", "Enter the address of the browser version (for example your GitHub Pages site). Links can't be created until it is set.")
-            : L("I link che condividi iniziano con questo indirizzo. I dati stanno dopo il #, quindi non arrivano a nessun server.", "The links you share start with this address. The data sits after the #, so it reaches no server.")}
-        </Text>
+      <SectionTitle className="mb-stack">{L("Se segui altre persone", "If you coach others")}</SectionTitle>
+      <Panel className="mb-group">
+        <Toggle
+          label={L("Sezione PT", "PT section")}
+          detail={L("I tuoi clienti, le loro schede e i loro progressi, in basso accanto a Opzioni", "Your clients, their plans and their progress, in the bottom bar next to Options")}
+          value={s.ptOn}
+          onChange={(ptOn) => updateSettings({ ptOn })}
+        />
       </Panel>
 
       <SectionTitle className="mb-stack">{L("I tuoi dati", "Your data")}</SectionTitle>
@@ -169,6 +158,20 @@ export default function SettingsScreen() {
           last
         />
       </Group>
+
+      {/* Rarely touched: folded, unless links cannot be made without it. */}
+      <Disclosure boxed className="mb-group" title={L("Indirizzo dei link", "Link address")} defaultOpen={!base}>
+        <View className="gap-stack px-inset pb-inset">
+        <Input accessibilityLabel={L("Indirizzo dei link condivisi", "Address of shared links")} value={isPlaceholderBase(s.baseUrl) ? "" : s.baseUrl} onChangeText={(baseUrl) => updateSettings({ baseUrl })} placeholder="https://…" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+        <Text variant="caption">
+          {isPlaceholderBase(s.baseUrl) || !s.baseUrl.trim()
+            ? base
+              ? L(`Non ancora impostato: per ora i link usano ${base}`, `Not set yet: for now links use ${base}`)
+              : L("Scrivi qui l'indirizzo della versione browser (per esempio la tua pagina GitHub Pages). Finché non lo imposti, i link non si possono creare.", "Enter the address of the browser version (for example your GitHub Pages site). Links can't be created until it is set.")
+            : L("I link che condividi iniziano con questo indirizzo. I dati stanno dopo il #, quindi non arrivano a nessun server.", "The links you share start with this address. The data sits after the #, so it reaches no server.")}
+        </Text>
+        </View>
+      </Disclosure>
 
       {hasSample ? (
         <Panel className="mb-group gap-stack">

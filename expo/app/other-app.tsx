@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useL, useLang } from "@/lib/i18n";
 import { addOtherApp, type OtherAppFile, type OtherAppOptions, readOtherApp, type Unit } from "@/lib/other-apps";
 import { filesAvailable, pickTextFile } from "@/lib/share/send";
+import { some } from "@/lib/stats";
 import { commit, getState, setState, useStore } from "@/lib/store";
 
 /** For who comes from another workout app: its exported file becomes workouts here. Nothing changes until the person confirms. */
@@ -46,7 +47,7 @@ export default function OtherAppScreen() {
         return;
       }
       toast.show({
-        message: r.added ? L(`${r.added} allenamenti importati`, `${r.added} workouts imported`) : L("Importazione completata", "Import complete"),
+        message: r.added ? L(some(r.added, "allenamento importato", "allenamenti importati"), some(r.added, "workout imported", "workouts imported")) : L("Importazione completata", "Import complete"),
         action: { label: L("Annulla", "Undo"), onPress: () => setState(before) },
       });
       router.replace("/progress");
@@ -65,11 +66,11 @@ export default function OtherAppScreen() {
         <Panel className="gap-item">
           {n ? (
             <View>
-              <Text className="font-semibold">{L(`${n} allenamenti`, `${n} workouts`)}</Text>
+              <Text className="font-semibold">{L(some(n, "allenamento", "allenamenti"), some(n, "workout", "workouts"))}</Text>
               <Text variant="caption">{`${year(file.workouts[n - 1].start)} – ${year(file.workouts[0].start)}`}</Text>
             </View>
           ) : null}
-          {file.measures.length ? <Text className="font-semibold">{L(`${file.measures.length} giorni di misure`, `${file.measures.length} days of measurements`)}</Text> : null}
+          {file.measures.length ? <Text className="font-semibold">{L(some(file.measures.length, "giorno di misure", "giorni di misure"), some(file.measures.length, "day of measurements", "days of measurements"))}</Text> : null}
           {preview.already ? <Text variant="caption">{L(`${preview.already} già presenti: non vengono duplicati.`, `${preview.already} already there: not duplicated.`)}</Text> : null}
           {file.unread ? <Text variant="caption">{L(`${file.unread} righe non leggibili, saltate.`, `${file.unread} unreadable rows, skipped.`)}</Text> : null}
           {file.askUnit ? (

@@ -95,6 +95,8 @@ export interface Session {
   end?: number;
   note?: string;
   entries: SessionEntry[];
+  /** While training: when the last set was ticked, epoch ms. */
+  lastSetAt?: number;
   /** When a finished workout was last corrected, epoch ms: a newer one replaces the trainer's copy. */
   editedAt?: number;
   sample?: boolean;

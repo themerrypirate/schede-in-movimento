@@ -104,3 +104,28 @@ export function nextSet(entries: SessionEntry[]): { entry: number; set: number }
   }
   return begun ?? fresh;
 }
+
+/** Where the circuit an exercise of a running workout belongs to starts and ends (`to` excluded); just itself outside a circuit. */
+function roundOf(entries: SessionEntry[], at: number): { from: number; to: number } {
+  const id = entries[at].circuit;
+  let from = at, to = at + 1;
+  while (id && entries[from - 1]?.circuit === id) from--;
+  while (id && entries[to]?.circuit === id) to++;
+  return { from, to };
+}
+/** One set more, like the last one, or one less; in a circuit it is a round, so every exercise of it changes. */
+export function changeSets(entries: SessionEntry[], at: number, more: boolean): SessionEntry[] {
+  const { from, to } = roundOf(entries, at);
+  const count = Math.max(1, entries[at].sets.length + (more ? 1 : -1));
+  return entries.map((e, n) => {
+    if (n < from || n >= to) return e;
+    const last = e.sets[e.sets.length - 1] ?? { w: 0, r: 0, done: false };
+    return { ...e, sets: Array.from({ length: count }, (_, i) => e.sets[i] ?? { ...last, done: false }) };
+  });
+}
+/** Takes an exercise out; when it closed the round, the pause between rounds passes to the one that closes it now. */
+export function withoutEntry(entries: SessionEntry[], at: number): SessionEntry[] {
+  const { from, to } = roundOf(entries, at);
+  const rest = entries[at].rest;
+  return entries.map((e, n) => (n === at - 1 && at === to - 1 && at > from ? { ...e, rest } : e)).filter((_, n) => n !== at);
+}

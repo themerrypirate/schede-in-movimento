@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { addToCircuit, blocksOf, dissolve, moveBlockUp, moveItemUp, nextSet, tidy, trainingOf } from "./circuits";
+import { addToCircuit, blocksOf, changeSets, dissolve, moveBlockUp, moveItemUp, nextSet, tidy, trainingOf, withoutEntry } from "./circuits";
 import { decodePayload, encodePayload } from "./share/codec";
 import { importPlan, planToPayload } from "./share/merge";
 import type { AppState, Plan, PlanDay, PlanItem, SessionEntry } from "./types";
@@ -77,4 +77,24 @@ describe("the set to do now", () => {
     expect(nextSet([e("xx"), e("")])).toBeUndefined();
     expect(nextSet([])).toBeUndefined();
   });
+});
+
+const entry = (exId: string, circuit?: string, rest?: number, n = 3) => ({ exId, exName: exId, ...(circuit ? { circuit } : {}), ...(rest !== undefined ? { rest } : {}), sets: Array.from({ length: n }, () => ({ w: 10, r: 5, done: true })) });
+
+test("a round more or less changes every exercise of the circuit, and no other", () => {
+  const e = [entry("a"), entry("b", "z", 0), entry("c", "z", 60), entry("d")];
+  const more = changeSets(e, 1, true);
+  expect(more.map((x) => x.sets.length)).toEqual([3, 4, 4, 3]);
+  expect(more[2].sets[3]).toEqual({ w: 10, r: 5, done: false });
+  expect(changeSets(more, 2, false).map((x) => x.sets.length)).toEqual([3, 3, 3, 3]);
+  expect(changeSets(e, 0, true).map((x) => x.sets.length)).toEqual([4, 3, 3, 3]);
+  expect(changeSets([entry("a", undefined, 0, 1)], 0, false)[0].sets.length).toBe(1);
+});
+
+test("without the exercise that closed the round, the pause passes to the one before it", () => {
+  const e = [entry("a", undefined, 90), entry("b", "z", 0), entry("c", "z", 60), entry("d", undefined, 30)];
+  expect(withoutEntry(e, 2).map((x) => x.rest)).toEqual([90, 60, 30]);
+  expect(withoutEntry(e, 1).map((x) => x.rest)).toEqual([90, 60, 30]);
+  expect(withoutEntry(e, 3).map((x) => x.rest)).toEqual([90, 0, 60]);
+  expect(withoutEntry([entry("b", "z", 0), entry("c", "z", 60)], 0).map((x) => x.rest)).toEqual([60]);
 });

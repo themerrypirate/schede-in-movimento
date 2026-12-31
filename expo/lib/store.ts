@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { trainingOf } from "./circuits";
 import { DEFAULT_SHARE_BASE_URL } from "./config";
 import { findExercise, startOf } from "./exercises";
-import { getLang } from "./i18n";
+import { getLang, GONE, pick } from "./i18n";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
@@ -311,10 +311,14 @@ export function removeCustomExercise(id: string) {
   setState((s) => ({ ...s, customExercises: s.customExercises.filter((e) => e.id !== id) }));
 }
 
+export function restoreCustomExercise(ex: Exercise) {
+  setState((s) => ({ ...s, customExercises: [...s.customExercises.filter((e) => e.id !== ex.id), ex] }));
+}
+
 // ---- session
 function nameOf(exId: string, lang: "it" | "en"): string {
   const e = findExercise(exId, state.customExercises);
-  return e?.name ?? (lang === "it" ? e?.it : e?.en) ?? exId;
+  return e?.name ?? (lang === "it" ? e?.it : e?.en) ?? pick(GONE, lang);
 }
 
 function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string): SessionEntry {
@@ -380,17 +384,29 @@ export function setRest(until: number | null) {
 export function discardActive() {
   setState((s) => ({ ...s, active: null, restUntil: null }));
 }
+/** A workout with no set ticked for this long was left open. */
+const FORGOTTEN = 2 * 3600_000;
 /** Saves the workout and returns it; exercises with no done set are dropped. */
 export function finishActive(): Session | null {
   const a = state.active;
   if (!a) return null;
+  const now = Date.now();
+  // Left open and closed much later: it ended with its last set, not hours after.
+  const { lastSetAt, ...rest } = a;
+  const forgotten = lastSetAt !== undefined && now - lastSetAt > FORGOTTEN;
   const done: Session = {
-    ...a,
-    end: Date.now(),
+    ...rest,
+    end: forgotten ? Math.max(a.start, lastSetAt) : now,
+    // Its end may come before the last send: marked as changed now, the next one still carries it.
+    ...(forgotten ? { editedAt: now } : {}),
     entries: a.entries.filter((e) => e.sets.some((x) => x.done)).map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })),
   };
   setState((s) => ({ ...s, active: null, restUntil: null, sessions: [done, ...s.sessions] }));
   return done;
+}
+/** Takes a workout just finished back to where it was. */
+export function resumeActive(active: Session, finishedId?: string) {
+  setState((s) => ({ ...s, active, sessions: s.sessions.filter((x) => x.id !== finishedId) }));
 }
 /** Corrects a finished workout; the trainer gets the corrected copy with the next send. */
 export function updateSession(id: string, fn: (s: Session) => Session) {

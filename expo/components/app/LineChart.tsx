@@ -8,13 +8,13 @@ import { useThemeColors } from "@/lib/theme";
 export interface Point { x: number; y: number }
 
 /** A plain trend line: where it started, where it is now. Drawn with shapes, so it is the same in the browser. */
-export function LineChart({ data, height = 140, format, label }: { data: Point[]; height?: number; format: (y: number) => string; label: string }) {
+export function LineChart({ data, height = 140, format, label, zero }: { data: Point[]; /** Starts from zero, for amounts: a small week must not look like an empty one. */ zero?: boolean; height?: number; format: (y: number) => string; label: string }) {
   const c = useThemeColors();
   const [w, setW] = useState(0);
   const fill = `area${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const pad = 10;
   const ys = data.map((p) => p.y);
-  const min = Math.min(...ys);
+  const min = zero ? 0 : Math.min(...ys);
   const max = Math.max(...ys);
   const span = max - min || 1;
   const x0 = data[0]?.x ?? 0;

@@ -108,8 +108,29 @@ export function startOfWeek(t: number): number {
   return d.getTime();
 }
 
+// Italian writes "62,5" and "14.588", English "62.5" and "14,588". `lib/i18n` sets it whenever it works out the language.
+let comma = false;
+export function setDecimalComma(on: boolean) {
+  comma = on;
+}
+/** A number without thousands marks: for fields, where it is typed. Two decimals, as plates of 1.25 kg need. */
+export function fieldNum(n: number): string {
+  const t = String(Math.round(n * 100) / 100);
+  return comma ? t.replace(".", ",") : t;
+}
+/** A number to read; long ones get a thousands mark. */
 export function fmtNum(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, "");
+  const [whole, dec] = String(Math.round(n * 100) / 100).split(".");
+  const long = whole.replace("-", "").length > 4 ? whole.replace(/\B(?=(\d{3})+$)/g, comma ? "." : ",") : whole;
+  return dec ? `${long}${comma ? "," : "."}${dec}` : long;
+}
+/** A change with its sign: "+2,5", "−1,5". */
+export function fmtDelta(n: number): string {
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmtNum(Math.abs(n))}`;
+}
+/** A count with its noun: "1 esercizio", "5 esercizi". */
+export function some(n: number, one: string, many: string): string {
+  return `${fmtNum(n)} ${n === 1 ? one : many}`;
 }
 
 /** Takes "62,5" or "62.5 kg" as typed. */

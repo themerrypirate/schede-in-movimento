@@ -7,7 +7,7 @@ import { EmptyState, HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useExercises } from "@/lib/hooks";
-import { fmtDate, useL, useLang } from "@/lib/i18n";
+import { fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { clock } from "@/lib/reps";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
 import { removePlan, removeSession, restoreSession, saveAsRoutine, useStore } from "@/lib/store";
@@ -80,7 +80,7 @@ export default function HistoryScreen() {
         <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 30, lineHeight: 36 }}>
           {session.title || L("Allenamento libero", "Free workout")}
         </RNText>
-        <Text variant="caption" className="capitalize">{fmtDate(session.start, lang, true)}</Text>
+        <Text variant="caption">{fmtDayTitle(session.start, lang)}</Text>
       </View>
       <Group className="mt-inset">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-6 p-inset">

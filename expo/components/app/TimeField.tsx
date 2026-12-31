@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TextInput } from "react-native";
+import { type DimensionValue, TextInput } from "react-native";
 
 import { MAX } from "@/lib/reps";
 import { display, useThemeColors } from "@/lib/theme";
@@ -7,7 +7,7 @@ import { display, useThemeColors } from "@/lib/theme";
 const show = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** Minutes and seconds, typed as on a timer: the digits fill from the right, so 45 is 0:45 and 130 is 1:30. */
-export function TimeField({ value, onChange, label, width = 76, dim, placeholder = "–" }: { value: number; onChange: (minutes: number) => void; label: string; width?: number; dim?: boolean; placeholder?: string }) {
+export function TimeField({ value, onChange, label, width = 76, dim, placeholder = "–" }: { value: number; onChange: (minutes: number) => void; label: string; width?: DimensionValue; dim?: boolean; placeholder?: string }) {
   const c = useThemeColors();
   // What is being typed, kept as typed: "0:90" becomes 1:30 only when the field is left.
   const [text, setText] = useState<string | null>(null);

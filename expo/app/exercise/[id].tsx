@@ -7,13 +7,14 @@ import { LineChart } from "@/components/app/LineChart";
 import { Figure, Group, melt, Panel, Row, SectionTitle } from "@/components/app/ui";
 import { HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
+import { useToast } from "@/components/ui/Toast";
 import { startLabel } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { clock, fmtTime } from "@/lib/reps";
 import { exerciseHistory, fmtNum, setText } from "@/lib/stats";
-import { removeCustomExercise, useStore } from "@/lib/store";
+import { removeCustomExercise, restoreCustomExercise, useStore } from "@/lib/store";
 import { display, space } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -23,12 +24,13 @@ export default function ExerciseScreen() {
   const lang = useLang();
   const insets = useSafeAreaInsets();
   const ex = useExercises();
+  const toast = useToast();
   const own = useStore((s) => s.sessions);
   const clientRow = useStore((s) => s.clients.find((c) => c.id === client));
   const sessions = client ? clientRow?.sessions ?? [] : own;
   const e = ex.find(id);
   const fallback = sessions.flatMap((s) => s.entries).find((x) => x.exId === id)?.exName;
-  const name = ex.name(id, fallback ?? id);
+  const name = ex.name(id, fallback);
   const points = exerciseHistory(sessions, id);
   const best = points.reduce((a, p) => Math.max(a, p.e1rm), 0);
   const top = points.reduce((a, p) => Math.max(a, p.top), 0);
@@ -41,7 +43,11 @@ export default function ExerciseScreen() {
     <ScrollView className={cn("flex-1", melt)} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
       <Stack.Screen options={{ title: clientRow ? clientRow.name : L("Esercizio", "Exercise") }} />
       {e?.custom && !client ? (
-        <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Modifica esercizio", "Edit exercise"), icon: "pencil", onPress: () => router.push(`/exercise-new?id=${id}`) }, { label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => { removeCustomExercise(id); router.back(); } }] }]} />
+        <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Modifica esercizio", "Edit exercise"), icon: "pencil", onPress: () => router.push(`/exercise-new?id=${id}`) }, { label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => {
+          removeCustomExercise(id);
+          router.back();
+          toast.show({ message: L("Esercizio eliminato", "Exercise deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restoreCustomExercise(e) } });
+        } }] }]} />
       ) : null}
       <View className="px-margin">
         <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }}>{name}</RNText>
