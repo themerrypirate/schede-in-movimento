@@ -73,6 +73,10 @@ export interface SessionEntry {
   exName: string;
   note?: string;
   target?: string;
+  /** What the plan says about this exercise, shown while training; `note` is what the person writes. */
+  planNote?: string;
+  /** Added while training, not from a plan: the person chooses repetitions or time here. */
+  free?: boolean;
   /** The target is for each side. */
   side?: boolean;
   /** Seconds; 0 means no pause after a set (inside a circuit round). */

@@ -64,3 +64,12 @@ export function startingSets(each: SetTarget[], last: SetLog[], again: boolean):
     return { w, r: (repeat && p?.m == null ? p?.r : undefined) ?? (r || (p?.r ?? 0)), done: false };
   });
 }
+
+/** Sets not done yet, counted in time or in repetitions instead: last time's numbers when they were of that kind. */
+export function setsAs(sets: SetLog[], timed: boolean, last: SetLog[]): SetLog[] {
+  return sets.map(({ w, done }, i) => {
+    const p = last[Math.min(i, last.length - 1)];
+    const same = p !== undefined && (p.m != null) === timed;
+    return timed ? { w, r: 0, m: same ? p.m : 1, done } : { w, r: same ? p.r : 10, done };
+  });
+}
