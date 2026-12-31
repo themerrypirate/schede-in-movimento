@@ -1,9 +1,11 @@
 import { LinearGradient } from "expo-linear-gradient";
+import { SymbolView } from "expo-symbols";
 import { useId } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, RadialGradient, Stop } from "react-native-svg";
 
-import { flame } from "@/lib/theme";
+import { symbolProps } from "@/lib/symbols";
+import { flame, onFlame } from "@/lib/theme";
 
 /** Fills its box with the colours of the flame: put it first inside a view that clips (`overflow-hidden`) or pass the corner radius. */
 export function FlameFill({ radius = 0 }: { radius?: number }) {
@@ -39,6 +41,16 @@ export function FlameMark({ size }: { size: number }) {
         </Defs>
         <Path d={SHAPE} fill={`url(#${own})`} />
       </Svg>
+    </View>
+  );
+}
+
+/** The day's work is done: the tick of a finished set, large. */
+export function DoneMark({ size }: { size: number }) {
+  return (
+    <View pointerEvents="none" className="flame-glow items-center justify-center" style={{ width: size, height: size, borderRadius: size / 2 }}>
+      <FlameFill radius={size / 2} />
+      <SymbolView {...symbolProps("checkmark")} size={size * 0.6} tintColor={onFlame} />
     </View>
   );
 }
