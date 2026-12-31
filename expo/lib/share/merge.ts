@@ -33,16 +33,23 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
 
 export type PlanImportStatus = "new" | "update" | "same" | "older";
 
+/** The copy a shared plan is compared with: the person's own, else the one a trainer keeps for a client. */
+export function heldPlan(state: Pick<AppState, "plans">, payload: PlanPayload): Plan | undefined {
+  const copies = state.plans.filter((p) => p.shareId === payload.p.sid);
+  return copies.find((p) => !p.clientId) ?? copies[0];
+}
+
 export function planImportStatus(state: Pick<AppState, "plans">, payload: PlanPayload): PlanImportStatus {
-  const existing = state.plans.find((p) => p.shareId === payload.p.sid);
+  const existing = heldPlan(state, payload);
   if (!existing) return "new";
   if (existing.updatedAt === payload.p.u) return "same";
   return existing.updatedAt > payload.p.u ? "older" : "update";
 }
 
-/** Adds the plan, or replaces the copy with the same shareId: never a duplicate. */
-export function importPlan(state: AppState, payload: PlanPayload): AppState {
-  const existing = state.plans.find((p) => p.shareId === payload.p.sid);
+/** Adds the plan, or replaces the copy with the same shareId: never a duplicate. `own` leaves a client's copy alone and saves one to train with. */
+export function importPlan(state: AppState, payload: PlanPayload, own = false): AppState {
+  const held = heldPlan(state, payload);
+  const existing = own && held?.clientId ? undefined : held;
   const mine = payload.tr.id === state.settings.userId;
   const plan: Plan = {
     id: existing?.id ?? newId(),

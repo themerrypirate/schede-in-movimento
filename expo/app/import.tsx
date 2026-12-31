@@ -11,7 +11,7 @@ import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { useOnLeave } from "@/lib/leave";
 import { buildLink, decodePayload, extractCode, type Payload } from "@/lib/share/codec";
 import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@/lib/share/incoming";
-import { clientFor, importPlan, mergeReport, planImportStatus, reportStatus } from "@/lib/share/merge";
+import { clientFor, heldPlan, importPlan, mergeReport, planImportStatus, reportStatus } from "@/lib/share/merge";
 import { dropPending, readPending } from "@/lib/share/pending";
 import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
 import { some } from "@/lib/stats";
@@ -135,6 +135,17 @@ export default function ImportScreen() {
   if (payload.t === "p") {
     const status = planImportStatus({ plans }, payload);
     const n = payload.p.d.reduce((a, d) => a + d.i.length, 0);
+    // A trainer who opens a client's link where the plan was written holds only the client's copy, which cannot be trained: they can save their own.
+    const held = heldPlan({ plans }, payload);
+    const ofClient = held?.clientId ? held : null;
+    const clientName = ofClient ? clients.find((c) => c.id === ofClient.clientId)?.name : undefined;
+    const bring = async (own: boolean) => {
+      const keep = status === "same" && !own;
+      if (!keep && !(await commit((s) => importPlan(s, payload, own)))) return full();
+      const plan = heldPlan(getState(), payload);
+      if (!keep) toast.show({ message: status === "new" || own ? L("Scheda importata", "Plan imported") : L("Scheda aggiornata", "Plan updated") });
+      router.replace(plan ? `/plan/${plan.id}` : "/routine");
+    };
     return (
       <Page>
         <View className="gap-item px-margin">
@@ -145,6 +156,8 @@ export default function ImportScreen() {
           <Text variant="caption">
             {status === "new"
               ? L("Verrà aggiunta alle tue schede.", "It will be added to your plans.")
+              : ofClient
+                ? L(`È già tra le schede di ${clientName || "un cliente"}. Per allenarti tu, salvala anche tra le tue.`, `It is already among ${clientName || "a client"}'s plans. To train with it yourself, save it to yours too.`)
               : status === "update"
                 ? L("Hai già questa scheda: verrà sostituita con la versione aggiornata, senza duplicarla. I tuoi allenamenti restano.", "You already have this plan: it will be replaced by the updated version, not duplicated. Your workouts stay.")
                 : status === "same"
@@ -153,15 +166,11 @@ export default function ImportScreen() {
           </Text>
           {openApp}
           {toApp}
+          {ofClient ? <BigButton tone={aside ? "quiet" : "primary"} label={L("Salva tra le mie schede", "Save to my plans")} onPress={() => bring(true)} /> : null}
           <BigButton
-            tone={aside ? "quiet" : "primary"}
-            label={status === "new" ? L(aside ? "Importa qui nel browser" : "Importa scheda", aside ? "Import here in the browser" : "Import plan") : status === "same" ? L("Apri la scheda", "Open the plan") : status === "older" ? L("Sostituisci comunque", "Replace anyway") : L("Aggiorna scheda", "Update plan")}
-            onPress={async () => {
-              if (status !== "same" && !(await commit((s) => importPlan(s, payload)))) return full();
-              const plan = getState().plans.find((p) => p.shareId === payload.p.sid);
-              if (status !== "same") toast.show({ message: status === "new" ? L("Scheda importata", "Plan imported") : L("Scheda aggiornata", "Plan updated") });
-              router.replace(plan ? `/plan/${plan.id}` : "/routine");
-            }}
+            tone={aside || ofClient ? "quiet" : "primary"}
+            label={status === "new" ? L(aside ? "Importa qui nel browser" : "Importa scheda", aside ? "Import here in the browser" : "Import plan") : status === "same" ? (ofClient ? L("Apri la scheda del cliente", "Open the client's plan") : L("Apri la scheda", "Open the plan")) : status === "older" ? (ofClient ? L("Sostituisci quella del cliente", "Replace the client's") : L("Sostituisci comunque", "Replace anyway")) : ofClient ? L("Aggiorna quella del cliente", "Update the client's") : L("Aggiorna scheda", "Update plan")}
+            onPress={() => bring(false)}
           />
           <BigButton tone="quiet" label={L("Non ora", "Not now")} onPress={close} />
         </View>

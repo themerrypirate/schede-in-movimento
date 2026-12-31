@@ -49,7 +49,8 @@ export interface NotificationKind {
   hiddenPreview?: string;
   /** While the app is open: "banner" as usual, "silent" when the screen already shows the same thing. */
   whileOpen?: "banner" | "silent";
-  sound?: boolean;
+  /** false for none; or the file name of a sound listed under `sounds` of the expo-notifications plugin. Android keeps a kind's first sound: to change it, rename the kind and list the old name in `retired`. */
+  sound?: boolean | string;
 }
 
 /** An exact moment, or a time of day every day (skipping days before `from`, such as today once it is done). */
@@ -140,6 +141,8 @@ export function useNotificationPermission() {
 
 // MARK: - Kinds
 
+const soundOf = (k?: NotificationKind) => (k?.sound === false ? false : typeof k?.sound === "string" ? k.sound : "default");
+
 function identifier(scope: string, id: string) {
   return `${MANAGED}${scope}:${id}`;
 }
@@ -160,7 +163,7 @@ type Request = { identifier: string; hash: string; trigger: Notifications.Notifi
  * Call once per app, with every kind it sends: the system keeps a single while-open handler, so a second set would
  * replace the first's.
  */
-export function defineNotifications<K extends string>(kinds: Record<K, NotificationKind>) {
+export function defineNotifications<K extends string>(kinds: Record<K, NotificationKind>, { retired = [] }: { retired?: string[] } = {}) {
   const handlers = new Map<string, Set<(e: NotificationEvent) => void>>();
   const waiting: { kind: string; event: NotificationEvent }[] = [];
   const handled = new Set<string>();
@@ -182,7 +185,7 @@ export function defineNotifications<K extends string>(kinds: Record<K, Notificat
       categoryIdentifier: k.actions?.length || k.hiddenPreview ? p.kind : undefined,
       threadIdentifier: k.thread ?? p.kind,
       interruptionLevel: k.interruption ?? "active",
-      sound: k.sound === false ? false : "default",
+      sound: soundOf(k),
     };
   }
 
@@ -290,7 +293,7 @@ export function defineNotifications<K extends string>(kinds: Record<K, Notificat
           categoryIdentifier: c.categoryIdentifier ?? undefined,
           threadIdentifier: c.threadIdentifier ?? undefined,
           interruptionLevel: "interruptionLevel" in c ? c.interruptionLevel : undefined,
-          sound: k?.sound === false ? false : "default",
+          sound: soundOf(k),
         },
         // The kind's own channel, so a snooze keeps the importance and the mute the person set for it.
         trigger: {
@@ -336,7 +339,7 @@ export function defineNotifications<K extends string>(kinds: Record<K, Notificat
         Notifications.setNotificationChannelAsync(kind, {
           name: k.label,
           // On Android the channel decides the sound, not the notification.
-          ...(k.sound === false ? { sound: null } : {}),
+          ...(k.sound === false ? { sound: null } : typeof k.sound === "string" ? { sound: k.sound } : {}),
           importance:
             k.interruption === "timeSensitive"
               ? Notifications.AndroidImportance.MAX
@@ -346,6 +349,7 @@ export function defineNotifications<K extends string>(kinds: Record<K, Notificat
         });
       }
     }
+    if (Platform.OS === "android") for (const old of retired) Notifications.deleteNotificationChannelAsync(old).catch(() => {});
     Notifications.addNotificationResponseReceivedListener(onResponse);
     // A response that arrived before this module loaded (a cold start from a notification) is only kept here.
     const last = Notifications.getLastNotificationResponse();

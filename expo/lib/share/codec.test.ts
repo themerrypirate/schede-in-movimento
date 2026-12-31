@@ -145,6 +145,15 @@ describe("share links", () => {
     expect(back.plans[0].clientId).toBe("local-mario");
   });
 
+  test("a plan held only for a client can also be saved as one's own, and later links update that one", () => {
+    const trainer: AppState = { ...base("t1", "Luca"), plans: [{ ...plan, clientId: "local-mario" }] };
+    const both = importPlan(trainer, planToPayload(plan, trainer), true);
+    expect(both.plans.map((p) => p.clientId)).toEqual([undefined, "local-mario"]);
+    const newer = planToPayload({ ...plan, name: "Forza C", updatedAt: 2000 }, trainer);
+    expect(planImportStatus(both, newer)).toBe("update");
+    expect(importPlan(both, newer, true).plans.map((p) => p.name)).toEqual(["Forza C", "Forza A/B"]);
+  });
+
   test("a damaged plan or report is refused or cleaned before it can be imported", () => {
     const good = planToPayload(plan, base("t1", "Luca"));
     const send = (x: unknown) => decodePayload(encodePayload(x as never));

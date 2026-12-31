@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useReducer, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
@@ -30,6 +30,7 @@ export default function SessionScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
   const narrow = useNarrow();
+  const { fontScale } = useWindowDimensions();
   const toast = useToast();
   const active = useStore((s) => s.active);
   const restUntil = useStore((s) => s.restUntil);
@@ -255,9 +256,10 @@ export default function SessionScreen() {
       <View className="border-t-hairline border-border px-margin pt-item web:border-t-0" style={{ paddingBottom: insets.bottom + space.item }}>
         <View style={readable} className="gap-item">
           {resting ? (
-            <View className={cn("flex-row items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
-              {narrow ? null : <Text variant="caption">{L("Recupero", "Rest")}</Text>}
-              <View className="flex-1">
+            <View className={cn("flex-row flex-wrap items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
+              {narrow || fontScale > 1.15 ? null : <Text variant="caption">{L("Recupero", "Rest")}</Text>}
+              {/* Room for "0:00" at the phone's text size: with large text the buttons go below instead of squeezing it. */}
+              <View className="flex-1" style={{ minWidth: 60 * fontScale }}>
                 <Countdown to={new Date(restUntil)} size={28} weight="bold" color={c.primary} onEnd={redraw} />
               </View>
               <Pressable accessibilityRole="button" onPress={() => setRest(restUntil + 30_000)} className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70">
