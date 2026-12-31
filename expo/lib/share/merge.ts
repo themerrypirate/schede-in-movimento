@@ -1,5 +1,7 @@
+import { trainingOf } from "../circuits";
 import { BUILTIN, MUSCLES } from "../exercises";
 import { newId } from "../id";
+import { tidyReps } from "../reps";
 import type { AppState, Client, Exercise, Plan, Session } from "../types";
 import type { PlanPayload, ReportPayload } from "./codec";
 
@@ -21,7 +23,7 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
       d: plan.days.map((d) => ({
         id: d.id,
         n: d.name,
-        i: d.items.map((i) => [i.exId, i.sets, i.reps, i.weight ?? 0, i.rest ?? 0, i.note ?? "", ...(i.circuit ? [i.circuit] : [])] as PlanPayload["p"]["d"][number]["i"][number]),
+        i: trainingOf(d).map(({ item: i, each }) => [i.exId, i.sets, i.reps, i.weight ?? 0, i.rest ?? 0, i.note ?? "", ...(each || i.side ? [i.circuit ?? "", (each ?? []).map((t) => [t.reps, t.weight ?? 0]), ...(i.side ? [1] : [])] : i.circuit ? [i.circuit] : [])] as PlanPayload["p"]["d"][number]["i"][number]),
         ...(d.circuits?.length ? { c: d.circuits.map((c): [string, number, number] => [c.id, c.rounds, c.rest ?? 0]) } : {}),
       })),
     },
@@ -55,12 +57,14 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
       id: d.id,
       name: d.n,
       ...(d.c?.length ? { circuits: d.c.map(([id, rounds, rest]) => ({ id, rounds, ...(rest ? { rest } : {}) })) } : {}),
-      items: d.i.map(([exId, sets, reps, weight, rest, note, circuit]) => ({
+      items: d.i.map(([exId, sets, reps, weight, rest, note, circuit, each, side]) => ({
         id: newId(),
         exId,
         sets,
-        reps,
+        reps: tidyReps(reps),
         ...(weight ? { weight } : {}),
+        ...(each?.length ? { each: each.map(([r, w]) => ({ reps: tidyReps(r), ...(w ? { weight: w } : {}) })) } : {}),
+        ...(side ? { side: true } : {}),
         ...(rest ? { rest } : {}),
         ...(note ? { note } : {}),
         ...(circuit ? { circuit } : {}),

@@ -4,6 +4,7 @@ import { View } from "react-native";
 
 import { BigButton, Chip, Disclosure, FieldLabel, Page } from "@/components/app/ui";
 import { NumField } from "@/components/app/NumField";
+import { TimeField } from "@/components/app/TimeField";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { MUSCLES } from "@/lib/exercises";
@@ -47,7 +48,7 @@ export default function NewExercise() {
 
   const save = () => {
     const equip = (tools.find(isKnown) as Equip | undefined) ?? "other";
-    const data = { name: name.trim(), muscle, second: chosen.length ? chosen : undefined, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: timed ? undefined : Math.round(reps) || undefined, minutes: timed ? Math.round(reps) || undefined : undefined, weight: weight || undefined };
+    const data = { name: name.trim(), muscle, second: chosen.length ? chosen : undefined, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: timed ? undefined : Math.round(reps) || undefined, minutes: timed ? reps || undefined : undefined, weight: weight || undefined };
     if (editing) updateCustomExercise(editing.id, data);
     else addCustomExercise(data);
     router.back();
@@ -92,10 +93,10 @@ export default function NewExercise() {
         </View>
         {extra.trim() ? <Chip label={L("Aggiungi", "Add")} onPress={addExtra} /> : null}
       </View>
-      <FieldLabel>{L("Serie, ripetizioni o minuti, chili", "Sets, reps or minutes, kilos")}</FieldLabel>
+      <FieldLabel>{L("Serie, ripetizioni o tempo, chili", "Sets, reps or time, kilos")}</FieldLabel>
       <View className="mb-stack flex-row gap-stack px-margin">
         <Chip label={L("A ripetizioni", "By reps")} selected={!timed} onPress={() => setTimed(false)} />
-        <Chip label={L("A minuti", "By minutes")} selected={timed} onPress={() => setTimed(true)} />
+        <Chip label={L("A tempo", "By time")} selected={timed} onPress={() => setTimed(true)} />
       </View>
       <View className="flex-row gap-item px-margin">
         <View className="items-center gap-inline">
@@ -103,8 +104,12 @@ export default function NewExercise() {
           <Text variant="caption">{L("Serie", "Sets")}</Text>
         </View>
         <View className="items-center gap-inline">
-          <NumField value={reps} onChange={setReps} label={timed ? L("Minuti", "Minutes") : L("Ripetizioni", "Reps")} width={84} />
-          <Text variant="caption">{timed ? L("Minuti", "Minutes") : L("Ripetizioni", "Reps")}</Text>
+          {timed ? (
+            <TimeField value={reps} onChange={setReps} label={L("Tempo, minuti e secondi", "Time, minutes and seconds")} width={84} />
+          ) : (
+            <NumField value={reps} onChange={setReps} label={L("Ripetizioni", "Reps")} width={84} />
+          )}
+          <Text variant="caption">{timed ? L("Tempo", "Time") : L("Ripetizioni", "Reps")}</Text>
         </View>
         <View className="items-center gap-inline">
           <NumField value={weight} onChange={setWeight} label={L("Chili", "Kilos")} width={84} />

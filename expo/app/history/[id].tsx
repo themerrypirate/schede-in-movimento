@@ -7,6 +7,7 @@ import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useExercises } from "@/lib/hooks";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
+import { clock } from "@/lib/reps";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
 import { removePlan, removeSession, restoreSession, saveAsRoutine, useStore } from "@/lib/store";
 import { useNarrow } from "@/lib/layout";
@@ -113,7 +114,7 @@ export default function HistoryScreen() {
                       <Text className="text-muted-foreground"> × </Text>
                     </>
                   ) : null}
-                  {x.m == null ? <Figure value={String(x.r)} size={22} /> : <Figure value={fmtNum(x.m)} unit="min" size={22} />}
+                  {x.m == null ? <Figure value={String(x.r)} size={22} /> : <Figure value={clock(x.m)[0]} unit={clock(x.m)[1]} size={22} />}
                 </View>
               ))}
             </View>

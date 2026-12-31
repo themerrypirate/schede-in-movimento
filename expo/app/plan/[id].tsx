@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { NumField } from "@/components/app/NumField";
+import { RepsField } from "@/components/app/RepsField";
+import { SetTargets } from "@/components/app/SetTargets";
 import { BigButton, Chip, meltFoot, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
@@ -16,6 +18,8 @@ import { blocksOf, dissolve, moveBlockUp, moveItemUp, tidy } from "@/lib/circuit
 import { useL } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
+import { isTimed } from "@/lib/reps";
+import { setTarget, setTimed, targetsOf, unify, vary } from "@/lib/set-targets";
 import { sharePlan } from "@/lib/share/actions";
 import { removePlan, restorePlan, updateDay, updatePlan, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
@@ -70,8 +74,9 @@ export default function PlanScreen() {
     router.back();
     toast.show({ message: routine ? L("Routine eliminata", "Routine deleted") : L("Scheda eliminata", "Plan deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restorePlan(plan) } });
   };
-  const setItem = (itemId: string, patch: Partial<PlanItem>) =>
-    updateDay(plan.id, day.id, (d) => ({ ...d, items: d.items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)) }));
+  const changeItem = (itemId: string, fn: (i: PlanItem) => PlanItem) =>
+    updateDay(plan.id, day.id, (d) => ({ ...d, items: d.items.map((i) => (i.id === itemId ? fn(i) : i)) }));
+  const setItem = (itemId: string, patch: Partial<PlanItem>) => changeItem(itemId, (i) => ({ ...i, ...patch }));
   // Where each exercise sits: in which block, and whether it opens or closes a circuit.
   const where = new Map<string, { block: number; circuit?: Circuit; first: boolean; last: boolean; at: number }>();
   if (day) blocksOf(day).forEach((b, block) => b.items.forEach((i, at) => where.set(i.id, { block, circuit: b.circuit, first: at === 0, last: at === b.items.length - 1, at })));
@@ -159,6 +164,14 @@ export default function PlanScreen() {
         renderItem={({ item }) => {
           const w = where.get(item.id);
           const circuit = w?.circuit;
+          const count = circuit ? Math.max(1, circuit.rounds) : item.sets;
+          const each = targetsOf(item, count);
+          const timed = isTimed(item.reps);
+          const countIn = (time: boolean) => {
+            if (time === timed) return;
+            changeItem(item.id, (i) => setTimed(i, time));
+            toast.show({ message: time ? L("Ora si conta il tempo", "Counting time now") : L("Ora si contano le ripetizioni", "Counting reps now"), action: { label: L("Annulla", "Undo"), onPress: () => changeItem(item.id, () => item) } });
+          };
           const canMoveUp = circuit ? (w?.at ?? 0) > 0 : (w?.block ?? 0) > 0;
           return (
           <View className={cn(strip(!circuit || Boolean(w?.first), !circuit || Boolean(w?.last)), "px-item py-item", (!circuit || w?.last) && "mb-inset")}>
@@ -228,6 +241,10 @@ export default function PlanScreen() {
               </Pressable>
             </View>
             {shown === item.id ? <View className="mb-item"><ExerciseMotion key={item.exId} id={item.exId} name={ex.name(item.exId)} size={260} /></View> : null}
+            <View className="mb-stack flex-row gap-stack">
+              <Chip label={L("Ripetizioni", "Reps")} selected={!timed} onPress={() => countIn(false)} />
+              <Chip label={L("Tempo", "Time")} selected={timed} onPress={() => countIn(true)} />
+            </View>
             <View className="flex-row flex-wrap items-end gap-stack">
               {circuit ? null : (
               <View>
@@ -235,28 +252,45 @@ export default function PlanScreen() {
                 <NumField value={item.sets} onChange={(n) => setItem(item.id, { sets: Math.max(1, Math.round(n)) })} label={L("Serie", "Sets")} width={52} />
               </View>
               )}
+              {each ? null : (
+              <>
               <View>
-                <Text variant="caption">{L("Ripetizioni", "Reps")}</Text>
-                <TextInput
-                  accessibilityLabel={L("Ripetizioni", "Reps")}
-                  value={item.reps}
-                  onChangeText={(reps) => setItem(item.id, { reps })}
-                  placeholder="8-10"
-                  placeholderTextColor={c.mutedForeground}
-                  className="rounded-control bg-input text-center"
-                  style={{ width: 76, minHeight: 44, paddingVertical: 4, fontFamily: display.bold, fontSize: 24, color: c.foreground }}
-                />
+                <Text variant="caption">{timed ? L("Tempo", "Time") : L("Ripetizioni", "Reps")}</Text>
+                <View className="flex-row gap-stack">
+                  <RepsField value={item.reps} onChange={(reps) => setItem(item.id, { reps })} />
+                </View>
               </View>
               <View>
                 <Text variant="caption">kg</Text>
                 <NumField value={item.weight ?? 0} onChange={(n) => setItem(item.id, { weight: n || undefined })} label={L("Peso", "Weight")} width={64} />
               </View>
+              </>
+              )}
               {circuit ? null : (
               <View>
                 <Text variant="caption">{L("Recupero s", "Rest s")}</Text>
                 <NumField value={item.rest ?? 0} onChange={(n) => setItem(item.id, { rest: Math.round(n) || undefined })} label={L("Recupero in secondi", "Rest in seconds")} width={76} />
               </View>
               )}
+            </View>
+            {each ? <SetTargets each={each} rounds={Boolean(circuit)} onChange={(n, patch) => changeItem(item.id, (i) => setTarget(i, count, n, patch))} /> : null}
+            <View className="mt-stack flex-row flex-wrap gap-stack">
+            {count > 1 || each ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  if (!each) return changeItem(item.id, (i) => vary(i, count));
+                  changeItem(item.id, unify);
+                  toast.show({ message: circuit ? L("Ora i giri sono tutti uguali", "All rounds are the same now") : L("Ora le serie sono tutte uguali", "All sets are the same now"), action: { label: L("Annulla", "Undo"), onPress: () => changeItem(item.id, () => item) } });
+                }}
+                className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70"
+              >
+                <Text className="text-[15px] font-semibold">
+                  {each ? (circuit ? L("Giri tutti uguali", "Same for every round") : L("Serie tutte uguali", "Same for every set")) : circuit ? L("Varia ogni giro", "Vary each round") : L("Varia ogni serie", "Vary each set")}
+                </Text>
+              </Pressable>
+            ) : null}
+              <Chip label={L("Per lato", "Per side")} selected={Boolean(item.side)} onPress={() => setItem(item.id, { side: item.side ? undefined : true })} />
             </View>
             <Input className="mt-stack" value={item.note ?? ""} onChangeText={(note) => setItem(item.id, { note: note || undefined })} placeholder={L("Nota per questo esercizio", "Note for this exercise")} />
             </View>

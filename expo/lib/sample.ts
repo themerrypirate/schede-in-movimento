@@ -1,5 +1,6 @@
 import { BUILTIN, exerciseName } from "./exercises";
 import { newId } from "./id";
+import { timeText } from "./reps";
 import { DAY, dayKey } from "./stats";
 import type { AppState, Measure, Plan, Session } from "./types";
 
@@ -37,7 +38,7 @@ export function circuitSamples(now: number, lang: "it" | "en"): Plan[] {
     },
     {
       id: newId(), shareId: newId(), name: L("Forza + circuito finale", "Strength + finisher"), note: L("Routine di esempio: esercizi normali e un circuito in chiusura", "Example routine: plain exercises, then a closing circuit"), routine: true, updatedAt: now, sample: true,
-      days: [{ id: newId(), name: "A", circuits: [{ id: finisher, rounds: 3, rest: 60 }], items: [item("bench", "6-8", 60, undefined, 4, 120), item("row_bb", "8", 50, undefined, 4, 120), item("squat_goblet", "12", 16, finisher), item("russian", "20", 0, finisher), item("plank", "40", 0, finisher)] }],
+      days: [{ id: newId(), name: "A", circuits: [{ id: finisher, rounds: 3, rest: 60 }], items: [item("bench", "6-8", 60, undefined, 4, 120), item("row_bb", "8", 50, undefined, 4, 120), item("squat_goblet", "12", 16, finisher), item("russian", "20", 0, finisher), item("plank", timeText(40 / 60), 0, finisher)] }],
     },
   ];
 }

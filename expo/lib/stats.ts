@@ -1,3 +1,4 @@
+import { fmtTime } from "./reps";
 import type { Exercise, MuscleId, Plan, PlanDay, Session, SetLog, Slot } from "./types";
 
 export const DAY = 86_400_000;
@@ -24,7 +25,7 @@ export function e1rm(w: number, r: number): number {
 /** One set as short text: "60×8", or "1 min" and "10 kg · 1 min" when it was done for a time. */
 export function setText(x: SetLog): string {
   if (x.m == null) return `${fmtNum(x.w)}×${x.r}`;
-  return `${x.w ? `${fmtNum(x.w)} kg · ` : ""}${fmtNum(x.m)} min`;
+  return `${x.w ? `${fmtNum(x.w)} kg · ` : ""}${fmtTime(x.m)}`;
 }
 
 /** `minutes` is the longest timed set, 0 when the exercise counts repetitions. */
@@ -55,14 +56,14 @@ export function exerciseHistory(sessions: Session[], exId: string): ExercisePoin
   return out.sort((a, b) => a.date - b.date);
 }
 
-/** The sets logged the last time this exercise was done. */
-export function lastSets(sessions: Session[], exId: string): SetLog[] {
+/** The sets logged the last time this exercise was done; with `target`, those of the entry that followed it, if any. */
+export function lastSets(sessions: Session[], exId: string, target?: string): SetLog[] {
   let latest: Session | undefined;
   for (const s of sessions) {
     if (!s.end || (latest && s.start < latest.start)) continue;
     if (s.entries.some((e) => e.exId === exId && e.sets.some((x) => x.done))) latest = s;
   }
-  return latest?.entries.find((e) => e.exId === exId)?.sets.filter((x) => x.done) ?? [];
+  return latest?.entries.find((e) => e.exId === exId && (target === undefined || e.target === target))?.sets.filter((x) => x.done) ?? [];
 }
 
 /** Done sets per muscle since `since`: a primary muscle counts 1, a secondary 0.5. */

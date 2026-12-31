@@ -1,9 +1,10 @@
 import { NumField } from "@/components/app/NumField";
+import { TimeField } from "@/components/app/TimeField";
 import { Text } from "@/components/ui/Text";
 import { useL } from "@/lib/i18n";
 import type { SetLog } from "@/lib/types";
 
-/** The numbers of one set: kilos and repetitions, or kilos and minutes. */
+/** The numbers of one set: kilos and repetitions, or kilos and a time. */
 export function SetFields({ set, n, onChange, dim }: { set: SetLog; n: number; onChange: (patch: Partial<SetLog>) => void; dim?: boolean }) {
   const L = useL();
   return (
@@ -12,8 +13,7 @@ export function SetFields({ set, n, onChange, dim }: { set: SetLog; n: number; o
       {set.m != null ? (
         <>
           <Text variant="caption" numberOfLines={1} style={{ flexShrink: 0 }}>kg</Text>
-          <NumField value={set.m} onChange={(m) => onChange({ m })} label={L(`Minuti serie ${n}`, `Minutes set ${n}`)} width={64} dim={dim} />
-          <Text variant="caption" numberOfLines={1} style={{ flexShrink: 0 }}>min</Text>
+          <TimeField value={set.m} onChange={(m) => onChange({ m })} label={L(`Tempo serie ${n}, minuti e secondi`, `Time set ${n}, minutes and seconds`)} width={76} dim={dim} placeholder="0:00" />
         </>
       ) : (
         <>
