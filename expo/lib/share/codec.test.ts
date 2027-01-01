@@ -20,6 +20,15 @@ const workout = (id: string, end: number): Session => ({
 });
 
 describe("share links", () => {
+  test("the trainer gets a client's warm-ups as warm-ups", () => {
+    const sets = [{ w: 40, r: 10, warm: true, done: true }, { w: 60, r: 8, done: true }];
+    const timed = [{ w: 0, r: 0, m: 1, warm: true, done: true }, { w: 0, r: 0, m: 2, done: true }];
+    const s: Session = { id: "w", title: "", start: 1, end: 5000, entries: [{ exId: "bench", exName: "Panca", sets }, { exId: "plank", exName: "Plank", sets: timed }] };
+    const payload = decodePayload(encodePayload(buildReport({ ...base("c1", ""), sessions: [s] }, 0, 6000)));
+    if (payload.t !== "r") throw new Error("wrong type");
+    expect(mergeReport(base("t1", "Luca"), payload).state.clients[0].sessions[0].entries.map((e) => e.sets)).toEqual([sets, timed]);
+  });
+
   test("a plan survives the trip through a link", () => {
     const trainer = { ...base("t1", "Luca"), plans: [plan], customExercises: [{ id: "cx1", name: "Tirate elastico", muscle: "back" as const, equip: "band" as const, tools: ["band", "Fitball"], second: ["biceps" as const, "shoulders" as const], custom: true }] };
     const link = buildLink("https://x.github.io/app/", encodePayload(planToPayload(plan, trainer)));

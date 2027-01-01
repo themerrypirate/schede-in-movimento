@@ -131,7 +131,9 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings">, sinc
             const done = e.sets.filter((x) => x.done);
             const flat = done.flatMap((x) => [x.w, x.r]);
             const note = e.note ?? "";
-            return done.some((x) => x.m != null) ? [e.exId, e.exName, note, flat, done.map((x) => x.m ?? 0)] : [e.exId, e.exName, note, flat];
+            const minutes = done.some((x) => x.m != null) ? done.map((x) => x.m ?? 0) : [];
+            const warm = done.flatMap((x, n) => (x.warm ? [n] : []));
+            return [e.exId, e.exName, note, flat, ...(warm.length ? [minutes, warm] : minutes.length ? [minutes] : [])] as ReportPayload["s"][number]["e"][number];
           })
           .filter((e) => e[3].length > 0 || e[2]),
       })),
@@ -190,11 +192,11 @@ export function mergeReport(state: AppState, payload: ReportPayload, clientId: s
       end: s.en,
       ...(s.ed ? { editedAt: s.ed } : {}),
       note: s.no,
-      entries: s.e.map(([exId, exName, note, flat, minutes]) => {
+      entries: s.e.map(([exId, exName, note, flat, minutes, warm]) => {
         const sets = [];
         for (let i = 0; i + 1 < flat.length; i += 2) {
           const m = Array.isArray(minutes) ? minutes[i / 2] : undefined;
-          sets.push({ w: flat[i], r: flat[i + 1], ...(m ? { m } : {}), done: true });
+          sets.push({ w: flat[i], r: flat[i + 1], ...(m ? { m } : {}), ...(warm?.includes(i / 2) ? { warm: true } : {}), done: true });
         }
         return { exId, exName, ...(note ? { note } : {}), sets };
       }),

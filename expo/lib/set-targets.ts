@@ -78,17 +78,27 @@ export function startingSets(each: SetTarget[], last: SetLog[], again: boolean):
   return each.map((t, i) => {
     const p = last[Math.min(i, last.length - 1)];
     const w = (repeat ? p?.w : t.weight ?? p?.w) ?? 0;
-    if (isTimed(t.reps)) return { w, r: 0, m: (repeat ? p?.m : undefined) ?? minutesOf(t.reps) ?? p?.m ?? 0, done: false };
+    const warm = repeat && p?.warm ? { warm: true } : {};
+    if (isTimed(t.reps)) return { w, r: 0, m: (repeat ? p?.m : undefined) ?? minutesOf(t.reps) ?? p?.m ?? 0, ...warm, done: false };
     const r = parseInt(t.reps, 10) || 0;
-    return { w, r: (repeat && p?.m == null ? p?.r : undefined) ?? (r || (p?.r ?? 0)), done: false };
+    return { w, r: (repeat && p?.m == null ? p?.r : undefined) ?? (r || (p?.r ?? 0)), ...warm, done: false };
   });
+}
+
+/**
+ * Last time's warm-ups, to begin with them again. Done on top of the `count` sets asked for, they go before them (`lead`);
+ * done within them, they keep their place in `sets`.
+ */
+export function warmUps(last: SetLog[], count: number): { lead: SetLog[]; sets: SetLog[] } {
+  const extra = last.length > count && last.some((x) => x.warm);
+  return extra ? { lead: last.filter((x) => x.warm).map((x) => ({ ...x, done: false })), sets: last.filter((x) => !x.warm) } : { lead: [], sets: last };
 }
 
 /** Sets not done yet, counted in time or in repetitions instead: last time's numbers when they were of that kind. */
 export function setsAs(sets: SetLog[], timed: boolean, last: SetLog[]): SetLog[] {
-  return sets.map(({ w, done }, i) => {
+  return sets.map(({ w, done, warm }, i) => {
     const p = last[Math.min(i, last.length - 1)];
     const same = p !== undefined && (p.m != null) === timed;
-    return timed ? { w, r: 0, m: same ? p.m : 1, done } : { w, r: same ? p.r : 10, done };
+    return { w, ...(timed ? { r: 0, m: same ? p.m : 1 } : { r: same ? p.r : 10 }), ...(warm ? { warm } : {}), done };
   });
 }

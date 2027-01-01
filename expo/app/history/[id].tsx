@@ -116,7 +116,8 @@ export default function HistoryScreen() {
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }}>{ex.name(e.exId, e.exName)}</RNText>
             <View className="flex-row flex-wrap gap-x-inset gap-y-inline">
               {e.sets.filter((x) => x.done).map((x, j) => (
-                <View key={j} className="flex-row items-baseline">
+                <View key={j} className={x.warm ? "flex-row items-baseline opacity-60" : "flex-row items-baseline"}>
+                  {x.warm ? <Text accessibilityLabel={L("Riscaldamento", "Warm-up")} className="mr-1 font-semibold text-primary">{L("R", "W")}</Text> : null}
                   {x.w ? (
                     <>
                       <Figure value={fmtNum(x.w)} unit="kg" size={22} />

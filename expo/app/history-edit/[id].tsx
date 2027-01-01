@@ -5,7 +5,8 @@ import { Pressable, Text as RNText, View } from "react-native";
 
 import { NumField } from "@/components/app/NumField";
 import { SetFields } from "@/components/app/SetFields";
-import { BigButton, Figure, Page, Panel } from "@/components/app/ui";
+import { SetMark } from "@/components/app/SetMark";
+import { BigButton, Page, Panel } from "@/components/app/ui";
 import { DateField, EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -87,9 +88,7 @@ export default function EditWorkoutScreen() {
               </View>
               {entry.sets.map((set, j) => (
                 <View key={j} className="mb-stack flex-row items-center gap-stack">
-                  <View style={{ width: 20 }}>
-                    <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
-                  </View>
+                  <SetMark sets={entry.sets} at={j} onToggle={entry.circuit ? undefined : (warm) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, warm: warm || undefined } : x)) }))} />
                   <SetFields set={set} n={j + 1} onChange={(patch) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, ...patch } : x)) }))} />
                   <View className="flex-1" />
                   {entry.sets.length > 1 ? (
@@ -108,7 +107,7 @@ export default function EditWorkoutScreen() {
               <View className="flex-row">
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setEntry(i, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { w: 0, r: 0 }), done: true }] }))}
+                  onPress={() => setEntry(i, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { w: 0, r: 0 }), warm: undefined, done: true }] }))}
                   className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70"
                 >
                   <Text className="text-[15px] font-semibold">+ {L("Serie", "Set")}</Text>

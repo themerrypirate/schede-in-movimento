@@ -8,8 +8,8 @@ import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
 import { isTimed, minutesLogged, minutesOf, repsText, tidyReps, timeText } from "./reps";
-import { asksSame, sameTarget, setsAs, startingSets, targetText } from "./set-targets";
-import { lastEntry, lastSets } from "./stats";
+import { asksSame, sameTarget, setsAs, startingSets, targetText, warmUps } from "./set-targets";
+import { counts, lastDone, lastEntry, lastSets } from "./stats";
 import { allKeys, readText, watchText, writeText } from "./storage";
 import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetTarget, Settings, Slot } from "./types";
 
@@ -312,7 +312,7 @@ export function saveAsRoutine(session: Session, name: string): Plan {
       name: "A",
       ...(circuits.length ? { circuits } : {}),
       items: session.entries.map((e, n) => {
-        const done = e.sets.filter((x) => x.done);
+        const done = e.sets.filter(counts);
         const first = done[0] ?? e.sets[0];
         const each = (done.length ? done : e.sets).map((x): SetTarget => ({ reps: x.m != null ? timeText(x.m) : String(x.r || 10), ...(x.w ? { weight: x.w } : {}) }));
         const differ = each.some((t) => t.reps !== each[0].reps || t.weight !== each[0].weight);
@@ -368,17 +368,17 @@ function nameOf(exId: string, lang: "it" | "en"): string {
   return e?.name ?? (lang === "it" ? e?.it : e?.en) ?? pick(GONE, lang);
 }
 
-/** `target` is what a plan asks, when the exercise comes from one. */
-function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string, target?: string): SessionEntry {
+/** `target` is what a plan asks, when the exercise comes from one. The rounds of a circuit (`round`) have no warm-ups. */
+function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string, target?: string, round = false): SessionEntry {
   // Start from last time's numbers, so most sets need one tap.
   const latest = lastEntry(state.sessions, exId);
   let last = latest;
   // Last time the plan asked something else (the trainer changed it, or another day trains it differently):
   // the last time it asked this, else the plan's own numbers.
   if (target && last?.target && !asksSame(last.target, target)) last = lastEntry(state.sessions, exId, (e) => e.target !== undefined && asksSame(e.target, target));
-  const prev = last?.sets.filter((x) => x.done) ?? [];
+  const { lead, sets: prev } = warmUps(last?.sets.filter((x) => (round ? counts(x) : x.done)) ?? [], count);
   // What the plan leaves open ("max", no kilos) still comes from the last time.
-  const before = latest?.sets.filter((x) => x.done) ?? [];
+  const before = latest?.sets.filter(counts) ?? [];
   // A timed set ("5 min") has no repetitions to count.
   const minutes = isTimed(reps) ? minutesOf(reps) ?? 0 : undefined;
   const targetReps = parseInt(reps ?? "", 10) || 0;
@@ -386,17 +386,18 @@ function entryFor(exId: string, lang: "it" | "en", count: number, weight?: numbe
     const p = prev[Math.min(i, prev.length - 1)];
     const old = before[Math.min(i, before.length - 1)];
     const w = p?.w ?? weight ?? old?.w ?? 0;
-    if (minutes != null) return { w, r: 0, m: p?.m ?? (minutes || old?.m || 0), done: false };
-    return { w, r: p && p.m == null ? p.r : targetReps || (old?.r ?? 0), done: false };
+    const warm = i < prev.length && p?.warm ? { warm: true } : {};
+    if (minutes != null) return { w, r: 0, m: p?.m ?? (minutes || old?.m || 0), ...warm, done: false };
+    return { w, r: p && p.m == null ? p.r : targetReps || (old?.r ?? 0), ...warm, done: false };
   });
-  return { exId, exName: nameOf(exId, lang), ...(target ? { target } : {}), sets };
+  return { exId, exName: nameOf(exId, lang), ...(target ? { target } : {}), sets: [...lead.filter((x) => (x.m != null) === (minutes != null)), ...sets] };
 }
 
 /** An exercise whose sets differ from one another. */
-function variedEntry(exId: string, lang: "it" | "en", each: SetTarget[]): SessionEntry {
+function variedEntry(exId: string, lang: "it" | "en", each: SetTarget[], round: boolean): SessionEntry {
   const target = targetText(each);
-  const same = lastSets(state.sessions, exId, target);
-  return { exId, exName: nameOf(exId, lang), target, sets: startingSets(each, same.length ? same : lastSets(state.sessions, exId), same.length > 0) };
+  const { lead, sets: same } = warmUps((round ? lastSets : lastDone)(state.sessions, exId, target), each.length);
+  return { exId, exName: nameOf(exId, lang), target, sets: [...lead, ...startingSets(each, same.length ? same : lastSets(state.sessions, exId), same.length > 0)] };
 }
 
 export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, title?: string) {
@@ -408,7 +409,7 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
     dayId: day?.id,
     start: Date.now(),
     entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit, each }) => ({
-      ...(each ? variedEntry(i.exId, lang, each) : entryFor(i.exId, lang, sets, i.weight, i.reps, sameTarget(sets, i))),
+      ...(each ? variedEntry(i.exId, lang, each, Boolean(circuit)) : entryFor(i.exId, lang, sets, i.weight, i.reps, sameTarget(sets, i), Boolean(circuit))),
       ...(i.side ? { side: true } : {}),
       rest,
       ...(circuit ? { circuit } : {}),

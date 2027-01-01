@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { FlameFill } from "@/components/app/Flame";
 import { SetFields } from "@/components/app/SetFields";
-import { BigButton, Figure, glass, meltFoot, Panel, strip } from "@/components/app/ui";
+import { SetMark } from "@/components/app/SetMark";
+import { BigButton, glass, meltFoot, Panel, strip } from "@/components/app/ui";
 import { go } from "@/lib/go";
 import { cn } from "@/lib/utils";
 import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
@@ -76,6 +77,14 @@ export default function SessionScreen() {
       restFrom.current = `${entry.exId}-${i}-${j}`;
       if (getState().settings.restSound) readyChime();
     }
+  };
+
+  const markWarm = (i: number, j: number, warm: boolean) => {
+    // Said once per workout, at the first one.
+    const first = warm && !active.entries.some((e) => e.sets.some((x) => x.warm));
+    setSet(i, j, { warm: warm || undefined });
+    tick();
+    if (first) toast.show({ message: L("Riscaldamento: non conta in volume, record e grafici", "Warm-up: left out of volume, records and charts") });
   };
 
   const finish = () => {
@@ -197,9 +206,7 @@ export default function SessionScreen() {
                   {up?.entry === i && up.set === j ? (
                     <View pointerEvents="none" className="flame-ring border-primary bg-primary/10" style={{ position: "absolute", top: -3, bottom: -3, left: -7, right: -5, borderWidth: 1.5, borderRadius: 15 }} />
                   ) : null}
-                  <View style={{ width: 20 }}>
-                    <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
-                  </View>
+                  <SetMark sets={entry.sets} at={j} onToggle={inCircuit ? undefined : (warm) => markWarm(i, j, warm)} />
                   <SetFields set={set} n={j + 1} onChange={(patch) => setSet(i, j, patch)} dim={set.done} />
                   <View className="flex-1" />
                   <Pressable

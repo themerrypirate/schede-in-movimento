@@ -3,20 +3,23 @@ import type { Exercise, MuscleId, Plan, PlanDay, Session, SessionEntry, SetLog, 
 
 export const DAY = 86_400_000;
 
+/** A set that counts in totals, records and charts: done, and not a warm-up. */
+export const counts = (x: SetLog): boolean => x.done && !x.warm;
+
 export function sessionVolume(s: Session): number {
   let v = 0;
-  for (const e of s.entries) for (const x of e.sets) if (x.done) v += x.w * x.r;
+  for (const e of s.entries) for (const x of e.sets) if (counts(x)) v += x.w * x.r;
   return Math.round(v);
 }
 export function sessionSets(s: Session): number {
   let n = 0;
-  for (const e of s.entries) for (const x of e.sets) if (x.done) n++;
+  for (const e of s.entries) for (const x of e.sets) if (counts(x)) n++;
   return n;
 }
 /** Repetitions done, timed sets aside: what a workout without weights adds up to. */
 export function sessionReps(s: Session): number {
   let n = 0;
-  for (const e of s.entries) for (const x of e.sets) if (x.done && x.m == null) n += x.r;
+  for (const e of s.entries) for (const x of e.sets) if (counts(x) && x.m == null) n += x.r;
   return n;
 }
 export function sessionMinutes(s: Session): number {
@@ -46,7 +49,7 @@ export function exerciseHistory(sessions: Session[], exId: string): ExercisePoin
     for (const e of s.entries) {
       if (e.exId !== exId) continue;
       for (const x of e.sets) {
-        if (!x.done) continue;
+        if (!counts(x)) continue;
         any = true;
         top = Math.max(top, x.w);
         if (x.m != null) {
@@ -65,7 +68,7 @@ export function exerciseHistory(sessions: Session[], exId: string): ExercisePoin
 
 /** What an exercise is measured by: its kilos; without any, its time or its repetitions. */
 function best(sets: SetLog[]): { kind: "kg" | "time" | "reps"; n: number } | undefined {
-  const done = sets.filter((x) => x.done);
+  const done = sets.filter(counts);
   const most = (of: (x: SetLog) => number) => done.reduce((a, x) => Math.max(a, of(x)), 0);
   const kg = most((x) => x.w), time = most((x) => x.m ?? 0), reps = most((x) => (x.m == null ? x.r : 0));
   return kg ? { kind: "kg", n: kg } : time ? { kind: "time", n: time } : reps ? { kind: "reps", n: reps } : undefined;
@@ -89,18 +92,22 @@ export function lastEntry(sessions: Session[], exId: string, fits: (e: SessionEn
   let found: SessionEntry | undefined;
   for (const s of sessions) {
     if (!s.end || s.start < start) continue;
-    const e = s.entries.find((x) => x.exId === exId && x.sets.some((y) => y.done) && fits(x));
+    const e = s.entries.find((x) => x.exId === exId && x.sets.some(counts) && fits(x));
     if (e) [found, start] = [e, s.start];
   }
   return found;
 }
 
-/** The sets logged the last time this exercise was done; with `target`, those of the entry that followed it, if any. */
+/** The sets that counted the last time this exercise was done; with `target`, those of the entry that followed it, if any. */
 export function lastSets(sessions: Session[], exId: string, target?: string): SetLog[] {
+  return lastDone(sessions, exId, target).filter(counts);
+}
+/** The same with its warm-ups. */
+export function lastDone(sessions: Session[], exId: string, target?: string): SetLog[] {
   let latest: Session | undefined;
   for (const s of sessions) {
     if (!s.end || (latest && s.start < latest.start)) continue;
-    if (s.entries.some((e) => e.exId === exId && e.sets.some((x) => x.done))) latest = s;
+    if (s.entries.some((e) => e.exId === exId && e.sets.some(counts))) latest = s;
   }
   return latest?.entries.find((e) => e.exId === exId && (target === undefined || e.target === target))?.sets.filter((x) => x.done) ?? [];
 }
@@ -117,7 +124,7 @@ export function muscleLoad(
     for (const e of s.entries) {
       const ex = find(e.exId);
       if (!ex) continue;
-      const n = e.sets.filter((x) => x.done).length;
+      const n = e.sets.filter(counts).length;
       load[ex.muscle] += n;
       for (const m of ex.second ?? []) load[m] += n / 2;
     }
@@ -207,7 +214,7 @@ export function topExercises(sessions: Session[], n: number): { exId: string; na
     // Once per workout, even when it comes up twice there.
     const seen = new Set<string>();
     for (const e of s.entries) {
-      if (seen.has(e.exId) || !e.sets.some((x) => x.done && x.m == null && e1rm(x.w, x.r) > 0)) continue;
+      if (seen.has(e.exId) || !e.sets.some((x) => counts(x) && x.m == null && e1rm(x.w, x.r) > 0)) continue;
       seen.add(e.exId);
       const row = count.get(e.exId) ?? { name: e.exName, count: 0 };
       row.count++;

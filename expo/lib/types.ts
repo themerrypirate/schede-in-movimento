@@ -70,8 +70,8 @@ export interface Plan {
   sample?: boolean;
 }
 
-/** `m` is set instead of `r` on an exercise done for a time: the minutes of that set. */
-export interface SetLog { w: number; r: number; m?: number; done: boolean }
+/** `m` is set instead of `r` on an exercise done for a time: the minutes of that set. `warm` marks a warm-up: kept and shown, never counted (`counts` in `lib/stats`). */
+export interface SetLog { w: number; r: number; m?: number; warm?: boolean; done: boolean }
 export interface SessionEntry {
   exId: string;
   exName: string;

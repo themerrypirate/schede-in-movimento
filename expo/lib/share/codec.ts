@@ -25,13 +25,13 @@ export interface PlanPayload {
   cx: [id: string, name: string, muscle: MuscleId, equip: Equip, tools?: string[], second?: MuscleId[]][];
 }
 
-/** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets; `[4]`, on timed exercises, the minutes of each. */
+/** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets; `[4]`, on timed exercises, the minutes of each; `[5]` which of them, from 0, are warm-ups. */
 export interface ReportPayload {
   t: "r";
   v: 1;
   c: { id: string; n: string };
   at: number;
-  s: { id: string; t: string; ps?: string; st: number; en: number; /** When it was corrected. */ ed?: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[]][] }[];
+  s: { id: string; t: string; ps?: string; st: number; en: number; /** When it was corrected. */ ed?: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[], warm?: number[]][] }[];
 }
 
 export type Payload = PlanPayload | ReportPayload;
@@ -148,7 +148,7 @@ function cleanReport(x: Record<string, unknown>): ReportPayload {
       en: num(s.en),
       ...(num(s.ed) ? { ed: num(s.ed) } : {}),
       ...(str(s.no) ? { no: str(s.no) } : {}),
-      e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...(Array.isArray(e[4]) ? [e[4].map((n) => num(n))] : [])] as ReportPayload["s"][number]["e"][number]),
+      e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...(Array.isArray(e[4]) ? [e[4].map((n) => num(n)), ...(Array.isArray(e[5]) ? [e[5].map((n) => num(n))] : [])] : [])] as ReportPayload["s"][number]["e"][number]),
     })),
   };
 }
