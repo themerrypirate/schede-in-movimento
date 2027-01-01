@@ -1,6 +1,7 @@
 import { trainingOf } from "../circuits";
 import { BUILTIN, MUSCLES } from "../exercises";
 import { newId } from "../id";
+import { IMPORTED } from "../other-apps";
 import { tidyReps } from "../reps";
 import type { AppState, Client, Exercise, Plan, Session } from "../types";
 import type { PlanPayload, ReportPayload } from "./codec";
@@ -90,15 +91,16 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
   };
 }
 
-/** The client's finished workouts since `since`, and the ones corrected since then; examples are never sent. */
-export function buildReport(state: Pick<AppState, "sessions" | "settings">, since: number, now: number): ReportPayload {
+/** The client's finished workouts since `since`, and the ones corrected since then; examples are never sent, workouts from other apps only when asked for. */
+export function buildReport(state: Pick<AppState, "sessions" | "settings">, since: number, now: number, imported = false): ReportPayload {
   return {
     t: "r",
     v: 1,
-    c: { id: state.settings.userId, n: state.settings.name },
+    // No name: the trainer knows who sent it from the chat it came in. Links made before still carry one.
+    c: { id: state.settings.userId, n: "" },
     at: now,
     s: state.sessions
-      .filter((s) => s.end && (s.end > since || (s.editedAt ?? 0) > since) && !s.sample)
+      .filter((s) => s.end && (s.end > since || (s.editedAt ?? 0) > since) && !s.sample && (imported || !s.id.startsWith(IMPORTED)))
       .map((s) => ({
         id: s.id,
         t: s.title,
@@ -121,13 +123,17 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings">, sinc
 
 export interface ReportResult { state: AppState; clientId: string; added: number; updated: number; duplicates: number }
 
+/** The client this sender was linked to before: sure, so their workouts go there without asking. */
+export function linkedClient(state: Pick<AppState, "clients">, payload: ReportPayload): Client | undefined {
+  // The trainer's own choice comes before the id a client was first created with.
+  return state.clients.find((c) => c.senderId === payload.c.id) ?? state.clients.find((c) => c.id === payload.c.id);
+}
+
 /**
- * The client a report belongs to: the one who sent before, else a client the trainer added by name
+ * For a sender never seen: the client it probably is, only ever proposed to the trainer. One added by name
  * who has not sent yet and either got one of the plans trained here or carries the sender's name.
  */
-export function clientFor(state: Pick<AppState, "clients" | "plans">, payload: ReportPayload): Client | undefined {
-  const known = state.clients.find((c) => c.id === payload.c.id || c.senderId === payload.c.id);
-  if (known) return known;
+export function likelyClient(state: Pick<AppState, "clients" | "plans">, payload: ReportPayload): Client | undefined {
   const waiting = state.clients.filter((c) => c.local && !c.senderId);
   const trained = new Set(payload.s.map((s) => s.ps).filter(Boolean));
   const byPlan = waiting.filter((c) => state.plans.some((p) => p.clientId === c.id && trained.has(p.shareId)));
@@ -143,9 +149,10 @@ export function reportStatus(client: Client | undefined, s: ReportPayload["s"][n
   return !held ? "new" : (s.ed ?? 0) > (held.editedAt ?? 0) ? "update" : "same";
 }
 
-/** Files the workouts under the client who sent them; one already there is skipped, or replaced when it was corrected since. */
-export function mergeReport(state: AppState, payload: ReportPayload): ReportResult {
-  const existing = clientFor(state, payload);
+/** Files the workouts under the client the trainer chose (null: a new one), by default the one linked to the sender, and links them; a workout already there is skipped, or replaced when it was corrected since. */
+export function mergeReport(state: AppState, payload: ReportPayload, clientId: string | null = linkedClient(state, payload)?.id ?? null, newName = payload.c.n): ReportResult {
+  const existing = state.clients.find((c) => c.id === clientId);
+  const linked = linkedClient(state, payload);
   const seen = new Set<string>();
   const fresh: Session[] = [];
   let duplicates = 0;
@@ -176,23 +183,55 @@ export function mergeReport(state: AppState, payload: ReportPayload): ReportResu
       }),
     });
   }
+  const moved = linked?.id !== existing?.id || !existing;
+  const ids = new Set(fresh.map((x) => x.id));
   const client: Client = {
     ...existing,
-    id: existing?.id ?? payload.c.id,
-    ...(existing && existing.id !== payload.c.id ? { senderId: payload.c.id } : {}),
-    // The name the trainer gave stays; the sender's fills an empty one.
-    name: existing?.name || payload.c.n || "",
-    sessions: [...(existing?.sessions ?? []).filter((s) => !seen.has(s.id)), ...fresh].sort((a, b) => b.start - a.start),
+    id: existing?.id ?? newId(),
+    ...(moved ? { senderId: payload.c.id } : {}),
+    name: existing?.name || newName.trim(),
+    sessions: [...(existing?.sessions ?? []).filter((s) => !ids.has(s.id)), ...fresh].sort((a, b) => b.start - a.start),
     lastReceived: Math.max(existing?.lastReceived ?? 0, payload.at),
+    ...(fresh.length || moved
+      ? {
+          lastReport: {
+            ids: [...ids],
+            replaced: (existing?.sessions ?? []).filter((x) => ids.has(x.id)),
+            received: existing?.lastReceived ?? 0,
+            ...(existing ? {} : { created: true }),
+            ...(moved ? { linked: true, ...(existing?.senderId ? { senderId: existing.senderId } : {}), ...(linked?.senderId === payload.c.id ? { from: linked.id } : {}) } : {}),
+          },
+        }
+      : {}),
   };
+  // A sender belongs to one client only.
+  const others = state.clients.map((c) => (c.id === client.id ? client : c.senderId === payload.c.id ? { ...c, senderId: undefined } : c));
   return {
-    state: {
-      ...state,
-      clients: existing ? state.clients.map((c) => (c.id === client.id ? client : c)) : [...state.clients, client],
-    },
+    state: { ...state, clients: existing ? others : [...others, client] },
     clientId: client.id,
     added: fresh.length - updated,
     updated,
     duplicates,
+  };
+}
+
+/** Takes back the last report filed under a client: its workouts go, those it corrected return as they were, and so does the link to the sender, so the trainer can assign it again. */
+export function undoReport(state: AppState, clientId: string): AppState {
+  const client = state.clients.find((c) => c.id === clientId);
+  const last = client?.lastReport;
+  if (!client || !last) return state;
+  const gone = new Set(last.ids);
+  const { lastReport: _, ...rest } = client;
+  const back: Client = {
+    ...rest,
+    sessions: [...client.sessions.filter((s) => !gone.has(s.id)), ...last.replaced].sort((a, b) => b.start - a.start),
+    lastReceived: last.received,
+    ...(last.linked ? { senderId: last.senderId } : {}),
+  };
+  // A client made by that report goes with it, unless the trainer has used it since.
+  const empty = last.created && back.sessions.length === 0 && !back.note?.trim() && !state.plans.some((p) => p.clientId === clientId);
+  return {
+    ...state,
+    clients: state.clients.flatMap((c) => (c.id === clientId ? (empty ? [] : [back]) : c.id === last.from ? [{ ...c, senderId: client.senderId }] : [c])),
   };
 }

@@ -14,7 +14,7 @@ import { useToast } from "@/components/ui/Toast";
 import { fmtDate, fmtDayShort, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
-import { pendingReportCount, sendReport, waitingSince } from "@/lib/share/actions";
+import { pendingReportCount, waitingSince } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
 import { DAY, dayKey, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, some, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { addPlan, clearSample, closeRescued, myPlans, rescuedText, setSchedule, startSession, useStore, useUnsaved } from "@/lib/store";
@@ -97,20 +97,6 @@ function HomeScreen() {
         }]
       : [],
   );
-
-  const send = async () => {
-    const r = await sendReport(L);
-    if (r.outcome === "no-address") {
-      toast.show({ message: L("Imposta prima l'indirizzo dei link", "Set the link address first") });
-      router.push("/settings");
-    } else if (r.outcome === "nothing") toast.show({ message: L("Niente di nuovo da inviare", "Nothing new to send") });
-    else if (r.outcome === "unavailable") toast.show({ message: L("Invio di file non disponibile in questa versione", "File sharing isn't available in this version") });
-    else if (r.undo)
-      toast.show({
-        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : L(some(r.count, "allenamento inviato", "allenamenti inviati"), some(r.count, "workout sent", "workouts sent")),
-        action: { label: L("Annulla", "Undo"), onPress: r.undo },
-      });
-  };
 
   return (
     <ScrollView className="flex-1" contentContainerStyle={[readable, pad]}>
@@ -264,7 +250,7 @@ function HomeScreen() {
             <Row
               title={overdue ? L(`Non mandi i tuoi allenamenti da ${some(Math.floor((now - lastMark) / DAY), "giorno", "giorni")}`, `You haven't sent your workouts for ${some(Math.floor((now - lastMark) / DAY), "day", "days")}`) : L("Invia al trainer", "Send to trainer")}
               detail={L(`${some(toSend, "allenamento", "allenamenti")} da inviare`, `${some(toSend, "workout", "workouts")} to send`)}
-              onPress={send}
+              onPress={() => router.push("/send")}
               chevron
               last
             />

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { AppState, Plan, Session } from "../types";
 import { buildLink, decodePayload, encodePayload, extractCode } from "./codec";
-import { buildReport, importPlan, mergeReport, planImportStatus, planToPayload } from "./merge";
+import { buildReport, importPlan, likelyClient, linkedClient, mergeReport, undoReport, planImportStatus, planToPayload } from "./merge";
 
 const base = (userId: string, name: string): AppState => ({
   v: 1, plans: [], sessions: [], active: null, restUntil: null, measures: [], customExercises: [], clients: [], schedule: {}, hasSample: false,
@@ -71,7 +71,7 @@ describe("share links", () => {
     if (payload.t !== "r") throw new Error("wrong type");
     const first = mergeReport(base("t1", "Luca"), payload);
     expect(first.added).toBe(2);
-    expect(first.state.clients[0]).toMatchObject({ id: "c1", name: "Merry" });
+    expect(first.state.clients[0]).toMatchObject({ senderId: "c1", name: "" });
     const second = mergeReport(first.state, payload);
     expect(second.added).toBe(0);
     expect(second.duplicates).toBe(2);
@@ -86,6 +86,9 @@ describe("share links", () => {
     if (payload.t !== "r") throw new Error("wrong type");
     expect(mergeReport(base("t1", "Luca"), payload).state.clients[0].sessions[0].entries[0].sets).toEqual([{ w: 0, r: 0, m: 1, done: true }, { w: 5, r: 0, m: 1.5, done: true }]);
   });
+
+  /** As links made before 2027 carry it: with the sender's name. */
+  const named = (r: ReturnType<typeof buildReport>, n: string) => ({ ...r, c: { ...r.c, n } });
 
   test("a workout corrected after it was sent goes again and replaces the trainer's copy", () => {
     const first = mergeReport(base("t1", "Luca"), buildReport({ ...base("c1", "Merry"), sessions: [workout("s1", 5000), workout("s2", 5500)] }, 0, 6000)).state;
@@ -105,11 +108,11 @@ describe("share links", () => {
   test("workouts from two clients stay apart", () => {
     const a = buildReport({ ...base("c1", "Merry"), sessions: [workout("s1", 5000)] }, 0, 6000);
     const b = buildReport({ ...base("c2", "Pippin"), sessions: [workout("s9", 5000)] }, 0, 6000);
-    const t = mergeReport(mergeReport(base("t1", "Luca"), a).state, b).state;
+    const t = mergeReport(mergeReport(base("t1", "Luca"), a, null, "Merry").state, named(b, "Pippin")).state;
     expect(t.clients.map((c) => [c.name, c.sessions.length])).toEqual([["Merry", 1], ["Pippin", 1]]);
   });
 
-  test("workouts land on the client the trainer added by name, matched by the plan written for them", () => {
+  test("workouts land on the client the trainer added by name, proposed by the plan written for them and chosen once", () => {
     const trainer: AppState = {
       ...base("t1", "Luca"),
       plans: [{ ...plan, clientId: "local-mario" }],
@@ -119,7 +122,10 @@ describe("share links", () => {
       ],
     };
     const report = buildReport({ ...base("c7", "Super Mario"), sessions: [workout("s1", 5000)] }, 0, 6000);
-    const first = mergeReport(trainer, report);
+    // Only proposed: with no choice the sender is a new client.
+    expect(likelyClient(trainer, report)?.id).toBe("local-mario");
+    expect(mergeReport(trainer, report).state.clients).toHaveLength(3);
+    const first = mergeReport(trainer, report, "local-mario");
     expect(first.clientId).toBe("local-mario");
     expect(first.state.clients).toHaveLength(2);
     expect(first.state.clients[0]).toMatchObject({ id: "local-mario", name: "Mario", senderId: "c7" });
@@ -130,12 +136,63 @@ describe("share links", () => {
     expect(second.state.clients[0].sessions).toHaveLength(2);
   });
 
-  test("a client added by name is matched by name; an unknown sender becomes a new client", () => {
+  test("a client added by name is proposed by name; an unknown sender becomes a new client", () => {
     const trainer: AppState = { ...base("t1", "Luca"), clients: [{ id: "local-mario", name: "Mario", sessions: [], lastReceived: 0, local: true }] };
-    const mario = buildReport({ ...base("c7", "mario "), sessions: [workout("s1", 5000)] }, 0, 6000);
-    const pippin = buildReport({ ...base("c8", "Pippin"), sessions: [workout("s9", 5000)] }, 0, 6000);
-    const t = mergeReport(mergeReport(trainer, mario).state, pippin).state;
-    expect(t.clients.map((c) => [c.id, c.name, c.sessions.length])).toEqual([["local-mario", "Mario", 1], ["c8", "Pippin", 1]]);
+    const mario = named(buildReport({ ...base("c7", "mario "), sessions: [workout("s1", 5000)] }, 0, 6000), "mario ");
+    const pippin = named(buildReport({ ...base("c8", "Pippin"), sessions: [workout("s9", 5000)] }, 0, 6000), "Pippin");
+    const first = mergeReport(trainer, mario, likelyClient(trainer, mario)?.id).state;
+    expect(likelyClient(first, pippin)).toBeUndefined();
+    const t = mergeReport(first, pippin).state;
+    expect(t.clients.map((c) => [c.senderId, c.name, c.sessions.length])).toEqual([["c7", "Mario", 1], ["c8", "Pippin", 1]]);
+  });
+
+  test("workouts from other apps go only when asked for", () => {
+    const client = { ...base("c1", "Merry"), sessions: [workout("s1", 5000), workout("i_abc", 5200)] };
+    expect(buildReport(client, 0, 6000).s.map((s) => s.id)).toEqual(["s1"]);
+    expect(buildReport(client, 0, 6000, true).s.map((s) => s.id)).toEqual(["s1", "i_abc"]);
+  });
+
+  test("undoing the last report takes back its workouts, its corrections and the link it made", () => {
+    const anna = { id: "anna", name: "Anna", sessions: [], lastReceived: 0, local: true };
+    const trainer: AppState = { ...base("t1", "Luca"), clients: [anna] };
+    const one = buildReport({ ...base("c7", ""), sessions: [workout("s1", 5000)] }, 0, 6000);
+    const wrong = mergeReport(trainer, one, "anna").state;
+    const undone = undoReport(wrong, "anna");
+    expect(undone.clients[0].sessions).toEqual([]);
+    expect(undone.clients[0].senderId).toBeUndefined();
+    expect(undone.clients[0].lastReceived).toBe(0);
+    // A new client made by it goes too.
+    const made = mergeReport(trainer, one, null);
+    expect(undoReport(made.state, made.clientId).clients).toEqual([anna]);
+    // A later report: only that one is undone, the older copy returns, the link stays.
+    const fixed: Session = { ...workout("s1", 5000), title: "Corretto", editedAt: 7000 };
+    const two = mergeReport(wrong, buildReport({ ...base("c7", ""), sessions: [fixed, workout("s2", 8000)] }, 6000, 9000)).state;
+    expect(two.clients[0].sessions).toHaveLength(2);
+    const back = undoReport(two, "anna").clients[0];
+    expect(back.sessions).toEqual(wrong.clients[0].sessions);
+    expect(back.senderId).toBe("c7");
+    expect(back.lastReceived).toBe(6000);
+  });
+
+  test("a client who installs the app again can be filed under the same client, old and new history together", () => {
+    const first = mergeReport(base("t1", "Luca"), buildReport({ ...base("c1", ""), sessions: [workout("s1", 5000)] }, 0, 6000), null, "Merry");
+    const again = buildReport({ ...base("c1-new", ""), sessions: [workout("s2", 8000)] }, 0, 9000);
+    expect(linkedClient(first.state, again)).toBeUndefined();
+    const t = mergeReport(first.state, again, first.clientId).state;
+    expect(t.clients.map((c) => [c.name, c.senderId, c.sessions.length])).toEqual([["Merry", "c1-new", 2]]);
+    expect(linkedClient(t, again)?.id).toBe(first.clientId);
+    expect(undoReport(t, first.clientId).clients[0]).toMatchObject({ senderId: "c1", sessions: first.state.clients[0].sessions });
+  });
+
+  test("a sender moved to another client stays with that one, and undo returns them", () => {
+    const trainer: AppState = { ...base("t1", "Luca"), clients: [{ id: "a", name: "A", sessions: [], lastReceived: 0, senderId: "c7" }, { id: "b", name: "B", sessions: [], lastReceived: 0 }] };
+    const moved = mergeReport(trainer, buildReport({ ...base("c7", ""), sessions: [workout("s1", 5000)] }, 0, 6000), "b").state;
+    expect(moved.clients.map((c) => c.senderId)).toEqual([undefined, "c7"]);
+    expect(undoReport(moved, "b").clients.map((c) => c.senderId)).toEqual(["c7", undefined]);
+    // A client once created with the sender's own id gives way to the trainer's choice.
+    const old: AppState = { ...trainer, clients: [{ id: "c7", name: "Vecchio", sessions: [], lastReceived: 0 }, trainer.clients[1]] };
+    const next = mergeReport(old, buildReport({ ...base("c7", ""), sessions: [workout("s1", 5000)] }, 0, 6000), "b").state;
+    expect(mergeReport(next, buildReport({ ...base("c7", ""), sessions: [workout("s2", 7000)] }, 6000, 8000)).clientId).toBe("b");
   });
 
   test("a link gives the trainer who wrote it a plan of their own, like anyone else, and leaves the client's copy alone", () => {
