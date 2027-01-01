@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/hero.webp" width="100%" alt="Forge. Train. Log. Get stronger. Free, no account, works offline."></h1>
+<h1 align="center"><img src="docs/hero.webp" width="100%" alt="Forge. Light it up. Free, no account, works offline."></h1>
 
 <p align="center">A workout log that is yours: free, private, and it works without signal.<br>For people who train, and for the trainers who coach them.</p>
 
@@ -9,24 +9,20 @@
   <a href="https://fonte.turtlecute.org/add/#https://github.com/themerrypirate/forge"><img src="docs/badge-fonte.svg" height="80" alt="Get it on Fonte"></a>
 </p>
 
-## Train
+## Train and progress
 
-<img src="docs/train.webp" width="100%" alt="The calendar, a finished workout with a new record, and a circuit">
+<img src="docs/train.webp" width="100%" alt="A running workout in the dark look, and the muscle map in the light one">
 
 - **Plan it.** Multi-day plans, single workouts you reuse, and circuits, all on a calendar.
 - **Do it.** Tick off sets, see what you lifted last time, and rest on a timer.
+- **See it grow.** Muscle map, estimated maxes, records, measurements and photos.
 - **700+ exercises.** Find them by muscle, by equipment or by name, or add your own.
 - **Coming from another app?** Bring your history from Hevy, Strong, FitNotes or a CSV file.
-
-## Progress
-
-<img src="docs/progress.webp" width="100%" alt="Body weight, training volume and the muscle map">
-
-See which muscles you train and which you forget, your estimated maxes, your records, measurements and photos.
+- **Dark or light.** Follow your phone, or choose one.
 
 ## For personal trainers
 
-<img src="docs/pt.webp" width="100%" alt="The client list, a client page and a plan written for a client">
+<img src="docs/pt.webp" width="100%" alt="The page of a client, with notes and plans">
 
 Coach your clients without a subscription, and without an account for you or for them.
 
