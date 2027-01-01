@@ -1,10 +1,13 @@
 import { SymbolView } from "expo-symbols";
-import { memo, type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { type ComponentRef, memo, type Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type ColorValue,
   type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   Pressable,
+  ScrollView,
   Settings,
   StyleSheet,
   Text,
@@ -181,6 +184,8 @@ export function MonthGrid({
   const [page, setPage] = useState(initial);
   const [width, setWidth] = useState(0);
   const list = useRef<Animated.FlatList<YearMonth>>(null);
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const scrollX = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollX.value = e.contentOffset.x;
@@ -200,9 +205,24 @@ export function MonthGrid({
   };
   const go = (next: number) => {
     if (next < 0 || next >= months.length) return;
-    list.current?.scrollToIndex({ index: next, animated: !reduceMotion });
+    if (Platform.OS === "web") strip.current?.scrollTo({ x: next * width, animated: !reduceMotion });
+    else list.current?.scrollToIndex({ index: next, animated: !reduceMotion });
     settle(next);
   };
+
+  // The browser says nothing when a swipe comes to rest: the month is read once the scrolling has gone quiet.
+  const onStripScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = e.nativeEvent.contentOffset.x;
+    scrollX.value = x;
+    clearTimeout(resting.current);
+    resting.current = setTimeout(() => settle(Math.round(x / width)), 120);
+  };
+  useEffect(() => () => clearTimeout(resting.current), []);
+  // Before the first paint, and again when the width changes.
+  useLayoutEffect(() => {
+    if (Platform.OS === "web" && width > 0) strip.current?.scrollTo({ x: page * width, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [width]);
 
   useImperativeHandle(ref, () => ({ show: (m: YearMonth) => go(monthIndex(m) - start) }));
 
@@ -218,6 +238,24 @@ export function MonthGrid({
   const roll = useAnimatedStyle(() => ({
     transform: [{ translateY: width > 0 ? -(scrollX.value / width) * TITLE : -page * TITLE }],
   }));
+
+  const monthPage = (item: YearMonth, index: number) => (
+    <MonthPage
+      key={monthIndex(item)}
+      month={item}
+      width={width}
+      current={index === page}
+      first={first}
+      marks={marks}
+      selected={selected}
+      todayKey={todayKey}
+      allowFuture={allowFuture}
+      color={color}
+      onTint={onTint}
+      reduceMotion={reduceMotion}
+      onSelect={onSelect}
+    />
+  );
 
   return (
     <View onLayout={onLayout}>
@@ -251,7 +289,20 @@ export function MonthGrid({
           </Text>
         ))}
       </View>
-      {width > 0 ? (
+      {width > 0 && Platform.OS === "web" ? (
+        // Every month has its place from the start: in Safari a list that adds pages later slips to another month.
+        <ScrollView
+          ref={strip}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onScroll={onStripScroll}
+          scrollEventThrottle={16}
+          style={{ height: CELL * ROWS }}
+        >
+          {months.map((m, i) => (Math.abs(i - page) <= 1 ? monthPage(m, i) : <View key={monthIndex(m)} style={{ width, height: CELL * ROWS }} />))}
+        </ScrollView>
+      ) : width > 0 ? (
         <Animated.FlatList
           ref={list}
           data={months}
@@ -268,22 +319,7 @@ export function MonthGrid({
           scrollEventThrottle={16}
           onMomentumScrollEnd={(e) => settle(Math.round(e.nativeEvent.contentOffset.x / width))}
           style={{ height: CELL * ROWS }}
-          renderItem={({ item, index }) => (
-            <MonthPage
-              month={item}
-              width={width}
-              current={index === page}
-              first={first}
-              marks={marks}
-              selected={selected}
-              todayKey={todayKey}
-              allowFuture={allowFuture}
-              color={color}
-              onTint={onTint}
-              reduceMotion={reduceMotion}
-              onSelect={onSelect}
-            />
-          )}
+          renderItem={({ item, index }) => monthPage(item, index)}
         />
       ) : (
         <View style={{ height: CELL * ROWS }} />

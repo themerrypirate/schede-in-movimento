@@ -83,7 +83,10 @@ export function heat(t: number): string {
 export const heatTop = (color: string) => mix(color, "#ffffff", 0.3);
 
 // Display face: the heavy condensed figures cast into a weight plate.
-export const display = { bold: "BarlowCondensed_700Bold", semi: "BarlowCondensed_600SemiBold" } as const;
+// In a browser that blocks web fonts, the heavy condensed face of the device takes over ("Forge Local" in global.css),
+// then its plain one: without a list the browser falls back to a serif.
+const locals = Platform.OS === "web" ? ', "Forge Local", AvenirNextCondensed-Bold, "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif' : "";
+export const display = { bold: `BarlowCondensed_700Bold${locals}`, semi: `BarlowCondensed_600SemiBold${locals}` };
 
 export type ColorScheme = keyof typeof palette;
 export type ThemeColors = (typeof palette)[ColorScheme];
