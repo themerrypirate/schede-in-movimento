@@ -57,6 +57,10 @@ export interface Plan {
   note?: string;
   days: PlanDay[];
   updatedAt: number;
+  /** The version (`updatedAt` on the sender's phone) this copy was received with: later own changes do not move it. */
+  received?: number;
+  /** When it first arrived from someone else, on this phone's clock: Home offers it until another plan is trained. */
+  receivedAt?: number;
   /** Set on a plan received from a trainer. */
   from?: { id: string; name: string };
   /** A routine: one saved workout, kept as a plan with a single day. */
@@ -137,6 +141,8 @@ export interface Client {
     linked?: boolean;
     senderId?: string;
     from?: string;
+    /** The workouts of this report that were filed under `from` by mistake, and came here. */
+    taken?: Session[];
   };
 }
 
@@ -150,7 +156,6 @@ export interface Settings {
   restNotify?: boolean;
   name: string;
   userId: string;
-  baseUrl: string;
   remindOn: boolean;
   remindDays: number;
   lastSentAt: number;

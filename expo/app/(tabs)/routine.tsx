@@ -112,7 +112,7 @@ function RoutineScreen() {
                 detail={[
                   count(p.days[0]?.items.length ?? 0),
                   day ? L(`in programma ${fmtDate(keyToTime(day), lang)}`, `planned for ${fmtDate(keyToTime(day), lang)}`) : "",
-                  p.from ? L(`dal trainer ${p.from.name || "—"}`, `from trainer ${p.from.name || "—"}`) : p.sample ? L("esempio", "example") : "",
+                  p.from ? (p.from.name ? L(`dal trainer ${p.from.name}`, `from trainer ${p.from.name}`) : L("ricevuta con un link", "received from a link")) : p.sample ? L("esempio", "example") : "",
                 ].filter(Boolean).join(" · ")}
                 onPress={() => router.push(`/plan/${p.id}`)}
                 chevron
@@ -129,7 +129,7 @@ function RoutineScreen() {
                   title={p.name || L("Scheda senza nome", "Untitled plan")}
                   detail={[
                     L(some(p.days.length, "giorno", "giorni"), some(p.days.length, "day", "days")),
-                    p.from ? L(`dal trainer ${p.from.name || "—"}`, `from trainer ${p.from.name || "—"}`) : p.sample ? L("esempio", "example") : "",
+                    p.from ? (p.from.name ? L(`dal trainer ${p.from.name}`, `from trainer ${p.from.name}`) : L("ricevuta con un link", "received from a link")) : p.sample ? L("esempio", "example") : "",
                   ].filter(Boolean).join(" · ")}
                   onPress={() => router.push(`/plan/${p.id}`)}
                   chevron

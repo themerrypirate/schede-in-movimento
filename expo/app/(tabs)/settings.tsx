@@ -2,17 +2,16 @@ import { router } from "expo-router";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 
 import { onTabGround } from "@/components/app/Backdrop";
-import { BigButton, Disclosure, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { BigButton, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl, Stepper, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { playChime, readyChime } from "@/lib/chime";
-import { isPlaceholderBase } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { askNotificationPermission } from "@/lib/os/notifications";
-import { pendingReportCount, shareBase } from "@/lib/share/actions";
+import { pendingReportCount } from "@/lib/share/actions";
 import { some } from "@/lib/stats";
 import { clearSample, setRest, updateSettings, useStore } from "@/lib/store";
 
@@ -25,7 +24,6 @@ function SettingsScreen() {
   const hasSample = useStore((x) => x.hasSample);
   useStore((x) => x.sessions);
   const toSend = pendingReportCount();
-  const base = shareBase();
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -149,20 +147,6 @@ function SettingsScreen() {
           last
         />
       </Group>
-
-      {/* Rarely touched: folded, unless links cannot be made without it. */}
-      <Disclosure boxed className="mb-group" title={L("Indirizzo dei link", "Link address")} defaultOpen={!base}>
-        <View className="gap-stack px-inset pb-inset">
-        <Input accessibilityLabel={L("Indirizzo dei link condivisi", "Address of shared links")} value={isPlaceholderBase(s.baseUrl) ? "" : s.baseUrl} onChangeText={(baseUrl) => updateSettings({ baseUrl })} placeholder="https://…" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-        <Text variant="caption">
-          {isPlaceholderBase(s.baseUrl) || !s.baseUrl.trim()
-            ? base
-              ? L(`Non ancora impostato: per ora i link usano ${base}`, `Not set yet: for now links use ${base}`)
-              : L("Scrivi qui l'indirizzo della versione browser (per esempio la tua pagina GitHub Pages). Finché non lo imposti, i link non si possono creare.", "Enter the address of the browser version (for example your GitHub Pages site). Links can't be created until it is set.")
-            : L("I link che condividi iniziano con questo indirizzo. I dati stanno dopo il #, quindi non arrivano a nessun server.", "The links you share start with this address. The data sits after the #, so it reaches no server.")}
-        </Text>
-        </View>
-      </Disclosure>
 
       {hasSample ? (
         <Panel className="mb-group gap-stack">

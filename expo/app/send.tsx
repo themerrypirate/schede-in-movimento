@@ -28,12 +28,11 @@ export default function SendScreen() {
 
   const send = async () => {
     const r = await sendReport(L, scope, imported);
-    if (r.outcome === "no-address") toast.show({ message: L("Imposta prima l'indirizzo dei link nelle Opzioni", "Set the link address in Options first") });
-    else if (r.outcome === "unavailable") toast.show({ message: L("Invio di file non disponibile in questa versione", "File sharing isn't available in this version") });
+    if (r.outcome === "unavailable") toast.show({ message: L("Invio di file non disponibile in questa versione", "File sharing isn't available in this version") });
     else if (r.undo) {
       router.back();
       toast.show({
-        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : L(some(r.count, "allenamento inviato", "allenamenti inviati"), some(r.count, "workout sent", "workouts sent")),
+        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : r.outcome === "saved" ? L("File scaricato: mandalo al trainer in chat", "File downloaded: send it to your trainer in the chat") : L(some(r.count, "allenamento inviato", "allenamenti inviati"), some(r.count, "workout sent", "workouts sent")),
         action: { label: L("Annulla", "Undo"), onPress: r.undo },
       });
     }

@@ -10,7 +10,8 @@ const Picker: typeof PickerModule | null = requireOptionalNativeModule("ExpoDocu
 /** False until the installed app includes file sharing; the screens then say so. */
 export const filesAvailable = { share: Sharing !== null, pick: Picker !== null };
 
-export type ShareOutcome = "shared" | "copied" | "cancelled" | "unavailable";
+/** "saved": the browser cannot share files, so it was downloaded and the person still has to send it. */
+export type ShareOutcome = "shared" | "copied" | "saved" | "cancelled" | "unavailable";
 
 /**
  * Android answers as soon as the share sheet opens, whatever the person then does with it: what follows (the message

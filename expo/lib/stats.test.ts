@@ -108,3 +108,10 @@ test("a day done for a time, or with no repetitions, does not bring the estimate
   // No weight, no max to estimate.
   expect(topExercises([s("a", 1, [set(0, 10)])], 5)).toEqual([]);
 });
+
+test("a plan just received comes before the one trained last, until another is trained", () => {
+  const done: Session = { id: "s", title: "", planId: "vecchia", dayId: "A", start: NOW - 86_400_000, end: NOW - 86_000_000, entries: [] };
+  const plans = [mk("vecchia", false, ["A", "B"]), { ...mk("nuova", false, ["A"]), receivedAt: NOW - 1000 }];
+  expect(plannedFor(plans, {}, [done], NOW)?.plan?.id).toBe("nuova");
+  expect(plannedFor(plans, {}, [{ ...done, start: NOW }, done], NOW)?.plan?.id).toBe("vecchia");
+});

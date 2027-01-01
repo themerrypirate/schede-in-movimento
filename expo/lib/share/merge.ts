@@ -43,11 +43,19 @@ export function planImportStatus(state: Pick<AppState, "plans">, payload: PlanPa
   const existing = ownCopy(state, payload.p.sid);
   if (!existing) return "new";
   if (existing.updatedAt === payload.p.u) return "same";
-  return existing.updatedAt > payload.p.u ? "older" : "update";
+  // Judged by the version it arrived with: one's own later changes, on another clock, must not make the trainer's new version look old.
+  const held = existing.received ?? existing.updatedAt;
+  return payload.p.u > held ? "update" : "older";
+}
+
+/** Whether the person changed their copy since it arrived: saving a new version takes those changes away. */
+export function changedHere(state: Pick<AppState, "plans">, payload: PlanPayload): boolean {
+  const p = ownCopy(state, payload.p.sid);
+  return p?.received !== undefined && p.updatedAt !== p.received;
 }
 
 /** Adds the plan, or replaces the copy with the same shareId: never a duplicate. */
-export function importPlan(state: AppState, payload: PlanPayload): AppState {
+export function importPlan(state: AppState, payload: PlanPayload, now = Date.now()): AppState {
   const existing = ownCopy(state, payload.p.sid);
   const mine = payload.tr.id === state.settings.userId;
   const plan: Plan = {
@@ -56,6 +64,8 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
     name: payload.p.n,
     note: payload.p.no,
     updatedAt: payload.p.u,
+    received: payload.p.u,
+    ...(existing ? (existing.receivedAt ? { receivedAt: existing.receivedAt } : {}) : mine ? {} : { receivedAt: now }),
     ...(payload.p.r ? { routine: true } : {}),
     from: mine ? undefined : { id: payload.tr.id, name: payload.tr.n },
     days: payload.p.d.map((d) => ({
@@ -76,18 +86,25 @@ export function importPlan(state: AppState, payload: PlanPayload): AppState {
       })),
     })),
   };
-  const known = new Set(state.customExercises.map((e) => e.id));
-  const added: Exercise[] = payload.cx
-    .filter(([id]) => !builtinIds.has(id) && !known.has(id))
+  const sent: Exercise[] = payload.cx
+    .filter(([id]) => !builtinIds.has(id))
     .map(([id, name, muscle, equip, tools, second]) => {
       const list = Array.isArray(tools) ? tools.filter((t) => typeof t === "string" && t).slice(0, 12) : [];
       const helpers = Array.isArray(second) ? [...new Set(second)].filter((m) => MUSCLES.includes(m) && m !== muscle) : [];
       return { id, name, muscle, equip, ...(list.length ? { tools: list } : {}), ...(helpers.length ? { second: helpers } : {}), custom: true };
     });
+  const known = new Set(state.customExercises.map((e) => e.id));
+  const added = sent.filter((e) => !known.has(e.id));
+  // The trainer corrected an exercise of theirs (a clearer name, another muscle): the copy here follows, its starting numbers stay. An older link corrects nothing.
+  const corrected = new Map(mine || planImportStatus(state, payload) === "older" ? [] : sent.map((e) => [e.id, e] as const));
+  const exercises = state.customExercises.map((e) => {
+    const c = corrected.get(e.id);
+    return c?.name ? { ...e, name: c.name, muscle: c.muscle, equip: c.equip, tools: c.tools, second: c.second } : e;
+  });
   return {
     ...state,
     plans: existing ? state.plans.map((p) => (p.id === existing.id ? plan : p)) : [plan, ...state.plans],
-    customExercises: added.length ? [...state.customExercises, ...added] : state.customExercises,
+    customExercises: [...exercises, ...added],
   };
 }
 
@@ -185,6 +202,10 @@ export function mergeReport(state: AppState, payload: ReportPayload, clientId: s
   }
   const moved = linked?.id !== existing?.id || !existing;
   const ids = new Set(fresh.map((x) => x.id));
+  // Filed under the wrong client before: these workouts leave them, or two people would share them.
+  const wrong = moved ? linked : undefined;
+  const inLink = new Set(payload.s.map((x) => x.id));
+  const taken = wrong?.sessions.filter((x) => inLink.has(x.id)) ?? [];
   const client: Client = {
     ...existing,
     id: existing?.id ?? newId(),
@@ -199,13 +220,17 @@ export function mergeReport(state: AppState, payload: ReportPayload, clientId: s
             replaced: (existing?.sessions ?? []).filter((x) => ids.has(x.id)),
             received: existing?.lastReceived ?? 0,
             ...(existing ? {} : { created: true }),
-            ...(moved ? { linked: true, ...(existing?.senderId ? { senderId: existing.senderId } : {}), ...(linked?.senderId === payload.c.id ? { from: linked.id } : {}) } : {}),
+            ...(moved ? { linked: true, ...(existing?.senderId ? { senderId: existing.senderId } : {}), ...(wrong ? { from: wrong.id } : {}), ...(taken.length ? { taken } : {}) } : {}),
           },
         }
       : {}),
   };
   // A sender belongs to one client only.
-  const others = state.clients.map((c) => (c.id === client.id ? client : c.senderId === payload.c.id ? { ...c, senderId: undefined } : c));
+  const others = state.clients.map((c) => {
+    if (c.id === client.id) return client;
+    if (c.id === wrong?.id) return { ...c, senderId: undefined, sessions: c.sessions.filter((x) => !inLink.has(x.id)), lastReport: undefined };
+    return c.senderId === payload.c.id ? { ...c, senderId: undefined } : c;
+  });
   return {
     state: { ...state, clients: existing ? others : [...others, client] },
     clientId: client.id,
@@ -232,6 +257,6 @@ export function undoReport(state: AppState, clientId: string): AppState {
   const empty = last.created && back.sessions.length === 0 && !back.note?.trim() && !state.plans.some((p) => p.clientId === clientId);
   return {
     ...state,
-    clients: state.clients.flatMap((c) => (c.id === clientId ? (empty ? [] : [back]) : c.id === last.from ? [{ ...c, senderId: client.senderId }] : [c])),
+    clients: state.clients.flatMap((c) => (c.id === clientId ? (empty ? [] : [back]) : c.id === last.from ? [{ ...c, senderId: client.senderId, sessions: [...c.sessions, ...(last.taken ?? [])].sort((a, b) => b.start - a.start) }] : [c])),
   };
 }

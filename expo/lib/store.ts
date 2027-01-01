@@ -2,7 +2,6 @@ import { useSyncExternalStore } from "react";
 import { AppState as Phase } from "react-native";
 
 import { circuitsOf, trainingOf, withoutEntry } from "./circuits";
-import { DEFAULT_SHARE_BASE_URL } from "./config";
 import { findExercise, startOf } from "./exercises";
 import { getLang, GONE, pick } from "./i18n";
 import { newId } from "./id";
@@ -37,7 +36,6 @@ function fresh(): AppState {
       restSec: 90,
       name: "",
       userId: newId(),
-      baseUrl: DEFAULT_SHARE_BASE_URL,
       remindOn: false,
       remindDays: 7,
       lastSentAt: 0,
@@ -131,10 +129,12 @@ function adopt(saved: AppState): AppState {
   );
   // Saved before the PT section existed: whoever already has clients keeps seeing them.
   const ptOn = saved.settings?.ptOn ?? (saved.clients?.length ?? 0) > 0;
+  // Links once started with an address typed in Options; a wrong one broke them, and now nobody could see it.
+  const { baseUrl: _, ...settings } = (saved.settings ?? {}) as Partial<Settings> & { baseUrl?: string };
   const sessions = (saved.sessions ?? []).map(withMinutes);
   const plans = saved.plans.map(withTimes);
   const active = saved.active ? withMinutes(saved.active) : null;
-  return { ...base, ...saved, plans, sessions, active, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
+  return { ...base, ...saved, plans, sessions, active, schedule, settings: { ...base.settings, ...settings, ptOn } };
 }
 
 /** Replaces everything on this device with a backup's data; returns what was there, for Undo, or null when there is no room for it. */
@@ -256,14 +256,20 @@ export function updateSettings(patch: Partial<Settings>) {
   setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
 }
 
-export function clearSample() {
-  setState((s) => ({
+/** The same data without the examples and the calendar days that held them. */
+export function withoutSample(s: AppState): AppState {
+  const gone = new Set(s.plans.filter((p) => p.sample).map((p) => p.id));
+  return {
     ...s,
     plans: s.plans.filter((p) => !p.sample),
     sessions: s.sessions.filter((x) => !x.sample),
     measures: s.measures.filter((m) => !m.sample),
+    schedule: Object.fromEntries(Object.entries(s.schedule).filter(([, x]) => !x.planId || !gone.has(x.planId))),
     hasSample: false,
-  }));
+  };
+}
+export function clearSample() {
+  setState(withoutSample);
 }
 
 // ---- plans
@@ -336,7 +342,17 @@ export function addCustomExercise(e: Omit<Exercise, "id" | "custom">): Exercise 
   return ex;
 }
 export function updateCustomExercise(id: string, patch: Pick<Exercise, "name" | "muscle" | "second" | "equip" | "tools" | "sets" | "reps" | "minutes" | "weight">) {
-  setState((s) => ({ ...s, customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
+  setState((s) => {
+    const was = s.customExercises.find((e) => e.id === id);
+    const told = (e: Pick<Exercise, "name" | "muscle" | "second" | "equip" | "tools">) => JSON.stringify([e.name, e.muscle, e.second ?? [], e.equip, e.tools ?? []]);
+    // What a link tells about it changed: the plans written here with it count as changed too, or whoever has them would be told nothing is new.
+    const touched = was && told(was) !== told({ ...was, ...patch });
+    return {
+      ...s,
+      customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+      plans: touched ? s.plans.map((p) => (!p.from && p.days.some((d) => d.items.some((i) => i.exId === id)) ? { ...p, updatedAt: Date.now() } : p)) : s.plans,
+    };
+  });
 }
 export function removeCustomExercise(id: string) {
   setState((s) => ({ ...s, customExercises: s.customExercises.filter((e) => e.id !== id) }));
