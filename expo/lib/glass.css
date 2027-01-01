@@ -19,13 +19,78 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.28);
 }
 
-/* The accent button: tinted glass, lit from above, with its own colour in the shadow. */
-.glass-tint {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.08) 100%);
-  box-shadow:
-    0 10px 22px -8px rgb(var(--primary) / 0.55),
-    inset 0 1px 1px rgba(255, 255, 255, 0.45),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+/* The edge of a pane: lit from the top left, hot at the bottom right, like the anvil of the icon. */
+.glass {
+  position: relative;
+}
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, #fff 0%, rgba(255, 255, 255, 0.5) 28%, transparent 45%, rgb(255, 122, 20) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.dark .glass::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 28%, transparent 45%, rgb(255, 122, 20) 100%);
+}
+/* The pane of the day's workout: the heat of its button lights it from below. */
+.glass-hot {
+  background-image: radial-gradient(120% 90% at 85% 110%, rgba(255, 122, 20, 0.3), transparent 70%), linear-gradient(150deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.15) 50%) !important;
+}
+.dark .glass-hot {
+  background-image: radial-gradient(120% 90% at 85% 110%, rgba(255, 122, 20, 0.36), transparent 70%), linear-gradient(150deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02) 50%) !important;
+}
+
+/* The same on a day off: only what the embers give. */
+.glass-warm {
+  background-image: radial-gradient(70% 80% at 92% 45%, rgba(255, 122, 20, 0.16), transparent 75%), linear-gradient(150deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.15) 50%) !important;
+}
+.dark .glass-warm {
+  background-image: radial-gradient(70% 80% at 92% 45%, rgba(255, 122, 20, 0.2), transparent 75%), linear-gradient(150deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02) 50%) !important;
+}
+
+/* What is lit (components/app/Flame.tsx) throws its own colour around. */
+.flame-glow {
+  box-shadow: 0 12px 26px -8px rgba(255, 122, 20, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+.flame-spark {
+  box-shadow: 0 0 12px -2px rgba(255, 122, 20, 0.55);
+}
+.flame-mark {
+  filter: drop-shadow(0 0 14px rgba(255, 122, 20, 0.5));
+}
+.flame-blaze {
+  filter: drop-shadow(0 0 16px rgba(255, 140, 20, 0.7));
+}
+.flame-ring {
+  box-shadow: 0 0 20px -2px rgba(255, 122, 20, 0.45);
+}
+
+/* The one word that ends a workout, in the colours of the flame; on light from its darker half, to be read. */
+:root .flame-text {
+  color: transparent;
+  background-image: linear-gradient(180deg, #ff9416 5%, #e85a06 60%, #ad4500 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.dark:root .flame-text {
+  background-image: linear-gradient(180deg, #ffb52e 10%, #ff9416 50%, #fb6a0c 95%);
+}
+
+/* The large titles are steel: a shade from top to bottom, dark on light and light on dark. */
+:root .steel {
+  color: transparent;
+  background-image: linear-gradient(180deg, #4a5468 5%, #262c38 55%, #12151b 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.dark:root .steel {
+  background-image: linear-gradient(180deg, #fff 15%, #e9edf8 50%, #aab6d2 95%);
 }
 
 /* Quiet fills (chips, grey buttons, empty squares) become a lighter pane set into the glass instead of a flat grey;
@@ -70,4 +135,52 @@
 .switch:focus-within:has(:focus-visible) {
   outline: 2px solid rgb(var(--foreground));
   outline-offset: 2px;
+}
+
+/* Separator lines: Tailwind's hairline is a phone-only function, which a browser drops. */
+:root .h-hairline {
+  height: 1px;
+}
+:root .border-t-hairline:not(.web\:border-t-0) {
+  border-top-width: 1px;
+}
+:root .h-hairline {
+  background-color: rgba(40, 45, 80, 0.1);
+}
+:root .border-t-hairline {
+  border-top-color: rgba(40, 45, 80, 0.1);
+}
+.dark:root .h-hairline {
+  background-color: rgba(255, 255, 255, 0.11);
+}
+.dark:root .border-t-hairline {
+  border-top-color: rgba(255, 255, 255, 0.11);
+}
+
+/* A list drawn row by row has the edge of the other panes: lit at the top left, hot at the bottom right. */
+.strip-first,
+.strip-last {
+  position: relative;
+}
+.strip-first::after,
+.strip-last::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.strip-first::after {
+  padding: 1px 0 0 1px;
+  background: radial-gradient(ellipse farthest-side at 0 0, #fff, transparent);
+}
+.dark .strip-first::after {
+  background: radial-gradient(ellipse farthest-side at 0 0, rgba(255, 255, 255, 0.55), transparent);
+}
+.strip-last::after {
+  padding: 0 2px 2px 0;
+  background: radial-gradient(ellipse farthest-side at 100% 100%, rgb(255, 122, 20), transparent);
 }

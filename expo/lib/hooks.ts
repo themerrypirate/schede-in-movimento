@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import { BUILTIN, exerciseName, findExercise } from "./exercises";
-import { useLang } from "./i18n";
+import { GONE, pick, useLang } from "./i18n";
 import { useStore } from "./store";
 
 export function useExercises() {
@@ -11,7 +11,7 @@ export function useExercises() {
     () => ({
       all: [...custom, ...BUILTIN],
       find: (id: string) => findExercise(id, custom),
-      name: (id: string, fallback?: string) => exerciseName(findExercise(id, custom), lang, fallback ?? id),
+      name: (id: string, fallback?: string) => exerciseName(findExercise(id, custom), lang, fallback ?? pick(GONE, lang)),
     }),
     [custom, lang],
   );

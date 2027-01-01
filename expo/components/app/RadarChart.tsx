@@ -2,20 +2,22 @@ import { useState } from "react";
 import { View } from "react-native";
 import Svg, { Circle, Line, Polygon, Text as SvgText } from "react-native-svg";
 
-import { useThemeColors } from "@/lib/theme";
+import { flame, useAppColorScheme, useThemeColors } from "@/lib/theme";
 
 export interface RadarAxis { label: string; value: number; text: string }
 
-const HEIGHT = 292;
 
 /** One spoke per body section; the shape reaches further where more was trained. The widest spoke is the largest value. */
 export function RadarChart({ axes, label }: { axes: RadarAxis[]; label: string }) {
   const c = useThemeColors();
+  const hot = useAppColorScheme() === "dark" ? flame[1] : flame[2];
   const [w, setW] = useState(0);
   const n = axes.length;
   const cx = w / 2;
-  const cy = HEIGHT / 2;
-  const R = Math.max(40, Math.min(w / 2 - 78, HEIGHT / 2 - 54));
+  // The side labels take 60 pt each; the box is only as tall as the shape and its labels need.
+  const R = Math.max(40, Math.min((w / 2 - 74) / Math.cos(Math.PI / 6), 100));
+  const height = R * 2 + 108;
+  const cy = height / 2;
   const max = Math.max(...axes.map((a) => a.value), 0.0001);
   const dir = (i: number) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -31,19 +33,19 @@ export function RadarChart({ axes, label }: { axes: RadarAxis[]; label: string }
       accessible
       accessibilityLabel={`${label}: ${axes.map((a) => `${a.label} ${a.text}`).join(", ")}`}
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ height: HEIGHT }}
+      style={{ height }}
     >
       {w > 0 ? (
-        <Svg width={w} height={HEIGHT}>
+        <Svg width={w} height={height}>
           {[1 / 3, 2 / 3, 1].map((f) => (
             <Polygon key={f} points={ring(f)} fill="none" stroke={c.border} strokeWidth={1} />
           ))}
           {axes.map((_, i) => (
             <Line key={i} x1={cx} y1={cy} x2={cx + dir(i).x * R} y2={cy + dir(i).y * R} stroke={c.border} strokeWidth={1} />
           ))}
-          <Polygon points={axes.map((a, i) => at(i, reach(a.value))).join(" ")} fill={c.primary} fillOpacity={0.22} stroke={c.primary} strokeWidth={2.5} strokeLinejoin="round" />
+          <Polygon points={axes.map((a, i) => at(i, reach(a.value))).join(" ")} fill={flame[1]} fillOpacity={0.38} stroke={hot} strokeWidth={2.5} strokeLinejoin="round" />
           {axes.map((a, i) => (
-            <Circle key={i} cx={cx + dir(i).x * reach(a.value)} cy={cy + dir(i).y * reach(a.value)} r={3.5} fill={c.primary} />
+            <Circle key={i} cx={cx + dir(i).x * reach(a.value)} cy={cy + dir(i).y * reach(a.value)} r={3.5} fill={hot} />
           ))}
           {axes.map((a, i) => {
             const d = dir(i);

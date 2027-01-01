@@ -5,10 +5,11 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTabBarClearance } from "@/components/floating-tab-bar";
+import { SlantFill } from "@/components/app/Flame";
 import { Text } from "@/components/ui/Text";
 import { readable } from "@/lib/layout";
 import { symbolProps } from "@/lib/symbols";
-import { display, space, useThemeColors } from "@/lib/theme";
+import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 /** Insets for a tab screen's scroll content: the status bar above, the floating bar below in the browser. */
@@ -27,7 +28,7 @@ export function ScreenTitle({ children, right }: { children: string; right?: Rea
     <View className="flex-row items-center justify-between px-margin" style={{ minHeight: 48 }}>
       <RNText
         accessibilityRole="header"
-        className="flex-1 text-foreground"
+        className="steel flex-1 text-foreground"
         style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46, letterSpacing: 0.2, textTransform: "uppercase" }}
         numberOfLines={1}
       >
@@ -88,7 +89,7 @@ export const glassFill = "border-white/80 bg-white/60 dark:border-white/[0.16] d
 export const strip = (first: boolean, last: boolean) =>
   first && last
     ? cn("mx-margin overflow-hidden rounded-card", glass)
-    : cn("mx-margin overflow-hidden border-x", glassFill, first && "rounded-t-card border-t", last && "rounded-b-card border-b");
+    : cn("mx-margin overflow-hidden border-x", glassFill, first && "strip-first rounded-t-card border-t", last && "strip-last rounded-b-card border-b");
 /** For what scrolls under a header, or down to a fixed foot: the browser lets its edges melt away instead of cutting them. */
 export const melt = "melt";
 export const meltFoot = "melt-foot";
@@ -177,8 +178,8 @@ export function Page({ children, footer }: { children: ReactNode; footer?: React
   );
 }
 
-/** The primary action: full width, in the accent, label in the cast-figure face. */
-export function BigButton({ label, onPress, tone = "primary", disabled }: { label: string; onPress: () => void; tone?: "primary" | "quiet" | "danger"; disabled?: boolean }) {
+/** The primary action: full width, slanted and lit like the flame, label in the cast-figure face. `ember` is the same shape at rest: it can be tapped, but does not call. */
+export function BigButton({ label, onPress, tone = "primary", disabled }: { label: string; onPress: () => void; tone?: "primary" | "ember" | "quiet" | "danger"; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -187,15 +188,16 @@ export function BigButton({ label, onPress, tone = "primary", disabled }: { labe
       onPress={onPress}
       className={cn(
         "min-h-[52px] items-center justify-center rounded-control px-4",
-        tone === "primary" && cn("bg-primary active:opacity-80", !disabled && "glass-tint"),
+        (tone === "primary" || tone === "ember") && "active:opacity-80",
         tone === "quiet" && cn(glass, "active:opacity-70"),
         tone === "danger" && "bg-destructive/15 active:opacity-70",
         disabled && "opacity-40",
       )}
     >
+      {tone === "primary" || tone === "ember" ? <SlantFill quiet={tone === "ember"} /> : null}
       <RNText
-        className={cn(tone === "primary" && "text-primary-foreground", tone === "quiet" && "text-foreground", tone === "danger" && "text-destructive")}
-        style={{ fontFamily: display.bold, fontSize: 20, letterSpacing: 0.8, textTransform: "uppercase", textAlign: "center" }}
+        className={cn(tone === "ember" && "text-foreground", tone === "quiet" && "text-foreground", tone === "danger" && "text-destructive")}
+        style={{ fontFamily: display.bold, fontSize: 20, letterSpacing: 0.8, textTransform: "uppercase", textAlign: "center", ...(tone === "primary" ? { color: onFlame } : null) }}
       >
         {label}
       </RNText>

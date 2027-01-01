@@ -1,0 +1,117 @@
+import { mock, expect, test, beforeEach } from "bun:test";
+
+const kv = new Map<string, string>();
+mock.module("react-native", () => ({ AppState: { addEventListener: () => ({ remove() {} }) } }));
+mock.module("@react-native-async-storage/async-storage", () => ({
+  default: { getItem: async (k: string) => kv.get(k) ?? null, setItem: async (k: string, v: string) => void kv.set(k, v), getAllKeys: async () => [...kv.keys()], multiRemove: async () => {} },
+}));
+mock.module("./photos", () => ({ sweepPhotos: async () => {} }));
+
+const { addEntryToSession, finishActive, getState, restoreBackup, saveAsRoutine, setState, startSession, updateActive, updateCustomExercise, withoutSample } = await import("./store");
+import type { Plan, PlanDay, PlanItem, Session, SetLog } from "./types";
+
+const empty = getState();
+beforeEach(() => setState({ ...empty }));
+
+const planOf = (items: PlanItem[], day: Partial<PlanDay> = {}): Plan => ({ id: "p", shareId: "p", name: "P", updatedAt: 1, days: [{ id: "d", name: "A", items, ...day }] });
+const bench = (patch: Partial<PlanItem> = {}): PlanItem => ({ id: "i", exId: "bench", sets: 3, reps: "8", weight: 60, ...patch });
+const tickAll = (patch: Partial<SetLog> = {}) => updateActive((a) => ({ ...a, entries: a.entries.map((e) => ({ ...e, sets: e.sets.map((x) => ({ ...x, ...patch, done: true })) })) }));
+/** Trains a plan's day, every set done with these numbers, some days ago. */
+function train(plan: Plan, patch: Partial<SetLog> = {}, daysAgo = 1) {
+  startSession("it", plan, plan.days[0]);
+  tickAll(patch);
+  const done = finishActive()!;
+  const move = (s: Session) => ({ ...s, start: s.start - daysAgo * 86_400_000, end: (s.end ?? s.start) - daysAgo * 86_400_000 });
+  setState((s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === done.id ? move(x) : x)) }));
+}
+const starts = (plan: Plan) => {
+  startSession("it", plan, plan.days[0]);
+  return getState().active!.entries[0];
+};
+const first = (plan: Plan) => {
+  const { w, r, m } = starts(plan).sets[0];
+  return m == null ? [w, r] : [w, r, m];
+};
+
+test("a workout starts from last time's numbers while the plan asks the same", () => {
+  train(planOf([bench()]), { w: 65, r: 9 });
+  expect(first(planOf([bench()]))).toEqual([65, 9]);
+  // One set more is still the same work.
+  expect(first(planOf([bench({ sets: 5 })]))).toEqual([65, 9]);
+});
+
+test("kilos and repetitions changed in the plan show at the next workout", () => {
+  train(planOf([bench()]));
+  const plan = planOf([bench({ weight: 72.5, reps: "5" })]);
+  expect(starts(plan).target).toBe("3 × 5 · 72.5 kg");
+  expect(first(plan)).toEqual([72.5, 5]);
+});
+
+test("the same exercise on a heavy and on a light day keeps the numbers of each", () => {
+  const heavy = planOf([bench({ reps: "5", weight: 100 })]);
+  const light = planOf([bench({ reps: "12", weight: 70 })]);
+  train(heavy, { w: 105 }, 6);
+  train(light, { w: 72 }, 3);
+  expect(first(heavy)).toEqual([105, 5]);
+  expect(first(light)).toEqual([72, 12]);
+});
+
+test("what the changed plan leaves open comes from last time", () => {
+  train(planOf([bench()]), { w: 65, r: 9 });
+  expect(first(planOf([bench({ weight: undefined, reps: "max" })]))).toEqual([65, 9]);
+});
+
+test("workouts without a target, or saved before it held the kilos, still count as last time", () => {
+  train(planOf([bench()]), { w: 80, r: 8 });
+  for (const target of ["3 × 8", undefined]) {
+    setState((s) => ({ ...s, sessions: s.sessions.map((x) => ({ ...x, entries: x.entries.map((e) => ({ ...e, target })) })) }));
+    expect(first(planOf([bench()]))).toEqual([80, 8]);
+  }
+});
+
+test("an exercise added to a finished workout is counted as it was last time", () => {
+  train(planOf([{ id: "i", exId: "plank", sets: 2, reps: "1.5 min" }]));
+  const id = getState().sessions[0].id;
+  addEntryToSession(id, "plank", "it");
+  const added = getState().sessions[0].entries[1];
+  expect(added.sets.every((x) => x.done && x.m === 1.5 && x.r === 0)).toBe(true);
+});
+
+test("a circuit saved as a routine keeps its pause when the last exercise was skipped", () => {
+  const items = ["bench", "squat", "plank"].map((exId): PlanItem => ({ id: exId, exId, sets: 3, reps: "10", circuit: "c" }));
+  startSession("it", planOf(items, { circuits: [{ id: "c", rounds: 3, rest: 90 }] }), { id: "d", name: "A", items, circuits: [{ id: "c", rounds: 3, rest: 90 }] });
+  updateActive((a) => ({ ...a, entries: a.entries.map((e, i) => ({ ...e, sets: e.sets.map((x) => ({ ...x, done: i < 2 })) })) }));
+  const done = finishActive()!;
+  expect(done.entries.map((e) => [e.exId, e.rest])).toEqual([["bench", 0], ["squat", 90]]);
+  expect(saveAsRoutine(done, "R").days[0].circuits).toEqual([{ id: "c", rounds: 3, rest: 90 }]);
+});
+
+test("a restored backup keeps the person's id, so their trainer's app still knows them", async () => {
+  const saved = { ...empty, settings: { ...empty.settings, userId: "u-old" } };
+  expect(empty.settings.userId).not.toBe("u-old");
+  expect(await restoreBackup(saved)).not.toBeNull();
+  expect(getState().settings.userId).toBe("u-old");
+});
+
+test("the examples go with their days on the calendar, and nothing else does", () => {
+  const mine = planOf([bench()]);
+  const s = withoutSample({ ...empty, hasSample: true, plans: [{ ...mine, id: "ex", sample: true }, mine], schedule: { "2027-01-02": { planId: "ex" }, "2027-01-03": { planId: "p", dayId: "d" }, "2027-01-04": {} } });
+  expect(s.plans.map((p) => p.id)).toEqual(["p"]);
+  expect(Object.keys(s.schedule)).toEqual(["2027-01-03", "2027-01-04"]);
+});
+
+test("an exercise renamed by the trainer makes the plans that hold it newer, its starting numbers do not", () => {
+  const plan = planOf([bench({ exId: "c1" })]);
+  const ex = { id: "c1", name: "Tirate", muscle: "back" as const, equip: "band" as const, custom: true };
+  setState((s) => ({ ...s, customExercises: [ex], plans: [plan, { ...plan, id: "got", from: { id: "t", name: "" } }] }));
+  updateCustomExercise("c1", { ...ex, sets: 4 });
+  expect(getState().plans.map((p) => p.updatedAt)).toEqual([1, 1]);
+  updateCustomExercise("c1", { ...ex, name: "Tirate al petto" });
+  expect(getState().plans[0].updatedAt).toBeGreaterThan(1);
+  expect(getState().plans[1].updatedAt).toBe(1);
+});
+
+test("an address typed in Options by an older version does not come back with a backup", async () => {
+  await restoreBackup({ ...empty, settings: { ...empty.settings, baseUrl: "htp://wrong" } as never });
+  expect("baseUrl" in getState().settings).toBe(false);
+});

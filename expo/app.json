@@ -38,6 +38,14 @@
         }
       ],
       "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#fb6a0c",
+          "sounds": ["./assets/sounds/rest.wav"]
+        }
+      ],
       "expo-sharing",
       [
         "expo-image-picker",
@@ -50,6 +58,7 @@
     ],
     "android": {
       "package": "app.schedeinmovimento.x59r8w",
+      "versionCode": 4,
       "permissions": [
         "android.permission.USE_EXACT_ALARM",
         "android.permission.SCHEDULE_EXACT_ALARM"

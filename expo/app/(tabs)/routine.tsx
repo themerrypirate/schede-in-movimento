@@ -1,16 +1,18 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 
+import { onTabGround } from "@/components/app/Backdrop";
 import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/ExerciseFilter";
 import { BigButton, glass, Group, IconButton, Panel, Row, ScreenTitle, strip, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
+import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { exerciseName, startLabel } from "@/lib/exercises";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { fmtNum, keyToTime, nextPlannedDay } from "@/lib/stats";
+import { fmtNum, keyToTime, nextPlannedDay, some } from "@/lib/stats";
 import { addPlan, myPlans, useStore } from "@/lib/store";
 import type { Exercise, MuscleId, Plan } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -22,14 +24,24 @@ type Item =
   | { kind: "exercise"; id: string; ex: Exercise; first: boolean; last: boolean };
 
 /** Three parts: the routines saved one at a time, the structured plans, and the exercise library. */
-export default function RoutineScreen() {
+function RoutineScreen() {
+  // Tabs stay open for days: "today" must follow the clock.
+  useNow("hour");
   const L = useL();
   const lang = useLang();
   const pad = useTabInsets();
   const ex = useExercises();
   const plans = useStore(myPlans);
   const schedule = useStore((s) => s.schedule);
-  const [part, setPart] = useState<Part>("routines");
+  // A plan just saved from a link asks for its own part; `at` tells one request from the next, as the tab stays open.
+  const asked = useLocalSearchParams<{ part?: string; at?: string }>();
+  const wanted: Part | null = asked.part === "plans" || asked.part === "routines" ? asked.part : null;
+  const [part, setPart] = useState<Part>(wanted ?? "routines");
+  const [seen, setSeen] = useState(asked.at);
+  if (asked.at !== seen) {
+    setSeen(asked.at);
+    if (wanted) setPart(wanted);
+  }
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -45,7 +57,7 @@ export default function RoutineScreen() {
     return list.map((e, i) => ({ kind: "exercise", id: e.id, ex: e, first: i === 0, last: i === list.length - 1 }));
   }, [part, plans, ex, q, muscle, tool, lang]);
 
-  const count = (n: number) => L(`${n} ${n === 1 ? "esercizio" : "esercizi"}`, `${n} ${n === 1 ? "exercise" : "exercises"}`);
+  const count = (n: number) => L(some(n, "esercizio", "esercizi"), some(n, "exercise", "exercises"));
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -100,7 +112,7 @@ export default function RoutineScreen() {
                 detail={[
                   count(p.days[0]?.items.length ?? 0),
                   day ? L(`in programma ${fmtDate(keyToTime(day), lang)}`, `planned for ${fmtDate(keyToTime(day), lang)}`) : "",
-                  p.from ? L(`dal trainer ${p.from.name || "—"}`, `from trainer ${p.from.name || "—"}`) : p.sample ? L("esempio", "example") : "",
+                  p.from ? (p.from.name ? L(`dal trainer ${p.from.name}`, `from trainer ${p.from.name}`) : L("ricevuta con un link", "received from a link")) : p.sample ? L("esempio", "example") : "",
                 ].filter(Boolean).join(" · ")}
                 onPress={() => router.push(`/plan/${p.id}`)}
                 chevron
@@ -116,8 +128,8 @@ export default function RoutineScreen() {
                 <Row
                   title={p.name || L("Scheda senza nome", "Untitled plan")}
                   detail={[
-                    L(`${p.days.length} ${p.days.length === 1 ? "giorno" : "giorni"}`, `${p.days.length} ${p.days.length === 1 ? "day" : "days"}`),
-                    p.from ? L(`dal trainer ${p.from.name || "—"}`, `from trainer ${p.from.name || "—"}`) : p.sample ? L("esempio", "example") : "",
+                    L(some(p.days.length, "giorno", "giorni"), some(p.days.length, "day", "days")),
+                    p.from ? (p.from.name ? L(`dal trainer ${p.from.name}`, `from trainer ${p.from.name}`) : L("ricevuta con un link", "received from a link")) : p.sample ? L("esempio", "example") : "",
                   ].filter(Boolean).join(" · ")}
                   onPress={() => router.push(`/plan/${p.id}`)}
                   chevron
@@ -172,3 +184,5 @@ export default function RoutineScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+export default onTabGround(RoutineScreen);

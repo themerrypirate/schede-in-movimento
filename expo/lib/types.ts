@@ -57,6 +57,10 @@ export interface Plan {
   note?: string;
   days: PlanDay[];
   updatedAt: number;
+  /** The version (`updatedAt` on the sender's phone) this copy was received with: later own changes do not move it. */
+  received?: number;
+  /** When it first arrived from someone else, on this phone's clock: Home offers it until another plan is trained. */
+  receivedAt?: number;
   /** Set on a plan received from a trainer. */
   from?: { id: string; name: string };
   /** A routine: one saved workout, kept as a plan with a single day. */
@@ -95,6 +99,8 @@ export interface Session {
   end?: number;
   note?: string;
   entries: SessionEntry[];
+  /** While training: when the last set was ticked, epoch ms. */
+  lastSetAt?: number;
   /** When a finished workout was last corrected, epoch ms: a newer one replaces the trainer's copy. */
   editedAt?: number;
   sample?: boolean;
@@ -122,6 +128,22 @@ export interface Client {
   local?: boolean;
   /** The sender's own id, once their first workouts were filed under a client added by name. */
   senderId?: string;
+  /** What the last report changed here, to take it back in one go. */
+  lastReport?: {
+    ids: string[];
+    /** The older copies of the workouts it corrected. */
+    replaced: Session[];
+    /** `lastReceived` before it. */
+    received: number;
+    /** It made this client. */
+    created?: boolean;
+    /** It linked the sender to this client; then `senderId` is the sender linked before, `from` the client they were linked to. */
+    linked?: boolean;
+    senderId?: string;
+    from?: string;
+    /** The workouts of this report that were filed under `from` by mistake, and came here. */
+    taken?: Session[];
+  };
 }
 
 export interface Settings {
@@ -134,10 +156,11 @@ export interface Settings {
   restNotify?: boolean;
   name: string;
   userId: string;
-  baseUrl: string;
   remindOn: boolean;
   remindDays: number;
   lastSentAt: number;
+  /** The mark before the last send: what was sent then can be sent again, if the link got lost. */
+  prevSentAt?: number;
   /** Off: only body weight is tracked. On: body fat and girths too. */
   allMeasures: boolean;
   /** Shows the PT section: clients, their plans and the workouts they send back. */
@@ -146,6 +169,8 @@ export interface Settings {
   passOn: boolean;
   /** Appearance: follow the phone, or stay light or dark. Missing in older data means "auto". */
   theme?: "auto" | "light" | "dark";
+  /** Plans and routines show each exercise on one line, opened with a tap. */
+  compactPlans?: boolean;
   /** When the last backup file was saved, epoch ms. */
   lastBackupAt?: number;
 }

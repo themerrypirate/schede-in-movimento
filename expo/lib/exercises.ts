@@ -100,7 +100,8 @@ function fromCatalog(list: unknown, kind?: ExerciseKind): Exercise[] {
 
 /** The common exercises come first in every list, then the wider catalog: strength, cardio, stretching. */
 export const BUILTIN: Exercise[] = [
-  ...rows.map(([id, it, en, muscle, equip, second]): Exercise => ({ id, it, en, muscle, equip, second })),
+  // The one common exercise that is held for a time, like the holds of the catalog.
+  ...rows.map(([id, it, en, muscle, equip, second]): Exercise => ({ id, it, en, muscle, equip, second, ...(id === "plank" ? { minutes: 1 } : {}) })),
   ...fromCatalog(catalog.strength),
   ...fromCatalog(catalog.cardio, "cardio"),
   ...fromCatalog(catalog.stretch, "stretch"),

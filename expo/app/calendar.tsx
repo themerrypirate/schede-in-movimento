@@ -6,15 +6,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Group, melt, Row, SectionTitle } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
+import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { type DayMark, MonthGrid } from "@/components/ui/MonthGrid";
 import { useToast } from "@/components/ui/Toast";
-import { fmtDate, useL, useLang } from "@/lib/i18n";
+import { fmtDate, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { dayKey, keyToTime, resolveSlot, sameSlot, sessionMinutes } from "@/lib/stats";
+import { dayKey, keyToTime, resolveSlot, sameSlot, sessionMinutes, some } from "@/lib/stats";
 import { addPlan, myPlans, setSchedule, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
-import { display, space, useThemeColors } from "@/lib/theme";
+import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 import type { Slot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ export default function CalendarScreen() {
   const plans = useStore(myPlans);
   const sessions = useStore((s) => s.sessions);
   const schedule = useStore((s) => s.schedule);
+  useNow("hour");
   const now = new Date();
   const today = dayKey(now.getTime());
   const [sel, setSel] = useState(date ?? today);
@@ -66,8 +68,10 @@ export default function CalendarScreen() {
     });
   };
   const select = (key: string) => {
-    setSel(key);
-    setPicked(null);
+    if (key !== sel) {
+      setSel(key);
+      setPicked(null);
+    }
     // Opened from a routine: a tap on a day puts that routine there.
     if (assigning && key >= today && schedule[key]?.planId !== assigning.id) put(key, { planId: assigning.id });
   };
@@ -96,8 +100,10 @@ export default function CalendarScreen() {
   };
   const held = resolveSlot(assigned, plans);
   const kind: Kind = picked ?? held?.kind ?? "routine";
-  const count = (n: number) => L(`${n} esercizi`, `${n} exercises`);
-  const from = { year: now.getFullYear() - 1, month: now.getMonth() };
+  const count = (n: number) => L(some(n, "esercizio", "esercizi"), some(n, "exercise", "exercises"));
+  // As far back as the first workout: an imported history can be years long.
+  const oldest = new Date(sessions.reduce((a, s) => Math.min(a, s.start), new Date(now.getFullYear() - 1, now.getMonth(), 1).getTime()));
+  const from = { year: Math.max(oldest.getFullYear(), now.getFullYear() - 30), month: oldest.getMonth() };
   const to = new Date(now.getFullYear(), now.getMonth() + 6, 1);
   const shown = new Date(keyToTime(sel));
 
@@ -119,13 +125,13 @@ export default function CalendarScreen() {
         initialMonth={{ year: shown.getFullYear(), month: shown.getMonth() }}
         range={{ from, to: { year: to.getFullYear(), month: to.getMonth() } }}
         firstWeekday={1}
-        onTint={c.primaryForeground}
+        onTint={onFlame}
       />
       </Group>
 
       <View className="mt-group px-margin">
-        <RNText className="capitalize text-foreground" style={{ fontFamily: display.bold, fontSize: 28, lineHeight: 34 }}>
-          {fmtDate(keyToTime(sel), lang, true)}
+        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 28, lineHeight: 34 }}>
+          {fmtDayTitle(keyToTime(sel), lang)}
         </RNText>
       </View>
 

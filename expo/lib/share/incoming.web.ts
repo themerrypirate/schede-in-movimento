@@ -9,6 +9,14 @@ export function readIncomingHash(): string | null {
   return code;
 }
 
+/** A shared link opened in a tab where the app is already open changes only the part after `#`. */
+export function onIncomingHash(run: (code: string) => void): void {
+  window.addEventListener("hashchange", () => {
+    const code = readIncomingHash();
+    if (code) run(code);
+  });
+}
+
 /** What iPhone's "Add to Home Screen" reads: the icon, the name and full-screen mode. */
 export function installHomeScreenTags(): void {
   const base = (process.env.EXPO_BASE_URL ?? "").replace(/\/$/, "");
@@ -41,8 +49,8 @@ export function openInApp(url: string): void {
   window.location.href = url;
 }
 
-/** Where this browser version is served from, used for links until an address is set. */
-export function currentSiteBase(): string | null {
+/** Where this browser version is served from, which its links start with. */
+export function currentSiteBase(): string {
   const base = (process.env.EXPO_BASE_URL ?? "").replace(/\/$/, "");
   return `${window.location.origin}${base}/`;
 }

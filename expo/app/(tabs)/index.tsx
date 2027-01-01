@@ -1,23 +1,47 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text as RNText, View } from "react-native";
 
 import { LiveTime } from "@/components/native";
+import { onTabGround } from "@/components/app/Backdrop";
+import { EmberMark, FlameFill, FlameMark } from "@/components/app/Flame";
 import { TrainingGrid } from "@/components/app/TrainingGrid";
 import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
-import { fmtDate, fmtDayShort, useL, useLang } from "@/lib/i18n";
+import { fmtDate, fmtDayShort, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
-import { pendingReportCount, sendReport } from "@/lib/share/actions";
+import { pendingReportCount, waitingSince } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
-import { DAY, dayKey, plannedFor, resolveSlot, sessionMinutes, sessionSets, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
-import { clearSample, closeRescued, myPlans, rescuedText, startSession, useStore, useUnsaved } from "@/lib/store";
+import { DAY, dayKey, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, some, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
+import { addPlan, clearSample, closeRescued, myPlans, rescuedText, setSchedule, startSession, useStore, useUnsaved } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
-import { display, space, useThemeColors } from "@/lib/theme";
+import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 
-export default function HomeScreen() {
+/** The card at the top: what today holds, under the flame. `calm` is for a day that asks for nothing, `done` for one whose workout is finished. */
+function DayCard({ title, detail, hint, calm, done, onPress, children }: { title: string; detail?: string; hint?: string; calm?: boolean; done?: boolean; onPress?: () => void; children?: ReactNode }) {
+  return (
+    <Panel className={calm ? "glass-warm mt-item gap-item" : "glass-hot mt-item gap-item"}>
+      <Pressable accessibilityRole={onPress ? "button" : undefined} accessibilityHint={hint} disabled={!onPress} onPress={onPress} className="flex-row items-center gap-item active:opacity-60">
+        <View className="flex-1">
+          <RNText className="steel self-start text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
+            {title}
+          </RNText>
+          {detail ? <Text variant="caption">{detail}</Text> : null}
+        </View>
+        {done ? <FlameMark size={84} full /> : calm ? <EmberMark size={64} /> : <FlameMark size={58} />}
+      </Pressable>
+      {children}
+    </Panel>
+  );
+}
+
+function HomeScreen() {
+  // Tabs stay open for days: "today" must follow the clock.
+  useNow("hour");
   const L = useL();
   const lang = useLang();
   const c = useThemeColors();
@@ -38,14 +62,28 @@ export default function HomeScreen() {
   const planned = plannedFor(plans, schedule, sessions, now);
   const plan = planned?.plan;
   const day = planned?.day;
+  const rest = restDay(plans, schedule, now);
+  const openPlan = () => { if (plan && day) router.push(`/plan/${plan.id}${planned?.kind === "plan" ? `?day=${day.id}` : ""}`); };
+  // The workout moves to today: left on its day too, it would come up twice.
+  const bringForward = () => {
+    if (!rest) return;
+    setSchedule(rest.key, null);
+    setSchedule(dayKey(now), rest.slot);
+    startSession(lang, rest.next.plan, rest.next.day, L("Allenamento libero", "Free workout"));
+    router.push("/session");
+    toast.show({
+      message: L("Spostato a oggi nel calendario", "Moved to today in the calendar"),
+      action: { label: L("Annulla", "Undo"), onPress: () => { setSchedule(dayKey(now), null); setSchedule(rest.key, rest.slot); } },
+    });
+  };
 
-  const week = startOfWeek(now);
+  const week = new Date(startOfWeek(now));
   const today = startOfDay(now);
   const trained = trainedDays(sessions);
   const doneToday = sessions.find((s) => s.end && startOfDay(s.start) === today);
   const hasTrainer = plans.some((p) => p.from);
   const toSend = hasTrainer || settings.remindOn ? pendingReportCount() : 0;
-  const lastMark = settings.lastSentAt || (sessions.length ? sessions[sessions.length - 1].start : now);
+  const lastMark = waitingSince(now);
   const overdue = settings.remindOn && toSend > 0 && now - lastMark >= settings.remindDays * DAY;
 
   reminders.useSchedule(
@@ -53,31 +91,17 @@ export default function HomeScreen() {
       ? [{
           id: "send",
           kind: "send" as const,
-          title: L(`Non mandi i tuoi allenamenti da ${settings.remindDays} giorni`, `You haven't sent your workouts for ${settings.remindDays} days`),
+          title: L(`Non mandi i tuoi allenamenti da ${some(settings.remindDays, "giorno", "giorni")}`, `You haven't sent your workouts for ${some(settings.remindDays, "day", "days")}`),
           body: L("Apri l'app e tocca Invia al trainer.", "Open the app and tap Send to trainer."),
           at: new Date(Math.max(lastMark + settings.remindDays * DAY, now + 60_000)),
         }]
       : [],
   );
 
-  const send = async () => {
-    const r = await sendReport(L);
-    if (r.outcome === "no-address") {
-      toast.show({ message: L("Imposta prima l'indirizzo dei link", "Set the link address first") });
-      router.push("/settings");
-    } else if (r.outcome === "nothing") toast.show({ message: L("Niente di nuovo da inviare", "Nothing new to send") });
-    else if (r.outcome === "unavailable") toast.show({ message: L("Invio di file non disponibile in questa versione", "File sharing isn't available in this version") });
-    else if (r.undo)
-      toast.show({
-        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : L(`${r.count} allenamenti inviati`, `${r.count} workouts sent`),
-        action: { label: L("Annulla", "Undo"), onPress: r.undo },
-      });
-  };
-
   return (
     <ScrollView className="flex-1" contentContainerStyle={[readable, pad]}>
       <View className="px-margin">
-        <Text variant="caption" className="capitalize">{fmtDate(now, lang, true)}</Text>
+        <Text variant="caption">{fmtDayTitle(now, lang)}</Text>
       </View>
       <ScreenTitle
         right={
@@ -112,10 +136,64 @@ export default function HomeScreen() {
         </Panel>
       ) : null}
 
+      {/* Today's workout comes first: it is what the app is opened for. */}
+      {active ? (
+        <DayCard title={active.title || L("Allenamento libero", "Free workout")}>
+          <View className="flex-row items-baseline gap-stack">
+            <LiveTime date={new Date(active.start)} format="timer" size={22} weight="bold" color={c.primary} />
+            <Text variant="caption">{L(some(sessionSets(active), "serie fatta", "serie fatte"), some(sessionSets(active), "set done", "sets done"))}</Text>
+          </View>
+          <BigButton label={L("Riprendi", "Resume")} onPress={() => router.push("/session")} />
+        </DayCard>
+      ) : doneToday ? (
+        <DayCard
+          done
+          title={L("Fatto per oggi", "Done for today")}
+          detail={`${doneToday.title || L("Allenamento libero", "Free workout")}\n${sessionMinutes(doneToday)} min · ${sessionSets(doneToday)} ${L("serie", "sets")}${sessionVolume(doneToday) ? ` · ${fmtNum(sessionVolume(doneToday))} kg` : ""}`}
+          onPress={() => router.push(`/history/${doneToday.id}`)}
+        />
+      ) : rest ? (
+        <DayCard
+          calm
+          title={L("Oggi riposo", "Rest day")}
+          detail={`${rest.key === dayKey(startOfDay(now) + DAY * 1.5) ? L("Domani", "Tomorrow") : fmtDayTitle(keyToTime(rest.key), lang)} · ${rest.next.kind === "free" ? L("Allenamento libero", "Free workout") : rest.next.kind === "routine" ? rest.next.plan?.name : rest.next.day?.name}`}
+          onPress={() => router.push(`/calendar?date=${rest.key}`)}
+        >
+          {rest.next.kind === "free" || rest.next.day?.items.length ? <BigButton tone="ember" label={L("Anticipa a oggi", "Do it today")} onPress={bringForward} /> : null}
+        </DayCard>
+      ) : planned?.kind === "free" ? (
+        <DayCard title={L("Allenamento libero", "Free workout")} detail={L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go")}>
+          <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }} />
+        </DayCard>
+      ) : plan && day ? (
+        <DayCard
+          calm={day.items.length === 0}
+          title={planned?.kind === "routine" ? plan.name : day.name}
+          detail={day.items.length === 0 ? L("Non ha ancora esercizi", "No exercises yet") : planned?.kind === "routine" ? L(`Routine · ${some(day.items.length, "esercizio", "esercizi")}`, `Routine · ${some(day.items.length, "exercise", "exercises")}`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}
+          hint={planned?.kind === "routine" ? L("Apre la routine", "Opens the routine") : L("Apre la scheda", "Opens the plan")}
+          onPress={openPlan}
+        >
+          {day.items.length === 0 ? (
+            <BigButton tone="ember" label={L("Aggiungi esercizi", "Add exercises")} onPress={openPlan} />
+          ) : (
+            <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
+          )}
+        </DayCard>
+      ) : (
+        <DayCard calm title={L("Pronti a partire?", "Ready to begin?")} detail={L("Crea la tua prima scheda", "Create your first plan")}>
+          <BigButton label={L("Crea una scheda", "Create a plan")} onPress={() => router.push(`/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} />
+        </DayCard>
+      )}
+      {active ? null : (
+        <View className="mt-item px-margin">
+          <BigButton tone="quiet" label={L("Altro allenamento", "Another workout")} onPress={() => router.push("/start")} />
+        </View>
+      )}
+
       {/* The week so far: one mark per day, filled where a workout was done. */}
-      <Panel className="mt-item flex-row justify-between px-stack">
+      <Panel className="mt-group flex-row justify-between px-stack">
         {Array.from({ length: 7 }, (_, i) => {
-          const t = week + i * DAY;
+          const t = new Date(week.getFullYear(), week.getMonth(), week.getDate() + i).getTime();
           const done = trained.has(t);
           const isToday = today === t;
           const hasRoutine = !done && t >= today && Boolean(resolveSlot(schedule[dayKey(t)], plans));
@@ -128,10 +206,11 @@ export default function HomeScreen() {
               className="min-h-[44px] flex-1 items-center gap-inline active:opacity-60"
             >
               <View
-                className={done ? "bg-primary" : hasRoutine ? "bg-primary/25" : "bg-secondary"}
+                className={done ? "flame-spark" : hasRoutine ? "bg-primary/25" : "bg-secondary"}
                 style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", borderWidth: isToday ? 2 : 0, borderColor: c.foreground }}
               >
-                <RNText className={done ? "text-primary-foreground" : hasRoutine ? "text-foreground" : "text-muted-foreground"} style={{ fontFamily: display.bold, fontSize: 17 }}>
+                {done ? <FlameFill radius={isToday ? 15 : 17} /> : null}
+                <RNText className={hasRoutine && !done ? "text-foreground" : "text-muted-foreground"} style={{ fontFamily: display.bold, fontSize: 17, ...(done ? { color: onFlame } : null) }}>
                   {new Date(t).getDate()}
                 </RNText>
               </View>
@@ -147,63 +226,9 @@ export default function HomeScreen() {
           trained={trained}
           now={now}
           lang={lang}
-          label={(n, w) => L(`${n} allenamenti nelle ultime ${w} settimane`, `${n} workouts in the last ${w} weeks`)}
+          label={(n, w) => L(`${some(n, "allenamento", "allenamenti")} nelle ultime ${w} settimane`, `${some(n, "workout", "workouts")} in the last ${w} weeks`)}
         />
       </Panel>
-
-      <SectionTitle className="mt-group mb-stack">{L("Oggi", "Today")}</SectionTitle>
-      {active ? (
-        <Panel>
-          <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
-            {active.title || L("Allenamento libero", "Free workout")}
-          </RNText>
-          <View className="mb-item flex-row items-baseline gap-stack">
-            <LiveTime date={new Date(active.start)} format="timer" size={22} weight="bold" color={c.primary} />
-            <Text variant="caption">{L(`${sessionSets(active)} serie fatte`, `${sessionSets(active)} sets done`)}</Text>
-          </View>
-          <BigButton label={L("Riprendi", "Resume")} onPress={() => router.push("/session")} />
-        </Panel>
-      ) : doneToday ? (
-        <Group>
-          <Row
-            title={doneToday.title || L("Allenamento libero", "Free workout")}
-            detail={L(`Fatto · ${sessionMinutes(doneToday)} min`, `Done · ${sessionMinutes(doneToday)} min`)}
-            onPress={() => router.push(`/history/${doneToday.id}`)}
-            chevron
-            last
-          />
-        </Group>
-      ) : planned?.kind === "free" ? (
-        <Panel className="gap-item">
-          <View>
-            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
-              {L("Allenamento libero", "Free workout")}
-            </RNText>
-            <Text variant="caption">{L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go")}</Text>
-          </View>
-          <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }} />
-        </Panel>
-      ) : plan && day ? (
-        <Panel className="gap-item">
-          <Pressable accessibilityRole="button" accessibilityHint={planned?.kind === "routine" ? L("Apre la routine", "Opens the routine") : L("Apre la scheda", "Opens the plan")} className="active:opacity-60" onPress={() => router.push(`/plan/${plan.id}${planned?.kind === "plan" ? `?day=${day.id}` : ""}`)}>
-            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }} numberOfLines={2}>
-              {planned?.kind === "routine" ? plan.name : day.name}
-            </RNText>
-            <Text variant="caption">{planned?.kind === "routine" ? L(`Routine · ${day.items.length} esercizi`, `Routine · ${day.items.length} exercises`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}</Text>
-          </Pressable>
-          <BigButton label={L("Inizia", "Start")} disabled={day.items.length === 0} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
-        </Panel>
-      ) : (
-        <Panel className="gap-item">
-          <Text variant="caption">{L("Niente in programma.", "Nothing planned.")}</Text>
-          <BigButton label={L("Inizia allenamento", "Start a workout")} onPress={() => router.push("/start")} />
-        </Panel>
-      )}
-      {!active && (doneToday || planned) ? (
-        <View className="mt-item px-margin">
-          <BigButton tone="quiet" label={L("Altro allenamento", "Another workout")} onPress={() => router.push("/start")} />
-        </View>
-      ) : null}
 
       {settings.passOn ? (
         <Group className="mt-group">
@@ -223,9 +248,9 @@ export default function HomeScreen() {
           <SectionTitle className="mt-group mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
           <Group>
             <Row
-              title={overdue ? L(`Non mandi i tuoi allenamenti da ${Math.floor((now - lastMark) / DAY)} giorni`, `You haven't sent your workouts for ${Math.floor((now - lastMark) / DAY)} days`) : L("Invia al trainer", "Send to trainer")}
-              detail={L(`${toSend} allenamenti da inviare`, `${toSend} workouts to send`)}
-              onPress={send}
+              title={overdue ? L(`Non mandi i tuoi allenamenti da ${some(Math.floor((now - lastMark) / DAY), "giorno", "giorni")}`, `You haven't sent your workouts for ${some(Math.floor((now - lastMark) / DAY), "day", "days")}`) : L("Invia al trainer", "Send to trainer")}
+              detail={L(`${some(toSend, "allenamento", "allenamenti")} da inviare`, `${some(toSend, "workout", "workouts")} to send`)}
+              onPress={() => router.push("/send")}
               chevron
               last
             />
@@ -245,3 +270,5 @@ export default function HomeScreen() {
     </ScrollView>
   );
 }
+
+export default onTabGround(HomeScreen);

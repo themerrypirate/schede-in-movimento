@@ -1,16 +1,16 @@
 import { useSyncExternalStore } from "react";
+import { AppState as Phase } from "react-native";
 
-import { trainingOf } from "./circuits";
-import { DEFAULT_SHARE_BASE_URL } from "./config";
+import { circuitsOf, trainingOf, withoutEntry } from "./circuits";
 import { findExercise, startOf } from "./exercises";
-import { getLang } from "./i18n";
+import { getLang, GONE, pick } from "./i18n";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
 import { isTimed, minutesLogged, minutesOf, repsText, tidyReps, timeText } from "./reps";
-import { setsAs, startingSets, targetText } from "./set-targets";
-import { lastSets } from "./stats";
-import { allKeys, readText, writeText } from "./storage";
+import { asksSame, sameTarget, setsAs, startingSets, targetText } from "./set-targets";
+import { lastEntry, lastSets } from "./stats";
+import { allKeys, readText, watchText, writeText } from "./storage";
 import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetTarget, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
@@ -36,7 +36,6 @@ function fresh(): AppState {
       restSec: 90,
       name: "",
       userId: newId(),
-      baseUrl: DEFAULT_SHARE_BASE_URL,
       remindOn: false,
       remindDays: 7,
       lastSentAt: 0,
@@ -130,10 +129,12 @@ function adopt(saved: AppState): AppState {
   );
   // Saved before the PT section existed: whoever already has clients keeps seeing them.
   const ptOn = saved.settings?.ptOn ?? (saved.clients?.length ?? 0) > 0;
+  // Links once started with an address typed in Options; a wrong one broke them, and now nobody could see it.
+  const { baseUrl: _, ...settings } = (saved.settings ?? {}) as Partial<Settings> & { baseUrl?: string };
   const sessions = (saved.sessions ?? []).map(withMinutes);
   const plans = saved.plans.map(withTimes);
   const active = saved.active ? withMinutes(saved.active) : null;
-  return { ...base, ...saved, plans, sessions, active, schedule, settings: { ...base.settings, ...saved.settings, ptOn } };
+  return { ...base, ...saved, plans, sessions, active, schedule, settings: { ...base.settings, ...settings, ptOn } };
 }
 
 /** Replaces everything on this device with a backup's data; returns what was there, for Undo, or null when there is no room for it. */
@@ -185,11 +186,32 @@ export async function hydrate(): Promise<void> {
   ready = true;
   emit();
   persist();
+  watch();
   // Pictures whose photo or pass was removed (and not brought back with Undo) go now.
   // Not while a damaged copy exists: its pictures are the ones nothing points to.
   allKeys()
     .then((keys) => (keys.some((k) => k.startsWith(BROKEN)) ? undefined : sweepPhotos([...state.photos.map((p) => p.file), ...(state.pass ? [state.pass] : [])])))
     .catch(() => {});
+}
+
+let watching = false;
+function watch() {
+  if (watching) return;
+  watching = true;
+  // Closed right after a change: it is written at once, not a moment later.
+  Phase.addEventListener("change", (phase) => {
+    if (phase !== "active" && saveTimer) save();
+  });
+  watchText(KEY, (raw) => {
+    try {
+      const saved = JSON.parse(raw) as AppState;
+      if (!Array.isArray(saved?.plans) || !Array.isArray(saved.sessions)) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
+      state = adopt(saved);
+      emit();
+    } catch {}
+  });
 }
 
 /** The text of the damaged data set aside at launch. */
@@ -234,19 +256,32 @@ export function updateSettings(patch: Partial<Settings>) {
   setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
 }
 
-export function clearSample() {
-  setState((s) => ({
+/** The same data without the examples and the calendar days that held them. */
+export function withoutSample(s: AppState): AppState {
+  const gone = new Set(s.plans.filter((p) => p.sample).map((p) => p.id));
+  return {
     ...s,
     plans: s.plans.filter((p) => !p.sample),
     sessions: s.sessions.filter((x) => !x.sample),
     measures: s.measures.filter((m) => !m.sample),
+    schedule: Object.fromEntries(Object.entries(s.schedule).filter(([, x]) => !x.planId || !gone.has(x.planId))),
     hasSample: false,
-  }));
+  };
+}
+export function clearSample() {
+  setState(withoutSample);
 }
 
 // ---- plans
+/** Plans and clients made with "New" whose first screen is still open, and nothing was written there yet. */
+const blank = new Set<string>();
+export const isBlank = (id: string): boolean => blank.has(id);
+/** They were saved, or their screen was closed: from now on they stay. */
+export const keepBlank = (id: string): boolean => blank.delete(id);
+
 export function addPlan(name: string, routine = false, clientId?: string): Plan {
   const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now(), ...(routine ? { routine: true } : {}), ...(clientId ? { clientId } : {}) };
+  blank.add(plan.id);
   setState((s) => ({ ...s, plans: [plan, ...s.plans] }));
   return plan;
 }
@@ -265,6 +300,7 @@ export function restorePlan(plan: Plan) {
 
 /** Saves a finished workout as a routine: the same exercises, with the sets, reps and weight it was done with. */
 export function saveAsRoutine(session: Session, name: string): Plan {
+  const { circuits, marks } = circuitsOf(session.entries);
   const plan: Plan = {
     id: newId(),
     shareId: newId(),
@@ -274,12 +310,13 @@ export function saveAsRoutine(session: Session, name: string): Plan {
     days: [{
       id: newId(),
       name: "A",
-      items: session.entries.map((e) => {
+      ...(circuits.length ? { circuits } : {}),
+      items: session.entries.map((e, n) => {
         const done = e.sets.filter((x) => x.done);
         const first = done[0] ?? e.sets[0];
         const each = (done.length ? done : e.sets).map((x): SetTarget => ({ reps: x.m != null ? timeText(x.m) : String(x.r || 10), ...(x.w ? { weight: x.w } : {}) }));
         const differ = each.some((t) => t.reps !== each[0].reps || t.weight !== each[0].weight);
-        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? timeText(first.m) : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.side ? { side: true } : {}), ...(e.rest ? { rest: e.rest } : {}) };
+        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? timeText(first.m) : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.side ? { side: true } : {}), ...(e.rest && !marks[n] ? { rest: e.rest } : {}), ...(marks[n] ? { circuit: marks[n] } : {}), ...(e.planNote ? { note: e.planNote } : {}) };
       }),
     }],
   };
@@ -305,31 +342,54 @@ export function addCustomExercise(e: Omit<Exercise, "id" | "custom">): Exercise 
   return ex;
 }
 export function updateCustomExercise(id: string, patch: Pick<Exercise, "name" | "muscle" | "second" | "equip" | "tools" | "sets" | "reps" | "minutes" | "weight">) {
-  setState((s) => ({ ...s, customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, ...patch } : e)) }));
+  setState((s) => {
+    const was = s.customExercises.find((e) => e.id === id);
+    const told = (e: Pick<Exercise, "name" | "muscle" | "second" | "equip" | "tools">) => JSON.stringify([e.name, e.muscle, e.second ?? [], e.equip, e.tools ?? []]);
+    // What a link tells about it changed: the plans written here with it count as changed too, or whoever has them would be told nothing is new.
+    const touched = was && told(was) !== told({ ...was, ...patch });
+    return {
+      ...s,
+      customExercises: s.customExercises.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+      plans: touched ? s.plans.map((p) => (!p.from && p.days.some((d) => d.items.some((i) => i.exId === id)) ? { ...p, updatedAt: Date.now() } : p)) : s.plans,
+    };
+  });
 }
 export function removeCustomExercise(id: string) {
   setState((s) => ({ ...s, customExercises: s.customExercises.filter((e) => e.id !== id) }));
 }
 
+export function restoreCustomExercise(ex: Exercise) {
+  setState((s) => ({ ...s, customExercises: [...s.customExercises.filter((e) => e.id !== ex.id), ex] }));
+}
+
 // ---- session
 function nameOf(exId: string, lang: "it" | "en"): string {
   const e = findExercise(exId, state.customExercises);
-  return e?.name ?? (lang === "it" ? e?.it : e?.en) ?? exId;
+  return e?.name ?? (lang === "it" ? e?.it : e?.en) ?? pick(GONE, lang);
 }
 
-function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string): SessionEntry {
+/** `target` is what a plan asks, when the exercise comes from one. */
+function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string, target?: string): SessionEntry {
   // Start from last time's numbers, so most sets need one tap.
-  const prev = lastSets(state.sessions, exId);
+  const latest = lastEntry(state.sessions, exId);
+  let last = latest;
+  // Last time the plan asked something else (the trainer changed it, or another day trains it differently):
+  // the last time it asked this, else the plan's own numbers.
+  if (target && last?.target && !asksSame(last.target, target)) last = lastEntry(state.sessions, exId, (e) => e.target !== undefined && asksSame(e.target, target));
+  const prev = last?.sets.filter((x) => x.done) ?? [];
+  // What the plan leaves open ("max", no kilos) still comes from the last time.
+  const before = latest?.sets.filter((x) => x.done) ?? [];
   // A timed set ("5 min") has no repetitions to count.
   const minutes = isTimed(reps) ? minutesOf(reps) ?? 0 : undefined;
   const targetReps = parseInt(reps ?? "", 10) || 0;
   const sets = Array.from({ length: Math.max(1, count) }, (_, i) => {
     const p = prev[Math.min(i, prev.length - 1)];
-    const w = p?.w ?? weight ?? 0;
-    if (minutes != null) return { w, r: 0, m: p?.m ?? minutes, done: false };
-    return { w, r: p && p.m == null ? p.r : targetReps, done: false };
+    const old = before[Math.min(i, before.length - 1)];
+    const w = p?.w ?? weight ?? old?.w ?? 0;
+    if (minutes != null) return { w, r: 0, m: p?.m ?? (minutes || old?.m || 0), done: false };
+    return { w, r: p && p.m == null ? p.r : targetReps || (old?.r ?? 0), done: false };
   });
-  return { exId, exName: nameOf(exId, lang), sets };
+  return { exId, exName: nameOf(exId, lang), ...(target ? { target } : {}), sets };
 }
 
 /** An exercise whose sets differ from one another. */
@@ -348,7 +408,7 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
     dayId: day?.id,
     start: Date.now(),
     entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit, each }) => ({
-      ...(each ? variedEntry(i.exId, lang, each) : { ...entryFor(i.exId, lang, sets, i.weight, i.reps), target: `${sets} × ${repsText(i.reps)}` }),
+      ...(each ? variedEntry(i.exId, lang, each) : entryFor(i.exId, lang, sets, i.weight, i.reps, sameTarget(sets, i))),
       ...(i.side ? { side: true } : {}),
       rest,
       ...(circuit ? { circuit } : {}),
@@ -363,16 +423,17 @@ export function updateActive(fn: (a: Session) => Session) {
   setState((s) => (s.active ? { ...s, active: fn(s.active) } : s));
 }
 export function addEntryToActive(exId: string, lang: "it" | "en") {
-  updateActive((a) => ({ ...a, entries: [...a.entries, (() => {
-    const e = findExercise(exId, state.customExercises);
-    const s = startOf(e);
-    const own = e && (e.sets || e.reps || e.minutes);
-    const entry: SessionEntry = { ...entryFor(exId, lang, s.sets, s.weight, s.reps), free: true };
-    // Done the other way last time (a plank for a time): it starts that way again.
-    const last = lastSets(state.sessions, exId);
-    if (last.length && (last[0].m != null) !== isTimed(s.reps)) return { ...entry, sets: setsAs(entry.sets, last[0].m != null, last) };
-    return { ...entry, ...(own ? { target: `${s.sets} × ${repsText(s.reps)}` } : {}) };
-  })()] }));
+  updateActive((a) => ({ ...a, entries: [...a.entries, { ...chosenEntry(exId, lang), free: true }] }));
+}
+/** An exercise picked by hand: last time's numbers, or those it starts from. */
+function chosenEntry(exId: string, lang: "it" | "en"): SessionEntry {
+  const e = findExercise(exId, state.customExercises);
+  const s = startOf(e);
+  const entry = entryFor(exId, lang, s.sets, s.weight, s.reps);
+  // Done the other way last time (a plank for a time): it starts that way again.
+  const last = lastSets(state.sessions, exId);
+  if (last.length && (last[0].m != null) !== isTimed(s.reps)) return { ...entry, sets: setsAs(entry.sets, last[0].m != null, last) };
+  return { ...entry, ...(e && (e.sets || e.reps || e.minutes) ? { target: `${s.sets} × ${repsText(s.reps)}` } : {}) };
 }
 export function setRest(until: number | null) {
   setState((s) => ({ ...s, restUntil: until }));
@@ -380,17 +441,30 @@ export function setRest(until: number | null) {
 export function discardActive() {
   setState((s) => ({ ...s, active: null, restUntil: null }));
 }
+/** A workout with no set ticked for this long was left open. */
+const FORGOTTEN = 2 * 3600_000;
 /** Saves the workout and returns it; exercises with no done set are dropped. */
 export function finishActive(): Session | null {
   const a = state.active;
   if (!a) return null;
+  const now = Date.now();
+  // Left open and closed much later: it ended with its last set, not hours after.
+  const { lastSetAt, ...rest } = a;
+  const forgotten = lastSetAt !== undefined && now - lastSetAt > FORGOTTEN;
   const done: Session = {
-    ...a,
-    end: Date.now(),
-    entries: a.entries.filter((e) => e.sets.some((x) => x.done)).map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })),
+    ...rest,
+    end: forgotten ? Math.max(a.start, lastSetAt) : now,
+    // Its end may come before the last send: marked as changed now, the next one still carries it.
+    ...(forgotten ? { editedAt: now } : {}),
+    // From the last one back: a skipped exercise that closed a circuit's round leaves its pause to the one before.
+    entries: a.entries.reduceRight((list, e, i) => (e.sets.some((x) => x.done) ? list : withoutEntry(list, i)), a.entries).map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })),
   };
   setState((s) => ({ ...s, active: null, restUntil: null, sessions: [done, ...s.sessions] }));
   return done;
+}
+/** Takes a workout just finished back to where it was. */
+export function resumeActive(active: Session, finishedId?: string) {
+  setState((s) => ({ ...s, active, sessions: s.sessions.filter((x) => x.id !== finishedId) }));
 }
 /** Corrects a finished workout; the trainer gets the corrected copy with the next send. */
 export function updateSession(id: string, fn: (s: Session) => Session) {
@@ -398,8 +472,7 @@ export function updateSession(id: string, fn: (s: Session) => Session) {
 }
 /** Adds a forgotten exercise to a finished workout, with last time's numbers to correct. */
 export function addEntryToSession(id: string, exId: string, lang: "it" | "en") {
-  const s = startOf(findExercise(exId, state.customExercises));
-  const entry = entryFor(exId, lang, s.sets, s.weight, s.reps);
+  const { target: _, ...entry } = chosenEntry(exId, lang);
   updateSession(id, (x) => ({ ...x, entries: [...x.entries, { ...entry, sets: entry.sets.map((y) => ({ ...y, done: true })) }] }));
 }
 export function removeSession(id: string) {
@@ -440,6 +513,7 @@ export function setPass(file: string | undefined) {
 // ---- clients
 export function addClient(name: string): Client {
   const client: Client = { id: newId(), name, sessions: [], lastReceived: 0, local: true };
+  blank.add(client.id);
   setState((s) => ({ ...s, clients: [...s.clients, client] }));
   return client;
 }

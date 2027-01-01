@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 
+import { onTabGround } from "@/components/app/Backdrop";
 import { BodyMap } from "@/components/app/BodyMap";
 import { LineChart } from "@/components/app/LineChart";
 import { PhotoThumb } from "@/components/app/Photos";
@@ -11,11 +12,12 @@ import { Totals } from "@/components/app/Totals";
 import { cn } from "@/lib/utils";
 import { BigButton, Disclosure, Figure, glassFill, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
+import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
 import { fmtDate, GROUP_NAMES, MEASURE_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { DAY, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
+import { DAY, fmtDelta, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, sessionVolume, some } from "@/lib/stats";
 import { useStore } from "@/lib/store";
 import { MEASURE_KEYS, type MuscleId } from "@/lib/types";
 
@@ -23,7 +25,9 @@ const PERIODS = ["30", "90", "180", "365"] as const;
 // Clockwise from the top, upper body on the upper half.
 const RADAR_ORDER: MuscleGroup[] = ["chest", "shoulders", "arms", "core", "legs", "back"];
 
-export default function ProgressScreen() {
+function ProgressScreen() {
+  // Tabs stay open for days: "today" must follow the clock.
+  const hour = useNow("hour").getTime();
   const L = useL();
   const lang = useLang();
   const pad = useTabInsets();
@@ -41,7 +45,7 @@ export default function ProgressScreen() {
   const others = latest ? MEASURE_KEYS.filter((k) => k !== "weight" && latest[k] != null) : [];
   const weights = measures.filter((m) => m.weight != null).map((m) => ({ x: m.date, y: m.weight as number })).reverse();
   const weightDelta = weights.length > 1 ? Math.round((weights[weights.length - 1].y - weights[0].y) * 10) / 10 : 0;
-  const load = useMemo(() => muscleLoad(sessions, Date.now() - days * DAY, ex.find), [sessions, ex, days]);
+  const load = useMemo(() => muscleLoad(sessions, hour - days * DAY, ex.find), [sessions, ex, days, hour]);
   const shares = groupShares(load);
   const total = Object.values(load).reduce((a, b) => a + b, 0);
   const round = (n: number) => fmtNum(Math.round(n * 10) / 10);
@@ -123,7 +127,7 @@ export default function ProgressScreen() {
                   <Figure value={fmtNum(weights[weights.length - 1].y)} unit="kg" size={48} />
                   <Text variant="caption">
                     {fmtDate(weights[weights.length - 1].x, lang)}
-                    {weightDelta ? ` · ${weightDelta > 0 ? "+" : ""}${fmtNum(weightDelta)} kg ${L("dall'inizio", "since the start")}` : ""}
+                    {weightDelta ? ` · ${fmtDelta(weightDelta)} kg ${L("dall'inizio", "since the start")}` : ""}
                   </Text>
                   {weights.length > 1 ? (
                     <View className="mt-item">
@@ -167,7 +171,7 @@ export default function ProgressScreen() {
             boxed
             className={history ? "mt-item rounded-b-none border-b-0" : "mt-item"}
             title={L("Storico", "History")}
-            summary={done.length ? L(`${done.length} allenamenti`, `${done.length} workouts`) : undefined}
+            summary={done.length ? L(some(done.length, "allenamento", "allenamenti"), some(done.length, "workout", "workouts")) : undefined}
             open={history}
             onToggle={setHistory}
           />
@@ -194,3 +198,5 @@ export default function ProgressScreen() {
     />
   );
 }
+
+export default onTabGround(ProgressScreen);

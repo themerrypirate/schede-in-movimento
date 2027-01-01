@@ -1,12 +1,13 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, Text as RNText, View } from "react-native";
 
-import { BigButton, Figure, Group, Page } from "@/components/app/ui";
+import { FlameMark } from "@/components/app/Flame";
+import { BigButton, Figure, Group, Page, Panel } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useExercises } from "@/lib/hooks";
-import { fmtDate, useL, useLang } from "@/lib/i18n";
+import { fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { clock } from "@/lib/reps";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
 import { removePlan, removeSession, restoreSession, saveAsRoutine, useStore } from "@/lib/store";
@@ -47,7 +48,7 @@ export default function HistoryScreen() {
   });
 
   return (
-    <Page footer={done ? <BigButton label={L("Fatto", "Done")} onPress={() => router.replace("/")} /> : undefined}>
+    <Page footer={done ? <BigButton label={L("Torna alla Home", "Back to Home")} onPress={() => router.replace("/")} /> : undefined}>
       <Stack.Screen options={{ title: clientRow ? clientRow.name : done ? "" : L("Allenamento", "Workout") }} />
       {!client ? (
         <HeaderActions
@@ -69,14 +70,17 @@ export default function HistoryScreen() {
       ) : null}
       <View className="px-margin">
         {done ? (
-          <RNText className="text-primary" style={{ fontFamily: display.bold, fontSize: 56, lineHeight: 64, textTransform: "uppercase" }}>
-            {L("Fatto.", "Done.")}
-          </RNText>
+          <View className="mb-stack flex-row items-center gap-item">
+            <FlameMark size={76} />
+            <RNText className="flame-text text-primary" style={{ fontFamily: display.bold, fontSize: 72, lineHeight: 82, textTransform: "uppercase" }}>
+              {L("Fatto!", "Done!")}
+            </RNText>
+          </View>
         ) : null}
         <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 30, lineHeight: 36 }}>
           {session.title || L("Allenamento libero", "Free workout")}
         </RNText>
-        <Text variant="caption" className="capitalize">{fmtDate(session.start, lang, true)}</Text>
+        <Text variant="caption">{fmtDayTitle(session.start, lang)}</Text>
       </View>
       <Group className="mt-inset">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-6 p-inset">
@@ -95,9 +99,13 @@ export default function HistoryScreen() {
       </ScrollView>
       </Group>
       {records.length > 0 ? (
-        <View className="mt-inset px-margin">
-          <Text className="font-semibold text-primary">{L("Nuovo record", "New record")}: {records.map((r) => ex.name(r.exId, r.exName)).join(", ")}</Text>
-        </View>
+        <Panel className="glass-hot mt-inset flex-row items-center gap-item">
+          <FlameMark size={34} />
+          <View className="flex-1">
+            <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }}>{L("Nuovo record", "New record")}</RNText>
+            <Text variant="caption">{[...new Set(records.map((r) => ex.name(r.exId, r.exName)))].join(", ")}</Text>
+          </View>
+        </Panel>
       ) : null}
       {session.note ? <View className="mt-inset px-margin"><Text>{session.note}</Text></View> : null}
       {session.entries.length > 0 ? (

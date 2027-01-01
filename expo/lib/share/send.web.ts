@@ -1,6 +1,7 @@
 export const filesAvailable = { share: true, pick: true };
 
-export type ShareOutcome = "shared" | "copied" | "cancelled" | "unavailable";
+/** "saved": the browser cannot share files, so it was downloaded and the person still has to send it. */
+export type ShareOutcome = "shared" | "copied" | "saved" | "cancelled" | "unavailable";
 
 export async function shareText(text: string): Promise<ShareOutcome> {
   if (typeof navigator.share === "function") {
@@ -51,7 +52,7 @@ export async function shareFile(name: string, content: string): Promise<ShareOut
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return "shared";
+  return "saved";
 }
 
 export function pickTextFile(): Promise<string | null> {

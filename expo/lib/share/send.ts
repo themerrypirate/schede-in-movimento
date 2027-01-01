@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from "expo";
 import type * as PickerModule from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import type * as SharingModule from "expo-sharing";
-import { Share } from "react-native";
+import { AppState, Platform, Share } from "react-native";
 
 const Sharing: typeof SharingModule | null = requireOptionalNativeModule("ExpoSharing") ? require("expo-sharing") : null;
 const Picker: typeof PickerModule | null = requireOptionalNativeModule("ExpoDocumentPicker") ? require("expo-document-picker") : null;
@@ -10,12 +10,31 @@ const Picker: typeof PickerModule | null = requireOptionalNativeModule("ExpoDocu
 /** False until the installed app includes file sharing; the screens then say so. */
 export const filesAvailable = { share: Sharing !== null, pick: Picker !== null };
 
-export type ShareOutcome = "shared" | "copied" | "cancelled" | "unavailable";
+/** "saved": the browser cannot share files, so it was downloaded and the person still has to send it. */
+export type ShareOutcome = "shared" | "copied" | "saved" | "cancelled" | "unavailable";
+
+/**
+ * Android answers as soon as the share sheet opens, whatever the person then does with it: what follows (the message
+ * with "Undo") waits for them to be back, or it would come and go behind the other app.
+ */
+async function backToApp(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  await new Promise<void>((r) => setTimeout(r, 600));
+  if (AppState.currentState === "active") return;
+  await new Promise<void>((r) => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active") return;
+      sub.remove();
+      r();
+    });
+  });
+}
 
 /** Opens the system share sheet with the link, WhatsApp included. */
 export async function shareText(text: string): Promise<ShareOutcome> {
   try {
     const r = await Share.share({ message: text });
+    await backToApp();
     return r.action === Share.dismissedAction ? "cancelled" : "shared";
   } catch {
     return "cancelled";

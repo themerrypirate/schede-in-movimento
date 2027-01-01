@@ -17,7 +17,7 @@ export const palette = {
     foreground: "#15171a",
     card: "#ffffff",
     cardForeground: "#15171a",
-    primary: "#9a6200",
+    primary: "#ad4500",
     primaryForeground: "#ffffff",
     secondary: "#e8e9eb",
     secondaryForeground: "#15171a",
@@ -33,7 +33,7 @@ export const palette = {
     foreground: "#f2f1ec",
     card: "#2d323a",
     cardForeground: "#f2f1ec",
-    primary: "#f5b81c",
+    primary: "#ff9416",
     primaryForeground: "#17130a",
     secondary: "#414750",
     secondaryForeground: "#f2f1ec",
@@ -46,16 +46,21 @@ export const palette = {
   },
 } as const;
 
+// The flame of the icon, top to bottom: the fill of everything that is lit (components/app/Flame.tsx), in light and dark alike.
+// `primary` is its colour for text and thin lines, darker in light so it can be read; `onFlame` is what is written on the fill.
+export const flame = ["#ffb52e", "#ff9416", "#fb6a0c"] as const;
+export const onFlame = "#17130a";
+
 // The soft glows behind the glass (components/app/Backdrop.tsx): amber, blue, violet, and a warm one at the foot.
 export const glow = {
   light: { a: { color: "#ffc648", opacity: 0.46 }, b: { color: "#8db8ff", opacity: 0.46 }, c: { color: "#d59bf0", opacity: 0.36 }, d: { color: "#ffb08a", opacity: 0.3 } },
   dark: { a: { color: "#d08a10", opacity: 0.42 }, b: { color: "#2f62c4", opacity: 0.5 }, c: { color: "#7d3fb0", opacity: 0.42 }, d: { color: "#a8492e", opacity: 0.32 } },
 } as const;
 
-// The figure of the muscle map (components/app/BodyMap.tsx): a glass body, resting muscles a shade off it, worked ones in amber.
+// The figure of the muscle map (components/app/BodyMap.tsx): a glass body, resting muscles a shade off it, worked ones in the flame's orange.
 export const figure = {
-  light: { body: "rgba(255,255,255,0.9)", bodyLow: "rgba(255,255,255,0.55)", edge: "rgba(21,23,26,0.22)", rest: "rgba(21,23,26,0.10)", detail: "rgba(21,23,26,0.05)", hi: "#d9960f", lo: "#9a6200" },
-  dark: { body: "rgba(255,255,255,0.16)", bodyLow: "rgba(255,255,255,0.07)", edge: "rgba(255,255,255,0.4)", rest: "rgba(255,255,255,0.14)", detail: "rgba(255,255,255,0.07)", hi: "#ffd95a", lo: "#f09a0a" },
+  light: { body: "rgba(255,255,255,0.9)", bodyLow: "rgba(255,255,255,0.55)", edge: "rgba(21,23,26,0.22)", rest: "rgba(21,23,26,0.10)", detail: "rgba(21,23,26,0.05)", hi: "#f07a10", lo: "#ad4500" },
+  dark: { body: "rgba(255,255,255,0.16)", bodyLow: "rgba(255,255,255,0.07)", edge: "rgba(255,255,255,0.4)", rest: "rgba(255,255,255,0.14)", detail: "rgba(255,255,255,0.07)", hi: "#ffb52e", lo: "#fb6a0c" },
 } as const;
 
 // The heat scale of the muscle map: little work is yellow, more is orange, the most is red.

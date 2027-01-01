@@ -1,5 +1,6 @@
 import { Text as RNText, useWindowDimensions, View } from "react-native";
 
+import { FlameFill } from "@/components/app/Flame";
 import { type Lang } from "@/lib/i18n";
 import { READABLE_WIDTH } from "@/lib/layout";
 import { DAY, startOfDay, startOfWeek } from "@/lib/stats";
@@ -18,9 +19,11 @@ function monthLabel(t: number, lang: Lang) {
 export function TrainingGrid({ trained, now, lang, label, inset = 0 }: { trained: Set<number>; now: number; lang: Lang; label: (count: number, weeks: number) => string; inset?: number }) {
   const c = useThemeColors();
   const win = useWindowDimensions();
-  const width = Math.min(win.width, READABLE_WIDTH) - space.margin * 2 - inset * 2;
+  const width = Math.min(win.width, READABLE_WIDTH) - space.margin * 2 - inset * 2 - (inset ? 2 : 0);
   const cols = Math.max(8, Math.min(26, Math.floor((width + GAP) / (TARGET + GAP))));
   const cell = Math.floor((width - GAP * (cols - 1)) / cols);
+  // What the whole squares leave over goes between the columns, so both sides end flush.
+  const gap = (width - cell * cols) / (cols - 1);
   const today = startOfDay(now);
   const thisWeek = startOfWeek(now);
 
@@ -47,21 +50,23 @@ export function TrainingGrid({ trained, now, lang, label, inset = 0 }: { trained
           const first = week.find((d) => new Date(d.t).getDate() === 1);
           if (!first || col > cols - 3) return null;
           return (
-            <RNText key={col} numberOfLines={1} className="text-muted-foreground" style={{ position: "absolute", left: col * (cell + GAP), fontSize: 13, lineHeight: 18}}>
+            <RNText key={col} numberOfLines={1} className="text-muted-foreground" style={{ position: "absolute", left: col * (cell + gap), fontSize: 13, lineHeight: 18}}>
               {monthLabel(first.t, lang)}
             </RNText>
           );
         })}
       </View>
-      <View style={{ flexDirection: "row", gap: GAP }}>
+      <View style={{ flexDirection: "row", gap }}>
         {columns.map((week, col) => (
           <View key={col} style={{ gap: GAP }}>
             {week.map((d) => (
               <View
                 key={d.t}
-                className={d.lit ? "bg-primary" : "bg-secondary"}
+                className={d.lit ? "flame-spark" : "bg-secondary"}
                 style={{ width: cell, height: cell, borderRadius: 5, opacity: d.future ? 0.4 : 1, borderWidth: d.today ? 2 : 0, borderColor: c.foreground }}
-              />
+              >
+                {d.lit ? <FlameFill radius={d.today ? 3 : 5} /> : null}
+              </View>
             ))}
           </View>
         ))}

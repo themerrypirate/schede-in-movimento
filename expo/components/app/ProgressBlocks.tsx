@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
 import { useL } from "@/lib/i18n";
-import { DAY, fmtNum, sessionVolume, topExercises, weeklyVolume } from "@/lib/stats";
+import { DAY, fmtDelta, fmtNum, sessionVolume, some, topExercises, weeklyVolume } from "@/lib/stats";
 import type { Session } from "@/lib/types";
 
 import { LineChart } from "./LineChart";
@@ -27,7 +27,7 @@ export function ProgressBlocks({ sessions, client, days = 30, maxes = true, boxe
       <View className={`flex-row gap-group ${side}`}>
         <View>
           <Text variant="caption">{L(`Ultimi ${days} giorni`, `Last ${days} days`)}</Text>
-          <Figure value={String(month.length)} unit={L("allenamenti", "workouts")} size={40} />
+          <Figure value={String(month.length)} unit={month.length === 1 ? L("allenamento", "workout") : L("allenamenti", "workouts")} size={40} />
         </View>
         <View>
           <Text variant="caption">{L("Volume", "Volume")}</Text>
@@ -37,7 +37,7 @@ export function ProgressBlocks({ sessions, client, days = 30, maxes = true, boxe
       {done.length > 1 ? (
         <View className={`mt-inset ${side}`}>
           <Text variant="caption" className="mb-inline">{L(`Volume a settimana, ultime ${span}`, `Volume per week, last ${span}`)}</Text>
-          <LineChart data={weeks} format={(y) => `${fmtNum(Math.round(y / 100) / 10)} t`} label={L("Volume a settimana", "Volume per week")} height={120} />
+          <LineChart data={weeks} format={(y) => `${fmtNum(Math.round(y / 100) / 10)} t`} label={L("Volume a settimana", "Volume per week")} height={120} zero />
         </View>
       ) : null}
       </Box>
@@ -54,7 +54,7 @@ export function Maxes({ sessions, client, className, boxed }: { sessions: Sessio
   if (top.length === 0) return null;
   const List = boxed ? View : Group;
   return (
-    <Disclosure boxed={boxed} className={className} title={L("Massimali stimati", "Estimated maxes")} summary={L(`${top.length} esercizi`, `${top.length} exercises`)}>
+    <Disclosure boxed={boxed} className={className} title={L("Massimali stimati", "Estimated maxes")} summary={L(some(top.length, "esercizio", "esercizi"), some(top.length, "exercise", "exercises"))}>
       <List>
         {top.map((t, i) => {
           const delta = Math.round((t.last - t.first) * 10) / 10;
@@ -62,7 +62,7 @@ export function Maxes({ sessions, client, className, boxed }: { sessions: Sessio
             <Row
               key={t.exId}
               title={ex.name(t.exId, t.name)}
-              detail={`${t.count} ${L("volte", "times")}${delta ? ` · ${delta > 0 ? "+" : ""}${fmtNum(delta)} kg` : ""}`}
+              detail={`${L(some(t.count, "volta", "volte"), some(t.count, "time", "times"))}${delta ? ` · ${fmtDelta(delta)} kg` : ""}`}
               right={<Figure value={fmtNum(Math.round(t.last))} unit="kg" size={22} />}
               onPress={() => router.push(`/exercise/${t.exId}${client ? `?client=${client}` : ""}`)}
               chevron

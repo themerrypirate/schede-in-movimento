@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, TextInput } from "react-native";
+import { type DimensionValue, Pressable, TextInput } from "react-native";
 
 import { TimeField } from "@/components/app/TimeField";
 import { Text } from "@/components/ui/Text";
@@ -9,7 +9,7 @@ import { display, useThemeColors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 /** What a set asks for: repetitions ("8", "6-8") or a time, and beside it "Max", to failure. */
-export function RepsField({ value, onChange, name = "" }: { value: string; onChange: (reps: string) => void; name?: string }) {
+export function RepsField({ value, onChange, name = "", width = 76 }: { value: string; onChange: (reps: string) => void; name?: string; width?: DimensionValue }) {
   const L = useL();
   const c = useThemeColors();
   // Someone may write "30 sec" by hand: it turns into a time when they leave the field, not under their fingers.
@@ -20,7 +20,7 @@ export function RepsField({ value, onChange, name = "" }: { value: string; onCha
   return (
     <>
       {!typing && (value === MAX_TIME || minutes !== undefined) ? (
-        <TimeField value={minutes ?? 0} onChange={(m) => onChange(timeText(m))} label={L(`Tempo${name}`, `Time${name}`)} placeholder={max ? MAX : "0:00"} />
+        <TimeField value={minutes ?? 0} onChange={(m) => onChange(timeText(m))} label={L(`Tempo${name}`, `Time${name}`)} placeholder={max ? MAX : "0:00"} width={width} />
       ) : (
         <TextInput
           accessibilityLabel={L(`Ripetizioni${name}`, `Reps${name}`)}
@@ -35,7 +35,7 @@ export function RepsField({ value, onChange, name = "" }: { value: string; onCha
           placeholderTextColor={max ? c.foreground : c.mutedForeground}
           selectTextOnFocus
           className="rounded-control bg-input text-center"
-          style={{ width: 76, flexShrink: 1, minWidth: 0, minHeight: 44, paddingVertical: 4, fontFamily: display.bold, fontSize: 24, color: c.foreground }}
+          style={{ width, flexShrink: 1, minWidth: 0, minHeight: 44, paddingVertical: 4, fontFamily: display.bold, fontSize: 24, color: c.foreground }}
         />
       )}
       <Pressable
