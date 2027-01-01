@@ -7,9 +7,8 @@
 <p align="center"><b><a href="#install">Download for Android</a></b> · <b><a href="#install">Open on iPhone</a></b></p>
 
 <p align="center">
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https%3A%2F%2Fgithub.com%2Fthemerrypirate%2Fforge"><img src="docs/badge-obtainium.png" height="48" alt="Get it on Obtainium"></a>
-  &nbsp;
-  <a href="#automatic-updates-with-fonte"><img src="docs/badge-fonte.png" height="48" alt="Get it with Fonte"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https%3A%2F%2Fgithub.com%2Fthemerrypirate%2Fforge"><img src="docs/badge-obtainium.png" height="80" alt="Get it on Obtainium"></a>
+  <a href="https://fonte.turtlecute.org/add/#https://github.com/themerrypirate/forge"><img src="docs/badge-fonte.svg" height="80" alt="Get it on Fonte"></a>
 </p>
 
 <p align="center">
@@ -52,17 +51,12 @@ No account, no ads, no paid features. Your data stays on your device, and a back
 - **Android:** download the APK from [Releases](../../releases) and open it.
 - **iPhone:** open the web app in Safari, then Share → Add to Home Screen. Open it once online and it works offline.
 
-### Automatic updates with Obtainium
+### Automatic updates
 
-With [Obtainium](https://github.com/ImranR98/Obtainium/releases) installed, tap its button at the top of this page and confirm. It installs Forge and tells you when there is a new version.
+Install one of these apps, then tap its button at the top of this page and confirm. It installs Forge and keeps it up to date.
 
-### Automatic updates with Fonte
-
-[Fonte](https://github.com/Turtlecute33/Fonte/releases) needs Android 15 or later. Open this page in your phone's browser, tap **Share** and choose **Fonte**. You can also paste this link into Fonte:
-
-```text
-https://github.com/themerrypirate/forge
-```
+- [Obtainium](https://github.com/ImranR98/Obtainium/releases)
+- [Fonte](https://github.com/Turtlecute33/Fonte/releases), version 0.1.23 or later, on Android 15 or later
 
 ## Development
 
