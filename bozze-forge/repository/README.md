@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/hero.webp" width="100%" alt="Forge your strength. Free, no account, works offline."></h1>
+<h1 align="center"><img src="docs/hero.webp" width="100%" alt="Forge. Every workout counts. Free, no account, works offline."></h1>
 
 <p align="center">A workout log that is yours: free, private, and it works without signal.<br>For people who train, and for the trainers who coach them.</p>
 

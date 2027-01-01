@@ -24,14 +24,12 @@ const phone=(k,x,y,w,r,z=1)=>`<div class="p" style="left:${x}px;top:${y}px;width
 // La fiamma dell'app (expo/components/app/Flame.tsx)
 const SHAPE=fs.readFileSync(path.join(__dirname,'../../expo/components/app/Flame.tsx'),'utf8').match(/const SHAPE =\s*"([^"]+)"/)[1];
 const flame=(x,y,w,o=1)=>`<svg style="position:absolute;left:${x}px;top:${y}px;opacity:${o};overflow:visible;filter:drop-shadow(0 0 60px rgba(255,110,0,.75))" width="${w}" height="${w}" viewBox="335 90 565 545"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc64a"/><stop offset=".5" stop-color="#ff9416"/><stop offset="1" stop-color="#ff5a00"/></linearGradient></defs><path d="${SHAPE}" fill="url(#f)"/></svg>`;
-const words=`<div style="position:absolute;left:90px;top:150px;z-index:5"><img src="${icon}" width="132" style="display:block;filter:drop-shadow(0 12px 34px rgba(255,110,0,.5))">
-<h1 class="steel" style="font-size:250px;margin-top:22px;letter-spacing:-2px">Forge</h1>
-<h2 class="fire" style="font-size:84px;margin-top:10px">Your strength.</h2>
-<p style="font-size:38px;margin-top:22px;color:#d9deea">Free. No account. Works offline.</p></div>`;
-// La fiamma esce da dietro il telefono
-const hero=`<div class="c" style="width:1600px;height:900px">${sparks(60,1600,900)}<div style="position:absolute;left:760px;top:-120px;width:840px;height:840px;background:radial-gradient(closest-side,rgba(255,120,0,.45),transparent)"></div>${flame(950,36,480)}${words}${phone('home-dark',920,330,540,0,3)}</div>`;
+const C=(h,x)=>`<div class="c" style="width:1600px;height:${h}px">${x}</div>`;
+const coverOf=([m,sub])=>C(760,sparks(45,1600,760)+flame(1190,215,300)+`<div style="position:absolute;left:110px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;z-index:5"><img src="${icon}" width="112" style="display:block;filter:drop-shadow(0 10px 28px rgba(255,110,0,.45))"><h1 class="steel" style="font-size:180px;margin-top:22px;letter-spacing:-1px">Forge</h1><h2 class="fire" style="font-size:58px;margin-top:10px">${m}</h2><p style="font-size:34px;margin-top:20px;color:#d9deea">${sub}</p></div>`+phone('home-dark',790,80,430,-3,3));
+const trainOf=([a,b,sub])=>{const z=Math.min(88,Math.floor(540/(Math.max(a.length,b.length)*.47)));return C(760,sparks(30,1600,760)+phone('muscles-light',520,90,390,5,2)+phone('session-dark',110,60,410,-3,3)+`<div style="position:absolute;left:1010px;width:550px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;z-index:5"><h2 class="steel" style="font-size:${z}px">${a}</h2><h2 class="fire" style="font-size:${z}px;margin-top:4px">${b}</h2><p style="font-size:35px;line-height:1.25;margin-top:22px;color:#d9deea">${sub}</p></div>`)};
+const hero=coverOf(['Every workout counts.','Free. No account. Works offline.']);
+const train=trainOf(['Log your sets.','See your progress.','Every muscle you train lights up.']);
 const say=(x,a,b,t,size=124)=>`<div style="position:absolute;left:${x}px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;z-index:5"><h2 class="steel" style="font-size:${size}px">${a}</h2><h2 class="fire" style="font-size:${size}px">${b}</h2><p style="font-size:38px;line-height:1.25;margin-top:26px;color:#d9deea">${t}</p></div>`;
-const train=`<div class="c" style="width:1600px;height:760px">${sparks(30,1600,760)}${phone('muscles-light',520,90,390,5,2)}${phone('session-dark',110,60,410,-3,3)}${say(1010,'Train hard.','See it grow.','Every set, every record, every muscle.',108)}</div>`;
 const pt=`<div class="c" style="width:1600px;height:640px">${sparks(26,1600,640)}${say(90,'Coach','your people.','Write a plan, send a link, follow their progress.')}${phone('client-plan-light',1200,80,350,4,2)}${phone('client-dark',800,60,375,-3,3)}</div>`;
 const J={hero,train,pt};
 (async()=>{const b=await chromium.launch(),g=await b.newPage({viewport:{width:1600,height:900}});
