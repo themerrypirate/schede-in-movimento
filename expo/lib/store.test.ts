@@ -8,7 +8,7 @@ mock.module("@react-native-async-storage/async-storage", () => ({
 mock.module("./photos", () => ({ sweepPhotos: async () => {} }));
 mock.module("./config", () => ({ DEFAULT_SHARE_BASE_URL: "" }));
 
-const { addEntryToSession, finishActive, getState, saveAsRoutine, setState, startSession, updateActive } = await import("./store");
+const { addEntryToSession, finishActive, getState, restoreBackup, saveAsRoutine, setState, startSession, updateActive } = await import("./store");
 import type { Plan, PlanDay, PlanItem, Session, SetLog } from "./types";
 
 const empty = getState();
@@ -85,4 +85,11 @@ test("a circuit saved as a routine keeps its pause when the last exercise was sk
   const done = finishActive()!;
   expect(done.entries.map((e) => [e.exId, e.rest])).toEqual([["bench", 0], ["squat", 90]]);
   expect(saveAsRoutine(done, "R").days[0].circuits).toEqual([{ id: "c", rounds: 3, rest: 90 }]);
+});
+
+test("a restored backup keeps the person's id, so their trainer's app still knows them", async () => {
+  const saved = { ...empty, settings: { ...empty.settings, userId: "u-old" } };
+  expect(empty.settings.userId).not.toBe("u-old");
+  expect(await restoreBackup(saved)).not.toBeNull();
+  expect(getState().settings.userId).toBe("u-old");
 });

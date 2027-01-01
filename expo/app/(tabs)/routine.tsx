@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 
@@ -33,7 +33,15 @@ function RoutineScreen() {
   const ex = useExercises();
   const plans = useStore(myPlans);
   const schedule = useStore((s) => s.schedule);
-  const [part, setPart] = useState<Part>("routines");
+  // A plan just saved from a link asks for its own part; `at` tells one request from the next, as the tab stays open.
+  const asked = useLocalSearchParams<{ part?: string; at?: string }>();
+  const wanted: Part | null = asked.part === "plans" || asked.part === "routines" ? asked.part : null;
+  const [part, setPart] = useState<Part>(wanted ?? "routines");
+  const [seen, setSeen] = useState(asked.at);
+  if (asked.at !== seen) {
+    setSeen(asked.at);
+    if (wanted) setPart(wanted);
+  }
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);

@@ -12,6 +12,7 @@ import { daysAgo, fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { useOnLeave } from "@/lib/leave";
 import { fmtNum, sessionMinutes, sessionSets, sessionVolume, some } from "@/lib/stats";
+import { undoReport } from "@/lib/share/merge";
 import { addPlan, getState, isBlank, keepBlank, removeClient, setState, updateClient, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
 
@@ -41,6 +42,15 @@ export default function ClientScreen() {
       </View>
     );
   }
+  const undoLast = () => {
+    const before = getState().clients;
+    setState((s) => undoReport(s, client.id));
+    if (!getState().clients.some((x) => x.id === client.id)) { if (router.canGoBack()) router.back(); else router.replace("/pt"); }
+    toast.show({
+      message: L("Ultimo invio annullato: riapri il link per assegnarlo di nuovo", "Last send undone: open the link again to reassign it"),
+      action: { label: L("Ripristina", "Restore"), onPress: () => setState((s) => ({ ...s, clients: before })) },
+    });
+  };
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Stack.Screen options={{ title: L("Cliente", "Client") }} />
@@ -85,6 +95,17 @@ export default function ClientScreen() {
                 {client.lastReceived ? `${L("Ultimo invio", "Last sent")}: ${daysAgo(client.lastReceived, Date.now(), lang)}` : L("Non ha ancora inviato allenamenti.", "Hasn't sent any workouts yet.")}
               </Text>
             </View>
+
+            {client.lastReport ? (
+              <Group className="mb-group">
+                <Row
+                  title={L("Annulla ultimo invio", "Undo the last send")}
+                  detail={L(`Toglie ${some(client.lastReport.ids.length, "allenamento arrivato", "allenamenti arrivati")} con quel link`, `Removes ${some(client.lastReport.ids.length, "workout", "workouts")} that came with that link`)}
+                  onPress={undoLast}
+                  last
+                />
+              </Group>
+            ) : null}
 
             <SectionTitle className="mb-stack">{L("Note", "Notes")}</SectionTitle>
             <View className="mb-group px-margin">

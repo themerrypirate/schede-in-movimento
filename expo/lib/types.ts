@@ -124,6 +124,20 @@ export interface Client {
   local?: boolean;
   /** The sender's own id, once their first workouts were filed under a client added by name. */
   senderId?: string;
+  /** What the last report changed here, to take it back in one go. */
+  lastReport?: {
+    ids: string[];
+    /** The older copies of the workouts it corrected. */
+    replaced: Session[];
+    /** `lastReceived` before it. */
+    received: number;
+    /** It made this client. */
+    created?: boolean;
+    /** It linked the sender to this client; then `senderId` is the sender linked before, `from` the client they were linked to. */
+    linked?: boolean;
+    senderId?: string;
+    from?: string;
+  };
 }
 
 export interface Settings {
@@ -140,6 +154,8 @@ export interface Settings {
   remindOn: boolean;
   remindDays: number;
   lastSentAt: number;
+  /** The mark before the last send: what was sent then can be sent again, if the link got lost. */
+  prevSentAt?: number;
   /** Off: only body weight is tracked. On: body fat and girths too. */
   allMeasures: boolean;
   /** Shows the PT section: clients, their plans and the workouts they send back. */

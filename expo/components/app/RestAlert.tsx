@@ -1,7 +1,7 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { useAtTime } from "@/components/native/useNow";
 import { playChime } from "@/lib/chime";
@@ -24,7 +24,9 @@ export function RestAlert() {
   useAtTime(until ? new Date(until) : undefined, () => {
     if (until && Date.now() - until < LATE) {
       success();
-      if (sound) playChime();
+      // Away from the app the notification makes the same beeps. Music keeps a locked phone awake, so this can run there too: only one of the two may sound.
+      const rung = notify && Platform.OS !== "web" && (AppState.currentState !== "active" || Date.now() - until > 1000);
+      if (sound && !rung) playChime();
     }
     deactivateKeepAwake(TAG).catch(() => {});
   });
@@ -49,8 +51,8 @@ export function RestAlert() {
   if (until) planned.current = until;
   else if (planned.current && planned.current > Date.now()) planned.current = null;
   const at = planned.current;
-  reminders.useSchedule(at && notify ? [{ id: "rest", kind: sound ? "rest" : "restQuiet", title: L("Recupero finito", "Rest is over"), at: new Date(at) }] : [], { scope: "rest" });
-  reminders.useAction("rest", () => router.navigate("/session"));
+  reminders.useSchedule(at && notify ? [{ id: "rest", kind: sound ? "restBeeps" : "restQuiet", title: L("Recupero finito", "Rest is over"), at: new Date(at) }] : [], { scope: "rest" });
+  reminders.useAction("restBeeps", () => router.navigate("/session"));
   reminders.useAction("restQuiet", () => router.navigate("/session"));
 
   return null;

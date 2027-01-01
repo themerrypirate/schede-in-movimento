@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
 import { Text as RNText, View } from "react-native";
 
-import { BigButton, Page } from "@/components/app/ui";
+import { BigButton, Group, Page, Row } from "@/components/app/ui";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
@@ -11,12 +12,13 @@ import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { useOnLeave } from "@/lib/leave";
 import { buildLink, decodePayload, extractCode, type Payload } from "@/lib/share/codec";
 import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@/lib/share/incoming";
-import { clientFor, importPlan, mergeReport, planImportStatus, reportStatus } from "@/lib/share/merge";
+import { importPlan, likelyClient, linkedClient, mergeReport, planImportStatus, reportStatus } from "@/lib/share/merge";
 import { dropPending, readPending } from "@/lib/share/pending";
 import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
 import { some } from "@/lib/stats";
 import { commit, getState, useStore } from "@/lib/store";
-import { display } from "@/lib/theme";
+import { symbolProps } from "@/lib/symbols";
+import { display, useThemeColors } from "@/lib/theme";
 
 /** Opened by a shared link, or by hand to paste a link or pick a file. Nothing changes until the person confirms. */
 export default function ImportScreen() {
@@ -40,6 +42,11 @@ export default function ImportScreen() {
   // Own data in here means this browser is where the person trains.
   const usedHere = useStore((s) => s.plans.some((p) => !p.sample) || s.sessions.some((x) => !x.sample) || s.clients.length > 0);
   const [copied, setCopied] = useState<boolean | null>(null);
+  const c = useThemeColors();
+  // Whose workouts they are, as the trainer says: a client's id, or null for a new one.
+  const [chosen, setChosen] = useState<{ code: string | null; id: string | null } | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [newName, setNewName] = useState<string | null>(null);
 
   const payload = useMemo<Payload | null>(() => {
     if (!code) return null;
@@ -149,18 +156,25 @@ export default function ImportScreen() {
                 ? L("Hai già questa scheda: verrà sostituita con la versione aggiornata, senza duplicarla. I tuoi allenamenti restano.", "You already have this plan: it will be replaced by the updated version, not duplicated. Your workouts stay.")
                 : status === "same"
                   ? L("Hai già questa versione della scheda.", "You already have this version of the plan.")
-                  : L("Attenzione: sul telefono hai una versione più recente di questa scheda.", "Careful: this phone has a newer version of this plan.")}
+                  : L("Attenzione: qui hai una versione più recente di questa scheda. Se salvi, torna quella del link.", "Careful: you have a newer version of this plan here. Saving goes back to the one in the link.")}
           </Text>
           {openApp}
           {toApp}
           <BigButton
             tone={aside ? "quiet" : "primary"}
-            label={status === "new" ? L(aside ? "Importa qui nel browser" : "Importa scheda", aside ? "Import here in the browser" : "Import plan") : status === "same" ? L("Apri la scheda", "Open the plan") : status === "older" ? L("Sostituisci comunque", "Replace anyway") : L("Aggiorna scheda", "Update plan")}
+            label={aside ? L("Salva qui nel browser", "Save here in the browser") : payload.p.r ? L("Salva tra le mie routine", "Save to my routines") : L("Salva tra le mie schede", "Save to my plans")}
             onPress={async () => {
               if (status !== "same" && !(await commit((s) => importPlan(s, payload)))) return full();
-              const plan = getState().plans.find((p) => p.shareId === payload.p.sid);
-              if (status !== "same") toast.show({ message: status === "new" ? L("Scheda importata", "Plan imported") : L("Scheda aggiornata", "Plan updated") });
-              router.replace(plan ? `/plan/${plan.id}` : "/routine");
+              toast.show({
+                message:
+                  status === "same"
+                    ? L("L'avevi già: nessun doppione", "You already had it: no duplicate")
+                    : status !== "new"
+                      ? L("Scheda aggiornata", "Plan updated")
+                      : payload.p.r ? L("Salvata tra le tue routine", "Saved to your routines") : L("Salvata tra le tue schede", "Saved to your plans"),
+              });
+              // To the list, where it is now: inside the plan, its own "Save" looked like one more step to do.
+              router.dismissTo({ pathname: "/routine", params: { part: payload.p.r ? "routines" : "plans", at: String(Date.now()) } });
             }}
           />
           <BigButton tone="quiet" label={L("Non ora", "Not now")} onPress={close} />
@@ -169,43 +183,67 @@ export default function ImportScreen() {
     );
   }
 
-  const known = clientFor({ clients, plans }, payload);
+  const linked = linkedClient({ clients }, payload);
+  const likely = linked ?? likelyClient({ clients, plans }, payload);
+  // The first time someone sends, the trainer says who it is: a wrong guess would mix two people's workouts.
+  const ask = !linked || changing;
+  const pick = chosen?.code === code ? chosen.id : likely ? likely.id : clients.length === 0 ? null : undefined;
+  const known = clients.find((x) => x.id === pick);
+  const sender = payload.c.n.trim();
   const fresh = payload.s.filter((s) => reportStatus(known, s) === "new").length;
   const corrected = payload.s.filter((s) => reportStatus(known, s) === "update").length;
+  const tick = <SymbolView {...symbolProps("checkmark")} size={22} tintColor={c.primary} accessibilityLabel={L("Scelto", "Chosen")} />;
   const range = payload.s.length ? [Math.min(...payload.s.map((s) => s.st)), Math.max(...payload.s.map((s) => s.st))] : null;
   return (
     <Page>
       <View className="gap-item px-margin">
-        <Text variant="caption">{L("Allenamenti da", "Workouts from")}</Text>
-        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{known?.name || payload.c.n || L("Cliente senza nome", "Unnamed client")}</RNText>
+        <Text variant="caption">{ask && !sender ? L("Dal link", "From the link") : L("Allenamenti da", "Workouts from")}</Text>
+        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{ask ? sender || L("Allenamenti ricevuti", "Workouts received") : known?.name || L("Cliente senza nome", "Unnamed client")}</RNText>
         <Text>
           {L(some(payload.s.length, "allenamento", "allenamenti"), some(payload.s.length, "workout", "workouts"))}
           {range ? ` · ${fmtDate(range[0], lang)} – ${fmtDate(range[1], lang)}` : ""}
         </Text>
-        <Text variant="caption">
-          {fresh === payload.s.length
-            ? known
-              ? L("Verranno aggiunti allo storico di questo cliente.", "They will be added to this client's history.")
-              : L("Nuovo cliente: verrà aggiunto all'elenco.", "New client: they will be added to your list.")
-            : corrected > 0
-              ? L(`${fresh} nuovi, ${corrected} corretti (sostituiscono i precedenti).`, `${fresh} new, ${corrected} corrected (they replace the earlier ones).`)
-            : fresh === 0
-              ? L("Li hai già tutti: non verrà aggiunto nessun doppione.", "You already have all of them: no duplicate will be added.")
-              : L(`${fresh} nuovi, ${payload.s.length - fresh} già presenti (non vengono duplicati).`, `${fresh} new, ${payload.s.length - fresh} already there (not duplicated).`)}
-        </Text>
+        {ask ? (
+          <View className="gap-stack">
+            <Text className="font-semibold">{L("Di chi sono?", "Whose are they?")}</Text>
+            <Text variant="caption">{L("Lo chiedo solo la prima volta: poi gli invii di questa persona vanno lì da soli.", "Asked only the first time: later sends from this person go there on their own.")}</Text>
+            {clients.length > 0 ? <View className="-mx-margin"><Group>
+              {[...(likely ? [likely] : []), ...clients.filter((x) => x.id !== likely?.id)].map((x) => (
+                <Row key={x.id} title={x.name || L("Cliente senza nome", "Unnamed client")} detail={L(some(x.sessions.length, "allenamento", "allenamenti"), some(x.sessions.length, "workout", "workouts"))} right={pick === x.id ? tick : null} onPress={() => setChosen({ code, id: x.id })} />
+              ))}
+              <Row title={L("Nuovo cliente", "New client")} right={pick === null ? tick : null} onPress={() => setChosen({ code, id: null })} last />
+            </Group></View> : null}
+            {pick === null ? <Input accessibilityLabel={L("Nome del cliente", "Client name")} placeholder={L("Nome del cliente", "Client name")} value={newName ?? sender} onChangeText={setNewName} /> : null}
+          </View>
+        ) : null}
+        {pick === undefined ? null : (
+          <Text variant="caption">
+            {fresh === payload.s.length
+              ? known
+                ? L("Verranno aggiunti allo storico di questo cliente.", "They will be added to this client's history.")
+                : L("Nuovo cliente: verrà aggiunto all'elenco.", "New client: they will be added to your list.")
+              : corrected > 0
+                ? L(`${fresh} nuovi, ${corrected} corretti (sostituiscono i precedenti).`, `${fresh} new, ${corrected} corrected (they replace the earlier ones).`)
+              : fresh === 0
+                ? L("Li hai già tutti: non verrà aggiunto nessun doppione.", "You already have all of them: no duplicate will be added.")
+                : L(`${fresh} nuovi, ${payload.s.length - fresh} già presenti (non vengono duplicati).`, `${fresh} new, ${payload.s.length - fresh} already there (not duplicated).`)}
+          </Text>
+        )}
         {openApp}
         {toApp}
         <BigButton
           tone={aside ? "quiet" : "primary"}
-          label={fresh + corrected === 0 ? L("Apri il cliente", "Open the client") : L(aside ? "Aggiungi qui nel browser" : "Aggiungi al cliente", aside ? "Add here in the browser" : "Add to client")}
+          disabled={pick === undefined}
+          label={fresh + corrected === 0 && !ask ? L("Apri il cliente", "Open the client") : aside ? L("Aggiungi qui nel browser", "Add here in the browser") : pick === undefined ? L("Scegli di chi sono", "Choose whose they are") : known?.name ? L(`Aggiungi a ${known.name}`, `Add to ${known.name}`) : known ? L("Aggiungi al cliente", "Add to client") : L("Aggiungi come nuovo cliente", "Add as a new client")}
           onPress={async () => {
-            const r = mergeReport(getState(), payload);
+            const r = mergeReport(getState(), payload, pick, newName ?? sender);
             if (!(await commit(() => ({ ...r.state, settings: { ...r.state.settings, ptOn: true } })))) return full();
             if (r.added > 0) toast.show({ message: L(some(r.added, "allenamento aggiunto", "allenamenti aggiunti"), some(r.added, "workout added", "workouts added")) });
             else if (r.updated > 0) toast.show({ message: L(some(r.updated, "allenamento corretto", "allenamenti corretti"), some(r.updated, "workout corrected", "workouts corrected")) });
             router.replace(`/clients/${r.clientId}`);
           }}
         />
+        {linked && !ask ? <BigButton tone="quiet" label={L("Non è questo cliente", "Not this client")} onPress={() => setChanging(true)} /> : null}
         <BigButton tone="quiet" label={L("Non ora", "Not now")} onPress={close} />
       </View>
     </Page>

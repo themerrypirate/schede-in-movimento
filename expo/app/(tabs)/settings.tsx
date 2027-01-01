@@ -12,7 +12,7 @@ import { isPlaceholderBase } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { askNotificationPermission } from "@/lib/os/notifications";
-import { pendingReportCount, sendReport, shareBase } from "@/lib/share/actions";
+import { pendingReportCount, shareBase } from "@/lib/share/actions";
 import { some } from "@/lib/stats";
 import { clearSample, setRest, updateSettings, useStore } from "@/lib/store";
 
@@ -26,18 +26,6 @@ function SettingsScreen() {
   useStore((x) => x.sessions);
   const toSend = pendingReportCount();
   const base = shareBase();
-
-  const send = async () => {
-    const r = await sendReport(L);
-    if (r.outcome === "no-address") toast.show({ message: L("Imposta prima l'indirizzo dei link, qui sotto", "Set the link address first, below") });
-    else if (r.outcome === "nothing") toast.show({ message: L("Niente di nuovo da inviare", "Nothing new to send") });
-    else if (r.outcome === "unavailable") toast.show({ message: L("Invio di file non disponibile in questa versione", "File sharing isn't available in this version") });
-    else if (r.undo)
-      toast.show({
-        message: r.outcome === "copied" ? L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") : L(some(r.count, "allenamento inviato", "allenamenti inviati"), some(r.count, "workout sent", "workouts sent")),
-        action: { label: L("Annulla", "Undo"), onPress: r.undo },
-      });
-  };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -112,12 +100,8 @@ function SettingsScreen() {
       </Panel>
 
       <SectionTitle className="mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
-      <Panel className="mb-item gap-inline">
-        <Text variant="caption">{L("Il tuo nome (compare nei link che condividi)", "Your name (shown in the links you share)")}</Text>
-        <Input value={s.name} onChangeText={(name) => updateSettings({ name })} placeholder={L("Nome", "Name")} autoComplete="name" textContentType="name" />
-      </Panel>
       <Group className="mb-item">
-        <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${some(toSend, "allenamento", "allenamenti")} dall'ultimo invio`, `${some(toSend, "workout", "workouts")} since the last send`) : L("Niente di nuovo da inviare", "Nothing new to send")} onPress={send} chevron />
+        <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${some(toSend, "allenamento", "allenamenti")} dall'ultimo invio`, `${some(toSend, "workout", "workouts")} since the last send`) : L("Niente di nuovo; puoi rimandare quelli già inviati", "Nothing new; you can resend earlier ones")} onPress={() => router.push("/send")} chevron />
         <Row title={L("Importa da link o file", "Import from a link or file")} onPress={() => router.push("/import")} chevron last />
       </Group>
       <Panel className="mb-group gap-item">
@@ -141,6 +125,12 @@ function SettingsScreen() {
           value={s.ptOn}
           onChange={(ptOn) => updateSettings({ ptOn })}
         />
+        {s.ptOn ? (
+          <View className="gap-inline pt-stack">
+            <Text variant="caption">{L("Il tuo nome da trainer (i clienti lo vedono sulle schede che mandi)", "Your name as a trainer (clients see it on the plans you send)")}</Text>
+            <Input value={s.name} onChangeText={(name) => updateSettings({ name })} placeholder={L("Nome", "Name")} autoComplete="name" textContentType="name" />
+          </View>
+        ) : null}
       </Panel>
 
       <SectionTitle className="mb-stack">{L("I tuoi dati", "Your data")}</SectionTitle>

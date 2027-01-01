@@ -125,6 +125,7 @@ export default function RootLayout() {
                     <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                     <Stack.Screen name="session" options={{ title: L("Allenamento", "Workout"), gestureEnabled: true }} />
                     <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />
+                    <Stack.Screen name="send" options={{ title: L("Invia al trainer", "Send to trainer") }} />
                     <Stack.Screen name="pass" options={{ title: L("Pass palestra", "Gym pass") }} />
                     <Stack.Screen name="backup" options={{ title: "Backup" }} />
                     <Stack.Screen name="other-app" options={{ title: L("Da un'altra app", "From another app") }} />
