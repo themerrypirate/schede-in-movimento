@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Stands in for the display face where web fonts are blocked: names of fonts already on iPhone, Android, Mac and Windows. */
+@font-face {
+  font-family: "Forge Local";
+  src: local("AvenirNextCondensed-Bold"), local("Avenir Next Condensed Bold"), local("HelveticaNeue-CondensedBold"), local("Roboto Condensed Bold"), local("Arial Narrow Bold"), local("Arial Bold"), local("Arial-BoldMT");
+}
+
 /* Il quaderno di ghisa: fondo ghisa, inchiostro gesso, arancio della fiamma. lib/theme.ts mirrors these as hex. */
 @layer base {
   :root {
