@@ -2,7 +2,10 @@
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
 import "../lib/glass";
-import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold, useFonts } from "@expo-google-fonts/barlow-condensed";
+// One by one: the package's index would put all 18 styles in the app.
+import { BarlowCondensed_600SemiBold } from "@expo-google-fonts/barlow-condensed/600SemiBold";
+import { BarlowCondensed_700Bold } from "@expo-google-fonts/barlow-condensed/700Bold";
+import { useFonts } from "@expo-google-fonts/barlow-condensed/useFonts";
 import Constants from "expo-constants";
 import { router, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
