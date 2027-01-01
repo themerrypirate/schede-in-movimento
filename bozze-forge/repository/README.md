@@ -60,6 +60,12 @@ bun run start
 
 Exercise pictures are downloaded during install; their license does not allow them in this repository.
 
+## License
+
+Forge is free software under the [GNU GPL v3](LICENSE): use it, study it, change it and share it. If you distribute a changed version, its code must stay open under the same license.
+
+The name Forge and its icon are not included, so give your version its own. The exercise pictures follow RepDB's own terms. Details and an exception for Google's Android libraries are in [NOTICE](NOTICE.md).
+
 ## Credits
 
 [Exercise data by RepDB (repdb.co)](https://repdb.co)
