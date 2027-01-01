@@ -1,6 +1,4 @@
-<p align="center"><img src="docs/icon.svg" width="112" alt=""></p>
-
-<h1 align="center">Forge</h1>
+<h1 align="center"><img src="docs/hero.webp" width="100%" alt="Forge. Train. Log. Get stronger. Free, no account, works offline."></h1>
 
 <p align="center">A workout log that is yours: free, private, and it works without signal.<br>For people who train, and for the trainers who coach them.</p>
 
@@ -11,30 +9,26 @@
   <a href="https://fonte.turtlecute.org/add/#https://github.com/themerrypirate/forge"><img src="docs/badge-fonte.svg" height="80" alt="Get it on Fonte"></a>
 </p>
 
-<p align="center">
-  <img src="docs/home.png" width="24%" alt="Home">
-  <img src="docs/session.png" width="24%" alt="A running workout">
-  <img src="docs/progress.png" width="24%" alt="Muscle map">
-  <img src="docs/calendar.png" width="24%" alt="Calendar">
-</p>
+## Train
 
-## For everyone
+<img src="docs/train.webp" width="100%" alt="The calendar, a finished workout with a new record, and a circuit">
 
-- **Plans, routines and circuits.** Build a multi-day plan or a single workout you reuse.
-- **Workouts.** Tick off sets, see what you lifted last time, and rest on a timer. Mistakes can be fixed afterwards.
+- **Plan it.** Multi-day plans, single workouts you reuse, and circuits, all on a calendar.
+- **Do it.** Tick off sets, see what you lifted last time, and rest on a timer.
 - **700+ exercises.** Find them by muscle, by equipment or by name, or add your own.
-- **Progress.** Muscle map, balance, estimated maxes, measurements and photos.
+- **Coming from another app?** Bring your history from Hevy, Strong, FitNotes or a CSV file.
+
+## Progress
+
+<img src="docs/progress.webp" width="100%" alt="Body weight, training volume and the muscle map">
+
+See which muscles you train and which you forget, your estimated maxes, your records, measurements and photos.
 
 ## For personal trainers
 
-Coach your clients without a subscription, and without an account for you or for them.
+<img src="docs/pt.webp" width="100%" alt="The client list, a client page and a plan written for a client">
 
-<p align="center">
-  <img src="docs/pt.png" width="24%" alt="Client list">
-  <img src="docs/client-plan.png" width="24%" alt="A plan for a client">
-  <img src="docs/client.png" width="24%" alt="Client page">
-  <img src="docs/client-progress.png" width="24%" alt="Workouts sent back by a client">
-</p>
+Coach your clients without a subscription, and without an account for you or for them.
 
 1. **Write** a plan for each client, kept apart from your own training.
 2. **Send** it as a link, on any chat. They open it and start training.

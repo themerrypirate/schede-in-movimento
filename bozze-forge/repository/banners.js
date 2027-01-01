@@ -1,0 +1,39 @@
+// Compone le immagini della pagina: node banners.js <cartella delle schermate>
+// L'icona è docs/icon.svg: se cambia, basta rilanciare questo file.
+const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
+const raw=path.resolve(process.argv[2]),F=path.join(__dirname,'../../expo/node_modules/@expo-google-fonts/barlow-condensed');
+const url=(f,t)=>`data:${t};base64,${fs.readFileSync(f).toString('base64')}`;
+const shot=k=>url(`${raw}/${k}.png`,'image/png'),icon=url(__dirname+'/docs/icon.svg','image/svg+xml');
+const face=(w,f)=>`@font-face{font-family:B;font-weight:${w};src:url(${url(`${F}/${f}`,'font/ttf')})}`;
+// Scintille sempre uguali a ogni giro
+let q=7;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;
+const sparks=(n,W,H)=>Array.from({length:n},()=>{const s=2+rnd()*5,y=rnd();return `<i style="left:${rnd()*W}px;top:${H*(.25+.75*y)}px;width:${s}px;height:${s*(1+rnd()*1.5)}px;opacity:${.25+.7*y}"></i>`}).join('');
+const css=`${face(600,'600SemiBold/BarlowCondensed_600SemiBold.ttf')}${face(800,'800ExtraBold/BarlowCondensed_800ExtraBold.ttf')}
+*{margin:0;box-sizing:border-box}body{background:transparent;font-family:B}
+.c{position:relative;overflow:hidden;border-radius:36px;color:#fff;background:
+radial-gradient(60% 70% at 50% 112%,rgba(255,106,0,.62),rgba(255,90,0,.18) 55%,transparent),
+radial-gradient(50% 80% at 0 0,rgba(208,138,16,.5),transparent),radial-gradient(50% 90% at 100% 10%,rgba(38,84,170,.55),transparent),radial-gradient(45% 80% at 5% 100%,rgba(96,40,130,.5),transparent),#111318}
+.c:after{content:"";position:absolute;inset:0;border-radius:36px;border:2px solid;border-color:rgba(255,255,255,.16) rgba(255,140,30,.45) rgba(255,122,0,.8) rgba(255,255,255,.1)}
+i{position:absolute;border-radius:50%;background:#ffb13b;box-shadow:0 0 10px 3px rgba(255,120,0,.8)}
+.p{position:absolute;border-radius:46px;padding:9px;background:linear-gradient(145deg,#7d838f,#20242c 30%,#15181e 65%,#ff8a1c);box-shadow:0 40px 70px rgba(0,0,0,.6),0 0 60px rgba(255,110,0,.16)}
+.p img{display:block;width:100%;border-radius:38px}
+.steel{background:linear-gradient(180deg,#fff 15%,#dfe5f2 48%,#8d97ad 56%,#eef1f8 90%);-webkit-background-clip:text;color:transparent}
+.fire{background:linear-gradient(180deg,#ffc24a,#ff8a14 50%,#ff5a00);-webkit-background-clip:text;color:transparent}
+h1,h2{font-weight:800;text-transform:uppercase;line-height:.92}p{font-weight:600}`;
+const phone=(k,x,y,w,r,z=1)=>`<div class="p" style="left:${x}px;top:${y}px;width:${w}px;transform:rotate(${r}deg);z-index:${z}"><img src="${shot(k)}"></div>`;
+const hero=`<div class="c" style="width:1600px;height:900px">${sparks(60,1600,900)}
+<div style="position:absolute;left:84px;top:120px;z-index:5"><img src="${icon}" width="150" style="display:block;filter:drop-shadow(0 12px 34px rgba(255,110,0,.5))">
+<h1 class="steel" style="font-size:236px;margin-top:26px;letter-spacing:-2px">Forge</h1>
+<h2 class="fire" style="font-size:80px;margin-top:10px">Train. Log.<br>Get stronger.</h2>
+<p style="font-size:38px;margin-top:26px;color:#d9deea">Free. No account. Works offline.</p></div>
+${phone('muscles',700,150,330,-9)}${phone('home',1190,150,330,9)}${phone('session',925,70,370,0,3)}</div>`;
+const band=(t1,t2,ks)=>`<div class="c" style="width:1600px;height:860px">${sparks(26,1600,860)}
+<div style="position:absolute;left:0;right:0;top:56px;text-align:center;z-index:5"><h2 style="font-size:104px"><span class="steel">${t1}</span> <span class="fire">${t2}</span></h2></div>
+${phone(ks[0],190,250,350,-4)}${phone(ks[2],1060,250,350,4)}${phone(ks[1],605,206,390,0,3)}</div>`;
+const J={hero,train:band('Light it','up',['calendar','done','circuit']),progress:band('See it','grow',['body','progress','muscles']),pt:band('Coach','your people',['pt','client','client-plan'])};
+(async()=>{const b=await chromium.launch(),g=await b.newPage({viewport:{width:1600,height:900}});
+for(const[k,h]of Object.entries(J)){await g.setContent(`<style>${css}</style>${h}`);await g.evaluate(()=>document.fonts.ready);await g.waitForTimeout(200);await g.locator('.c').screenshot({path:`${raw}/../${k}.png`,omitBackground:true})}
+await b.close();
+require('child_process').execFileSync('python3',['-c',`import sys
+from PIL import Image
+for k in sys.argv[3:]:Image.open(f'{sys.argv[1]}/../{k}.png').save(f'{sys.argv[2]}/{k}.webp',quality=90,method=6)`,raw,__dirname+'/docs',...Object.keys(J)])})()
