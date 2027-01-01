@@ -26,19 +26,17 @@ const SHAPE=fs.readFileSync(path.join(__dirname,'../../expo/components/app/Flame
 const flame=(x,y,w,o=1)=>`<svg style="position:absolute;left:${x}px;top:${y}px;opacity:${o};overflow:visible;filter:drop-shadow(0 0 60px rgba(255,110,0,.75))" width="${w}" height="${w}" viewBox="335 90 565 545"><defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc64a"/><stop offset=".5" stop-color="#ff9416"/><stop offset="1" stop-color="#ff5a00"/></linearGradient></defs><path d="${SHAPE}" fill="url(#f)"/></svg>`;
 const words=`<div style="position:absolute;left:90px;top:150px;z-index:5"><img src="${icon}" width="132" style="display:block;filter:drop-shadow(0 12px 34px rgba(255,110,0,.5))">
 <h1 class="steel" style="font-size:250px;margin-top:22px;letter-spacing:-2px">Forge</h1>
-<h2 class="fire" style="font-size:84px;margin-top:10px">Light it up.</h2>
+<h2 class="fire" style="font-size:84px;margin-top:10px">Your strength.</h2>
 <p style="font-size:38px;margin-top:22px;color:#d9deea">Free. No account. Works offline.</p></div>`;
-const hero=`<div class="c" style="width:1600px;height:860px">${sparks(60,1600,860)}${flame(1120,170,430)}${words}${phone('home-dark',700,80,500,-3,3)}</div>`;
-// Variante: un solo telefono, metà scuro e metà chiaro
-const split=`<div class="c" style="width:1600px;height:860px"><div style="position:absolute;inset:0;clip-path:polygon(80% 0,100% 0,100% 100%,64% 100%);background:radial-gradient(60% 70% at 30% 0,#ffdf9a,transparent),radial-gradient(60% 80% at 100% 30%,#bcd4ff,transparent),radial-gradient(70% 60% at 60% 110%,#ffb27a,transparent),#f3ecf7"></div>${sparks(50,1000,860)}${words}
-${phone('home-dark',860,70,620,0,3)}<div style="position:absolute;inset:0;z-index:4;clip-path:polygon(80% 0,100% 0,100% 100%,64% 100%)">${phone('home-light',860,70,620,0,3)}</div></div>`;
+// La fiamma esce da dietro il telefono
+const hero=`<div class="c" style="width:1600px;height:900px">${sparks(60,1600,900)}<div style="position:absolute;left:760px;top:-120px;width:840px;height:840px;background:radial-gradient(closest-side,rgba(255,120,0,.45),transparent)"></div>${flame(950,36,480)}${words}${phone('home-dark',920,330,540,0,3)}</div>`;
 const say=(x,a,b,t,size=124)=>`<div style="position:absolute;left:${x}px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;z-index:5"><h2 class="steel" style="font-size:${size}px">${a}</h2><h2 class="fire" style="font-size:${size}px">${b}</h2><p style="font-size:38px;line-height:1.25;margin-top:26px;color:#d9deea">${t}</p></div>`;
-const train=`<div class="c" style="width:1600px;height:760px">${sparks(30,1600,760)}${phone('muscles-light',520,90,390,5,2)}${phone('session-dark',110,60,410,-3,3)}${say(1010,'Train hard.','See it grow.','Dark or light, as you like it.',108)}</div>`;
-const pt=`<div class="c" style="width:1600px;height:640px">${sparks(26,1600,640)}${say(90,'Coach','your people.','Write a plan, send a link, follow their progress.')}${phone('client-dark',1010,70,430,4,3)}</div>`;
-const J={hero,split,train,pt};
+const train=`<div class="c" style="width:1600px;height:760px">${sparks(30,1600,760)}${phone('muscles-light',520,90,390,5,2)}${phone('session-dark',110,60,410,-3,3)}${say(1010,'Train hard.','See it grow.','Every set, every record, every muscle.',108)}</div>`;
+const pt=`<div class="c" style="width:1600px;height:640px">${sparks(26,1600,640)}${say(90,'Coach','your people.','Write a plan, send a link, follow their progress.')}${phone('client-plan-light',1200,80,350,4,2)}${phone('client-dark',800,60,375,-3,3)}</div>`;
+const J={hero,train,pt};
 (async()=>{const b=await chromium.launch(),g=await b.newPage({viewport:{width:1600,height:900}});
 for(const[k,h]of Object.entries(J)){await g.setContent(`<style>${css}</style>${h}`);await g.evaluate(()=>document.fonts.ready);await g.waitForTimeout(200);await g.locator('.c').screenshot({path:`${raw}/../${k}.png`,omitBackground:true})}
 await b.close();
 require('child_process').execFileSync('python3',['-c',`import sys
 from PIL import Image
-for k in sys.argv[3:]:Image.open(f'{sys.argv[1]}/../{k}.png').save(f'{sys.argv[2]}/{k}.webp',quality=90,method=6)`,raw,__dirname+'/docs',...Object.keys(J).filter(k=>k!=='split')])})()
+for k in sys.argv[3:]:Image.open(f'{sys.argv[1]}/../{k}.png').save(f'{sys.argv[2]}/{k}.webp',quality=90,method=6)`,raw,__dirname+'/docs',...Object.keys(J)])})()

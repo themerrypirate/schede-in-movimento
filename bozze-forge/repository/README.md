@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/hero.webp" width="100%" alt="Forge. Light it up. Free, no account, works offline."></h1>
+<h1 align="center"><img src="docs/hero.webp" width="100%" alt="Forge your strength. Free, no account, works offline."></h1>
 
 <p align="center">A workout log that is yours: free, private, and it works without signal.<br>For people who train, and for the trainers who coach them.</p>
 
@@ -22,7 +22,7 @@
 
 ## For personal trainers
 
-<img src="docs/pt.webp" width="100%" alt="The page of a client, with notes and plans">
+<img src="docs/pt.webp" width="100%" alt="The page of a client, and the plan written for them">
 
 Coach your clients without a subscription, and without an account for you or for them.
 
