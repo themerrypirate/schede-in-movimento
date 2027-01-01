@@ -24,6 +24,8 @@
     "plugins": [
       "./plugins/lovable-android-min-sdk",
       "./plugins/android-storage-size",
+      "./plugins/android-no-google",
+      "./plugins/android-apk-per-cpu",
       "expo-router",
       "expo-asset",
       "expo-status-bar",
