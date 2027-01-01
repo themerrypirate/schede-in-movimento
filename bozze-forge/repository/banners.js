@@ -23,15 +23,18 @@ h1,h2{font-weight:800;text-transform:uppercase;line-height:.92}p{font-weight:600
 const phone=(k,x,y,w,r,z=1)=>`<div class="p" style="left:${x}px;top:${y}px;width:${w}px;transform:rotate(${r}deg);z-index:${z}"><img src="${shot(k)}"></div>`;
 const C=(h,x)=>`<div class="c" style="width:1600px;height:${h}px">${x}</div>`;
 const coverOf=([m,sub])=>C(760,sparks(45,1600,760)+`<div style="position:absolute;left:110px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;z-index:5"><img src="${icon}" width="168" style="display:block;filter:drop-shadow(0 10px 28px rgba(255,110,0,.45))"><h1 class="steel" style="font-size:180px;margin-top:26px;letter-spacing:-1px">Forge</h1><h2 class="fire" style="font-size:58px;margin-top:10px">${m}</h2><p style="font-size:34px;margin-top:20px;color:#d9deea">${sub}</p></div>`+phone('home-dark',735,70,375,0,3)+phone('session-light',1150,120,375,0,2));
-const trainOf=([a,b,sub])=>{const z=Math.min(88,Math.floor(540/(Math.max(a.length,b.length)*.47)));return C(760,sparks(30,1600,760)+phone('balance-light',535,120,375,0,2)+phone('picker-dark',110,70,375,0,3)+`<div style="position:absolute;left:1010px;width:550px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;z-index:5"><h2 class="steel" style="font-size:${z}px">${a}</h2><h2 class="fire" style="font-size:${z}px;margin-top:4px">${b}</h2><p style="font-size:35px;line-height:1.25;margin-top:22px;color:#d9deea">${sub}</p></div>`)};
+const trainOf=pose=>{q=99;return C(815,sparks(36,1600,815)+`<div style="position:absolute;left:0;right:0;top:46px;text-align:center;z-index:5"><h2 style="font-size:92px"><span class="steel">Train. Track.</span> <span class="fire">Improve.</span></h2><p style="font-size:36px;margin-top:14px;color:#d9deea">See what you train, and what you forget.</p></div>`+['picker-dark','map-light',pose,'balance-light'].map((k,i)=>phone(k,76+i*371,232,335,0,3))  .join(''))};
 const hero=coverOf(['Built rep by rep.','Free. No account. Works offline.']);
-const train=trainOf(['Train. Track.','Improve.','See what you train, and what you forget.']);
+// Due fotogrammi: l'esercizio si muove come nell'app
+const train=trainOf('exercise-dark'),train2=trainOf('exercise-dark-2');
 const say=(x,a,b,t,size=124)=>`<div style="position:absolute;left:${x}px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;z-index:5"><h2 class="steel" style="font-size:${size}px">${a}</h2><h2 class="fire" style="font-size:${size}px">${b}</h2><p style="font-size:38px;line-height:1.25;margin-top:26px;color:#d9deea">${t}</p></div>`;
 const pt=`<div class="c" style="width:1600px;height:640px">${sparks(26,1600,640)}${say(90,'Coach','your people.','Write a plan, send a link, follow their progress.')}${phone('client-plan-light',1185,110,345,0,2)}${phone('client-dark',800,60,345,0,3)}</div>`;
-const J={hero,train,pt};
+const J={hero,train,train2,pt};
 (async()=>{const b=await chromium.launch(),g=await b.newPage({viewport:{width:1600,height:900}});
 for(const[k,h]of Object.entries(J)){await g.setContent(`<style>${css}</style>${h}`);await g.evaluate(()=>document.fonts.ready);await g.waitForTimeout(200);await g.locator('.c').screenshot({path:`${raw}/../${k}.png`,omitBackground:true})}
 await b.close();
 require('child_process').execFileSync('python3',['-c',`import sys
 from PIL import Image
-for k in sys.argv[3:]:Image.open(f'{sys.argv[1]}/../{k}.png').save(f'{sys.argv[2]}/{k}.webp',quality=90,method=6)`,raw,__dirname+'/docs',...Object.keys(J)])})()
+o=lambda k:Image.open(f'{sys.argv[1]}/../{k}.png')
+for k in ['hero','pt']:o(k).save(f'{sys.argv[2]}/{k}.webp',quality=90,method=6)
+o('train').save(f'{sys.argv[2]}/train.webp',save_all=True,append_images=[o('train2')],duration=1140,loop=0,quality=88,method=6)`,raw,__dirname+'/docs'])})()

@@ -11,7 +11,7 @@
 
 ## Train and progress
 
-<img src="docs/train.webp" width="100%" alt="Exercises for the chest, picked on the body, and the balance between muscles">
+<img src="docs/train.webp" width="100%" alt="Exercises for the chest picked on the body, the muscle map, how to do a bench press, and the balance between muscles">
 
 - **Plan it.** Multi-day plans, single workouts you reuse, and circuits, all on a calendar.
 - **Do it.** Tick off sets, see what you lifted last time, and rest on a timer.
@@ -62,4 +62,4 @@ Exercise pictures are downloaded during install; their license does not allow th
 
 ## Credits
 
-Exercise pictures by [RepDB](https://repdb.co).
+[Exercise data by RepDB (repdb.co)](https://repdb.co)
