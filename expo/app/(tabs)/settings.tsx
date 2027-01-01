@@ -12,7 +12,7 @@ import { isPlaceholderBase } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { askNotificationPermission } from "@/lib/os/notifications";
-import { pendingReportCount, sendReport, shareBase } from "@/lib/share/actions";
+import { pendingReportCount, resendCounts, sendReport, shareBase } from "@/lib/share/actions";
 import { some } from "@/lib/stats";
 import { clearSample, setRest, updateSettings, useStore } from "@/lib/store";
 
@@ -25,10 +25,11 @@ function SettingsScreen() {
   const hasSample = useStore((x) => x.hasSample);
   useStore((x) => x.sessions);
   const toSend = pendingReportCount();
+  const again = resendCounts();
   const base = shareBase();
 
-  const send = async () => {
-    const r = await sendReport(L);
+  const send = async (what: "new" | "last" | "all") => {
+    const r = await sendReport(L, what);
     if (r.outcome === "no-address") toast.show({ message: L("Imposta prima l'indirizzo dei link, qui sotto", "Set the link address first, below") });
     else if (r.outcome === "nothing") toast.show({ message: L("Niente di nuovo da inviare", "Nothing new to send") });
     else if (r.outcome === "unavailable") toast.show({ message: L("Invio di file non disponibile in questa versione", "File sharing isn't available in this version") });
@@ -117,7 +118,9 @@ function SettingsScreen() {
         <Input value={s.name} onChangeText={(name) => updateSettings({ name })} placeholder={L("Nome", "Name")} autoComplete="name" textContentType="name" />
       </Panel>
       <Group className="mb-item">
-        <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${some(toSend, "allenamento", "allenamenti")} dall'ultimo invio`, `${some(toSend, "workout", "workouts")} since the last send`) : L("Niente di nuovo da inviare", "Nothing new to send")} onPress={send} chevron />
+        <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${some(toSend, "allenamento", "allenamenti")} dall'ultimo invio`, `${some(toSend, "workout", "workouts")} since the last send`) : L("Niente di nuovo da inviare", "Nothing new to send")} onPress={() => send("new")} chevron />
+        {again.last ? <Row title={L("Rimanda l'ultimo invio", "Send the last one again")} detail={L(`${some(again.last, "allenamento", "allenamenti")}, se il link si è perso`, `${some(again.last, "workout", "workouts")}, if the link got lost`)} onPress={() => send("last")} chevron /> : null}
+        {again.all ? <Row title={L("Rimanda tutti gli allenamenti", "Send all workouts again")} detail={L(`${some(again.all, "allenamento", "allenamenti")}: il trainer non avrà doppioni`, `${some(again.all, "workout", "workouts")}: your trainer gets no duplicates`)} onPress={() => send("all")} chevron /> : null}
         <Row title={L("Importa da link o file", "Import from a link or file")} onPress={() => router.push("/import")} chevron last />
       </Group>
       <Panel className="mb-group gap-item">

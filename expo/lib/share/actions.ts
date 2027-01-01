@@ -38,19 +38,31 @@ export function pendingReportCount(): number {
   return buildReport(s, s.settings.lastSentAt, Date.now()).s.length;
 }
 
+/** What can go out again when a link got lost: the last send (when it was not everything) and every finished workout. */
+export function resendCounts(): { last: number; all: number } {
+  const s = getState();
+  const { lastSentAt, prevSentAt } = s.settings;
+  if (!lastSentAt) return { last: 0, all: 0 };
+  const all = buildReport(s, 0, Date.now()).s.length;
+  const last = prevSentAt == null ? 0 : buildReport(s, prevSentAt, Date.now()).s.length;
+  return { last: last < all ? last : 0, all };
+}
+
 /** Since when nothing was sent: the last send, or the first workout done here (examples and other apps' workouts say nothing about it). */
 export function waitingSince(now: number): number {
   const { settings, sessions } = getState();
   return settings.lastSentAt || sessions.reduce((a, s) => (s.end && !s.sample && !s.id.startsWith(IMPORTED) ? Math.min(a, s.start) : a), now);
 }
 
-/** Sends the workouts done since the last send, then remembers when; `undo` puts the mark back. */
-export async function sendReport(L: (it: string, en: string) => string): Promise<SendResult & { undo?: () => void }> {
+/** Sends the workouts done since the last send, or again those of the last one or all of them (the trainer's app skips what it has), then remembers when; `undo` puts the mark back. */
+export async function sendReport(L: (it: string, en: string) => string, what: "new" | "last" | "all" = "new"): Promise<SendResult & { undo?: () => void }> {
   const base = shareBase();
   if (!base) return { outcome: "no-address", asFile: false, count: 0 };
   const s = getState();
   const now = Date.now();
-  const report = buildReport(s, s.settings.lastSentAt, now);
+  const { lastSentAt, prevSentAt } = s.settings;
+  const since = what === "all" ? 0 : what === "last" ? (prevSentAt ?? 0) : lastSentAt;
+  const report = buildReport(s, since, now);
   if (report.s.length === 0) return { outcome: "nothing", asFile: false, count: 0 };
   const link = buildLink(base, encodePayload(report));
   const who = s.settings.name || L("un cliente", "a client");
@@ -60,7 +72,6 @@ export async function sendReport(L: (it: string, en: string) => string): Promise
     `allenamenti-${slug(who)}`,
   );
   if (r.outcome === "cancelled" || r.outcome === "unavailable") return { ...r, count: report.s.length };
-  const before = s.settings.lastSentAt;
-  updateSettings({ lastSentAt: now });
-  return { ...r, count: report.s.length, undo: () => updateSettings({ lastSentAt: before }) };
+  updateSettings({ lastSentAt: now, prevSentAt: since });
+  return { ...r, count: report.s.length, undo: () => updateSettings({ lastSentAt, prevSentAt }) };
 }

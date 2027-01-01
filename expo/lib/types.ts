@@ -140,6 +140,8 @@ export interface Settings {
   remindOn: boolean;
   remindDays: number;
   lastSentAt: number;
+  /** The mark before the last send: what was sent then can be sent again, if the link got lost. */
+  prevSentAt?: number;
   /** Off: only body weight is tracked. On: body fat and girths too. */
   allMeasures: boolean;
   /** Shows the PT section: clients, their plans and the workouts they send back. */
