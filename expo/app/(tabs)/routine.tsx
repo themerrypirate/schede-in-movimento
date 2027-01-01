@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 
@@ -9,6 +9,7 @@ import { SegmentedControl } from "@/components/native";
 import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { exerciseName, startLabel } from "@/lib/exercises";
+import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
@@ -71,8 +72,8 @@ function RoutineScreen() {
             <ScreenTitle
               right={
                 <View className="flex-row">
-                  <IconButton icon="calendar" label={L("Calendario", "Calendar")} onPress={() => router.push("/calendar")} />
-                  <IconButton icon="square.and.arrow.down" label={L("Importa da link o file", "Import from a link or file")} onPress={() => router.push("/import")} />
+                  <IconButton icon="calendar" label={L("Calendario", "Calendar")} onPress={() => go("/calendar")} />
+                  <IconButton icon="square.and.arrow.down" label={L("Importa da link o file", "Import from a link or file")} onPress={() => go("/import")} />
                 </View>
               }
             >
@@ -92,7 +93,7 @@ function RoutineScreen() {
             {part === "exercises" ? (
               <>
                 <View className="mb-inset px-margin">
-                  <BigButton tone="quiet" label={L("Crea personalizzato", "Create custom")} onPress={() => router.push(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
+                  <BigButton tone="quiet" label={L("Crea personalizzato", "Create custom")} onPress={() => go(`/exercise-new${muscle ? `?muscle=${muscle}` : ""}`)} />
                 </View>
                 <View className={cn("mx-margin mb-item rounded-card pt-inset", glass)}>
                   <ExerciseFilter q={q} onQ={setQ} muscle={muscle} onMuscle={setMuscle} tool={tool} onTool={setTool} count={items.length} />
@@ -114,7 +115,7 @@ function RoutineScreen() {
                   day ? L(`in programma ${fmtDate(keyToTime(day), lang)}`, `planned for ${fmtDate(keyToTime(day), lang)}`) : "",
                   p.from ? (p.from.name ? L(`dal trainer ${p.from.name}`, `from trainer ${p.from.name}`) : L("ricevuta con un link", "received from a link")) : p.sample ? L("esempio", "example") : "",
                 ].filter(Boolean).join(" · ")}
-                onPress={() => router.push(`/plan/${p.id}`)}
+                onPress={() => go(`/plan/${p.id}`)}
                 chevron
                 last={item.last}
               />
@@ -131,7 +132,7 @@ function RoutineScreen() {
                     L(some(p.days.length, "giorno", "giorni"), some(p.days.length, "day", "days")),
                     p.from ? (p.from.name ? L(`dal trainer ${p.from.name}`, `from trainer ${p.from.name}`) : L("ricevuta con un link", "received from a link")) : p.sample ? L("esempio", "example") : "",
                   ].filter(Boolean).join(" · ")}
-                  onPress={() => router.push(`/plan/${p.id}`)}
+                  onPress={() => go(`/plan/${p.id}`)}
                   chevron
                   last={p.days.length === 0}
                 />
@@ -141,7 +142,7 @@ function RoutineScreen() {
                     title={d.name || "—"}
                     detail={d.items.length ? d.items.slice(0, 3).map((it) => ex.name(it.exId)).join(", ") + (d.items.length > 3 ? ` +${d.items.length - 3}` : "") : L("Nessun esercizio", "No exercises")}
                     right={<Text variant="caption">{d.items.length}</Text>}
-                    onPress={() => router.push(`/plan/${p.id}?day=${d.id}`)}
+                    onPress={() => go(`/plan/${p.id}?day=${d.id}`)}
                     last={i === p.days.length - 1}
                   />
                 ))}
@@ -153,7 +154,7 @@ function RoutineScreen() {
             <Row
               title={exerciseName(item.ex, lang)}
               detail={`${pick(MUSCLE_NAMES[item.ex.muscle], lang)} · ${equipLabel(item.ex, lang)}${item.ex.custom ? ` · ${startLabel(item.ex, fmtNum) || L("tuo", "yours")}` : ""}`}
-              onPress={() => router.push(`/exercise/${item.ex.id}`)}
+              onPress={() => go(`/exercise/${item.ex.id}`)}
               chevron
               last={item.last}
             />
@@ -174,9 +175,9 @@ function RoutineScreen() {
         ListFooterComponent={
           <View className="px-margin pt-item">
             {part === "routines" ? (
-              <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova routine", "New routine")} onPress={() => router.push(`/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} />
+              <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova routine", "New routine")} onPress={() => go(() => `/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} />
             ) : part === "plans" ? (
-              <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova scheda", "New plan")} onPress={() => router.push(`/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} />
+              <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova scheda", "New plan")} onPress={() => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} />
             ) : undefined}
           </View>
         }

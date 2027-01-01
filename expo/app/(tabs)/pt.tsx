@@ -1,10 +1,10 @@
-import { router } from "expo-router";
 import { FlatList, View } from "react-native";
 
 import { onTabGround } from "@/components/app/Backdrop";
 import { BigButton, IconButton, Row, ScreenTitle, SectionTitle, strip, useTabInsets } from "@/components/app/ui";
 import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
+import { go } from "@/lib/go";
 import { daysAgo, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { some } from "@/lib/stats";
@@ -20,7 +20,7 @@ function PtScreen() {
   const clients = useStore((s) => s.clients);
   const plans = useStore((s) => s.plans);
   const now = Date.now();
-  const add = () => router.push(`/clients/${addClient("").id}`);
+  const add = () => go(() => `/clients/${addClient("").id}`);
   return (
     <FlatList
       className="flex-1"
@@ -29,7 +29,7 @@ function PtScreen() {
       contentContainerStyle={[readable, pad]}
       ListHeaderComponent={
         <View>
-          <ScreenTitle right={<IconButton icon="square.and.arrow.down" label={L("Importa allenamenti", "Import workouts")} onPress={() => router.push("/import")} />}>PT</ScreenTitle>
+          <ScreenTitle right={<IconButton icon="square.and.arrow.down" label={L("Importa allenamenti", "Import workouts")} onPress={() => go("/import")} />}>PT</ScreenTitle>
           {clients.length > 0 ? <SectionTitle className="mb-stack mt-inset">{L("Clienti", "Clients")}</SectionTitle> : undefined}
         </View>
       }
@@ -45,7 +45,7 @@ function PtScreen() {
                 ? L(`${some(item.sessions.length, "allenamento", "allenamenti")} · ultimo ${daysAgo(item.sessions[0].start, now, lang)}`, `${some(item.sessions.length, "workout", "workouts")} · last ${daysAgo(item.sessions[0].start, now, lang)}`)
                 : L("nessun allenamento ricevuto", "no workouts received"),
             ].join(" · ")}
-            onPress={() => router.push(`/clients/${item.id}`)}
+            onPress={() => go(`/clients/${item.id}`)}
             chevron
             last={index === clients.length - 1}
           />

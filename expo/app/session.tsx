@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useReducer, useState } from "react";
+import { useReducer, useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { FlameFill } from "@/components/app/Flame";
 import { SetFields } from "@/components/app/SetFields";
 import { BigButton, Figure, glass, meltFoot, Panel, strip } from "@/components/app/ui";
+import { go } from "@/lib/go";
 import { cn } from "@/lib/utils";
 import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
@@ -40,6 +41,8 @@ export default function SessionScreen() {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   // The one exercise whose picture is open.
   const [shown, setShown] = useState<string | null>(null);
+  // The set whose tick started the rest.
+  const restFrom = useRef<string | null>(null);
 
   // What is pinned at the foot: the finish button, with the rest box above it while there is one.
   useToastClearance(space.item * 2 + 52 + (restOn && restUntil !== null ? 56 + space.item : 0));
@@ -60,6 +63,8 @@ export default function SessionScreen() {
   const toggle = (i: number, j: number) => {
     const entry = active.entries[i];
     const done = !entry.sets[j].done;
+    // Ticked by mistake and taken back: the pause it had started goes too.
+    if (!done && restFrom.current === `${entry.exId}-${i}-${j}`) setRest(null);
     setSet(i, j, { done });
     if (done) updateActive((a) => ({ ...a, lastSetAt: Date.now() }));
     tick();
@@ -68,6 +73,7 @@ export default function SessionScreen() {
     const rest = entry.rest ?? restSec;
     if (done && restOn && rest > 0) {
       setRest(Date.now() + rest * 1000);
+      restFrom.current = `${entry.exId}-${i}-${j}`;
       if (getState().settings.restSound) readyChime();
     }
   };
@@ -121,7 +127,7 @@ export default function SessionScreen() {
             </RNText>
             <View className="mb-item flex-row items-baseline gap-inset">
               <LiveTime date={new Date(active.start)} format="timer" size={22} weight="bold" color={c.primary} />
-              <Text variant="caption">{sessionSets(active)} {L("serie", "sets")} · {fmtNum(sessionVolume(active))} kg</Text>
+              <Text variant="caption">{sessionSets(active)} {L("serie", "sets")}{sessionVolume(active) ? ` · ${fmtNum(sessionVolume(active))} kg` : ""}</Text>
             </View>
             </View>
             <Panel className="py-stack">
@@ -248,13 +254,13 @@ export default function SessionScreen() {
         }}
         ListFooterComponent={
           <View className="gap-stack px-margin">
-            <BigButton tone="quiet" label={L("+ Esercizio", "+ Exercise")} onPress={() => router.push("/exercise-picker?mode=session")} />
+            <BigButton tone="quiet" label={L("+ Esercizio", "+ Exercise")} onPress={() => go("/exercise-picker?mode=session")} />
             <Input placeholder={L("Nota sull'allenamento", "Workout note")} value={active.note ?? ""} onChangeText={(note) => updateActive((a) => ({ ...a, note }))} />
           </View>
         }
       />
-      <View className="border-t-hairline border-border px-margin pt-item web:border-t-0" style={{ paddingBottom: insets.bottom + space.item }}>
-        <View style={readable} className="gap-item">
+      <View className="border-t-hairline border-border pt-item web:border-t-0" style={{ paddingBottom: insets.bottom + space.item }}>
+        <View style={readable} className="gap-item px-margin">
           {resting ? (
             <View className={cn("flex-row flex-wrap items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
               {narrow || fontScale > 1.15 ? null : <Text variant="caption">{L("Recupero", "Rest")}</Text>}

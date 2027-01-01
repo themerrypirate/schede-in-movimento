@@ -42,8 +42,8 @@ export function Stepper({ label, detail, value, min = 0, max = 99, step = 1, onC
       style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
     >
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 17, color: c.foreground }}>{label}</Text>
-        {detail ? <Text style={{ fontSize: 15, color: c.mutedForeground }}>{detail}</Text> : null}
+        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: "500", color: c.foreground }}>{label}</Text>
+        {detail ? <Text style={{ fontSize: 14, lineHeight: 20, color: c.mutedForeground }}>{detail}</Text> : null}
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", borderRadius: radius.control, backgroundColor: c.muted }}>
         {button(-1)}

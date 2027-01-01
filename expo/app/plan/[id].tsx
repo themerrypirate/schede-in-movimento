@@ -13,6 +13,7 @@ import { EmptyState, HeaderActions, SegmentedControl } from "@/components/native
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { blocksOf, dissolve, moveBlockUp, moveItemUp, putBack, tidy } from "@/lib/circuits";
 import { useL } from "@/lib/i18n";
@@ -108,7 +109,7 @@ export default function PlanScreen() {
   if (day) blocksOf(day).forEach((b, block) => b.items.forEach((i, at) => where.set(i.id, { block, circuit: b.circuit, first: at === 0, last: at === b.items.length - 1, at })));
   const setCircuit = (cid: string, patch: Partial<Circuit>) =>
     updateDay(plan.id, day.id, (d) => ({ ...d, circuits: d.circuits?.map((x) => (x.id === cid ? { ...x, ...patch } : x)) }));
-  const pick = (circuit?: string) => router.push(`/exercise-picker?mode=plan&planId=${plan.id}&dayId=${day.id}${circuit ? `&circuit=${circuit}` : ""}`);
+  const pick = (circuit?: string) => go(`/exercise-picker?mode=plan&planId=${plan.id}&dayId=${day.id}${circuit ? `&circuit=${circuit}` : ""}`);
   const addDay = () => {
     // The first letter not taken: with A deleted, a second B would look the same.
     const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
@@ -400,8 +401,8 @@ export default function PlanScreen() {
           ) : undefined
         }
       />
-      <View className="border-t-hairline border-border px-margin pt-item web:border-t-0" style={{ paddingBottom: insets.bottom + space.item }}>
-        <View style={readable} className="flex-row gap-item">
+      <View className="border-t-hairline border-border pt-item web:border-t-0" style={{ paddingBottom: insets.bottom + space.item }}>
+        <View style={readable} className="flex-row gap-item px-margin">
           {plan.clientId ? (
             <View className="flex-1">
               <BigButton label={owner?.name ? L(`Condividi con ${owner.name}`, `Share with ${owner.name}`) : L("Condividi", "Share")} onPress={share} />
@@ -410,7 +411,7 @@ export default function PlanScreen() {
           <>
           <View className="flex-1">
             {routine ? (
-              <BigButton tone="quiet" label={L("Calendario", "Calendar")} onPress={() => router.push(`/calendar?routine=${plan.id}`)} />
+              <BigButton tone="quiet" label={L("Calendario", "Calendar")} onPress={() => go(`/calendar?routine=${plan.id}`)} />
             ) : (
               <BigButton tone="quiet" label={L("Condividi", "Share")} onPress={share} />
             )}

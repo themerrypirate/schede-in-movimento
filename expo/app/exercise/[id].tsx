@@ -9,11 +9,12 @@ import { HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { startLabel } from "@/lib/exercises";
+import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { clock, fmtTime } from "@/lib/reps";
-import { exerciseHistory, fmtNum, setText } from "@/lib/stats";
+import { exerciseHistory, fmtNum, repsUnit, setText } from "@/lib/stats";
 import { removeCustomExercise, restoreCustomExercise, useStore } from "@/lib/store";
 import { display, space } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -37,15 +38,18 @@ export default function ExerciseScreen() {
   // Done for a time: the minutes take the place of the estimated max.
   const longest = points.reduce((a, p) => Math.max(a, p.minutes), 0);
   const timed = longest > 0 && best === 0;
+  // Always done without weight: the repetitions of the best set.
+  const most = points.reduce((a, p) => Math.max(a, p.reps), 0);
+  const light = !timed && top === 0 && most > 0;
   // A day without a max (done for a time, or no repetitions) is not a fall to zero.
-  const line = timed ? points.filter((p) => p.minutes > 0).map((p) => ({ x: p.date, y: p.minutes })) : points.filter((p) => p.e1rm > 0).map((p) => ({ x: p.date, y: p.e1rm }));
+  const line = timed ? points.filter((p) => p.minutes > 0).map((p) => ({ x: p.date, y: p.minutes })) : light ? points.filter((p) => p.reps > 0).map((p) => ({ x: p.date, y: p.reps })) : points.filter((p) => p.e1rm > 0).map((p) => ({ x: p.date, y: p.e1rm }));
   const recent = sessions.filter((s) => s.end && s.entries.some((x) => x.exId === id)).slice(0, 8);
 
   return (
     <ScrollView className={cn("flex-1", melt)} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
       <Stack.Screen options={{ title: clientRow ? clientRow.name : L("Esercizio", "Exercise") }} />
       {e?.custom && !client ? (
-        <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Modifica esercizio", "Edit exercise"), icon: "pencil", onPress: () => router.push(`/exercise-new?id=${id}`) }, { label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => {
+        <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Modifica esercizio", "Edit exercise"), icon: "pencil", onPress: () => go(`/exercise-new?id=${id}`) }, { label: L("Elimina esercizio", "Delete exercise"), icon: "trash", destructive: true, onPress: () => {
           removeCustomExercise(id);
           router.back();
           toast.show({ message: L("Esercizio eliminato", "Exercise deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restoreCustomExercise(e) } });
@@ -65,23 +69,23 @@ export default function ExerciseScreen() {
         <>
           <Panel className="mt-inset">
           <View className="flex-row gap-group">
-            {timed && top === 0 ? null : (
+            {top === 0 ? null : (
             <View>
               <Text variant="caption">{L("Peso massimo", "Top weight")}</Text>
               <Figure value={fmtNum(top)} unit="kg" size={40} />
             </View>
             )}
             <View>
-              <Text variant="caption">{timed ? L("Tempo massimo", "Longest time") : L("Massimale stimato", "Estimated 1RM")}</Text>
-              <Figure value={timed ? clock(longest)[0] : fmtNum(Math.round(best))} unit={timed ? clock(longest)[1] : "kg"} size={40} />
+              <Text variant="caption">{timed ? L("Tempo massimo", "Longest time") : light ? L("Ripetizioni massime in una serie", "Most reps in a set") : L("Massimale stimato", "Estimated 1RM")}</Text>
+              <Figure value={timed ? clock(longest)[0] : light ? String(most) : fmtNum(Math.round(best))} unit={timed ? clock(longest)[1] : light ? undefined : "kg"} size={40} />
             </View>
           </View>
           {line.length > 1 ? (
             <View className="mt-inset">
               <LineChart
                 data={line}
-                format={(y) => (timed ? fmtTime(y) : `${fmtNum(Math.round(y))} kg`)}
-                label={timed ? L("Tempo massimo per allenamento", "Longest time per workout") : L("Massimale stimato nel tempo", "Estimated 1RM over time")}
+                format={(y) => (timed ? fmtTime(y) : light ? `${y} ${repsUnit(y)}` : `${fmtNum(Math.round(y))} kg`)}
+                label={timed ? L("Tempo massimo per allenamento", "Longest time per workout") : light ? L("Ripetizioni massime per allenamento", "Most reps per workout") : L("Massimale stimato nel tempo", "Estimated 1RM over time")}
               />
             </View>
           ) : null}
@@ -93,7 +97,7 @@ export default function ExerciseScreen() {
                 key={s.id}
                 title={fmtDate(s.start, lang)}
                 detail={s.entries.filter((x) => x.exId === id).flatMap((x) => x.sets.filter((y) => y.done).map(setText)).join("   ")}
-                onPress={() => router.push(`/history/${s.id}${client ? `?client=${client}` : ""}`)}
+                onPress={() => go(`/history/${s.id}${client ? `?client=${client}` : ""}`)}
                 last={i === recent.length - 1}
               />
             ))}

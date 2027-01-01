@@ -6,10 +6,11 @@ import { BigButton, Figure, Group, Page, Panel } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { clock } from "@/lib/reps";
-import { fmtNum, sessionMinutes, sessionSets, sessionVolume } from "@/lib/stats";
+import { fmtNum, recordsOf, repsUnit, sessionMinutes, sessionReps, sessionSets, sessionVolume } from "@/lib/stats";
 import { removePlan, removeSession, restoreSession, saveAsRoutine, useStore } from "@/lib/store";
 import { useNarrow } from "@/lib/layout";
 import { display } from "@/lib/theme";
@@ -40,19 +41,17 @@ export default function HistoryScreen() {
     toast.show({ message: L("Salvata tra le routine", "Saved to your routines"), action: { label: L("Annulla", "Undo"), onPress: () => removePlan(made.id) } });
   };
 
-  // A record: the heaviest set of an exercise beats every earlier workout.
-  const records = session.entries.filter((e) => {
-    const top = Math.max(0, ...e.sets.filter((x) => x.done).map((x) => x.w));
-    const before = all.filter((s) => s.start < session.start).flatMap((s) => s.entries.filter((x) => x.exId === e.exId).flatMap((x) => x.sets.filter((y) => y.done).map((y) => y.w)));
-    return top > 0 && before.length > 0 && top > Math.max(...before);
-  });
+  const records = recordsOf(session, all);
+  // Without weights the kilos say nothing: the repetitions take their place.
+  const volume = sessionVolume(session);
+  const reps = sessionReps(session);
 
   return (
     <Page footer={done ? <BigButton label={L("Torna alla Home", "Back to Home")} onPress={() => router.replace("/")} /> : undefined}>
       <Stack.Screen options={{ title: clientRow ? clientRow.name : done ? "" : L("Allenamento", "Workout") }} />
       {!client ? (
         <HeaderActions
-          actions={[{ icon: "pencil", label: L("Modifica", "Edit"), onPress: () => router.push(`/history-edit/${session.id}`) }, ...(done ? [] : [{
+          actions={[{ icon: "pencil", label: L("Modifica", "Edit"), onPress: () => go(`/history-edit/${session.id}`) }, ...(done ? [] : [{
             icon: "ellipsis.circle" as const,
             label: L("Altro", "More"),
             menu: [{ label: L("Salva come routine", "Save as a routine"), icon: "plus" as const, onPress: keep }, {
@@ -84,10 +83,12 @@ export default function HistoryScreen() {
       </View>
       <Group className="mt-inset">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-6 p-inset">
-        <View>
-          <Text variant="caption">{L("Volume", "Volume")}</Text>
-          <Figure value={fmtNum(sessionVolume(session))} unit="kg" size={big} />
-        </View>
+        {volume || reps ? (
+          <View>
+            <Text variant="caption">{volume ? L("Volume", "Volume") : L("Ripetizioni", "Reps")}</Text>
+            <Figure value={fmtNum(volume || reps)} unit={volume ? "kg" : undefined} size={big} />
+          </View>
+        ) : null}
         <View>
           <Text variant="caption">{L("Serie", "Sets")}</Text>
           <Figure value={String(sessionSets(session))} size={big} />
@@ -103,7 +104,7 @@ export default function HistoryScreen() {
           <FlameMark size={34} />
           <View className="flex-1">
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }}>{L("Nuovo record", "New record")}</RNText>
-            <Text variant="caption">{[...new Set(records.map((r) => ex.name(r.exId, r.exName)))].join(", ")}</Text>
+            <Text variant="caption">{records.map((r) => ex.name(r.exId, r.exName)).join(", ")}</Text>
           </View>
         </Panel>
       ) : null}
@@ -116,13 +117,13 @@ export default function HistoryScreen() {
             <View className="flex-row flex-wrap gap-x-inset gap-y-inline">
               {e.sets.filter((x) => x.done).map((x, j) => (
                 <View key={j} className="flex-row items-baseline">
-                  {x.m == null || x.w ? (
+                  {x.w ? (
                     <>
                       <Figure value={fmtNum(x.w)} unit="kg" size={22} />
                       <Text className="text-muted-foreground"> × </Text>
                     </>
                   ) : null}
-                  {x.m == null ? <Figure value={String(x.r)} size={22} /> : <Figure value={clock(x.m)[0]} unit={clock(x.m)[1]} size={22} />}
+                  {x.m == null ? <Figure value={String(x.r)} unit={x.w ? undefined : repsUnit(x.r)} size={22} /> : <Figure value={clock(x.m)[0]} unit={clock(x.m)[1]} size={22} />}
                 </View>
               ))}
             </View>

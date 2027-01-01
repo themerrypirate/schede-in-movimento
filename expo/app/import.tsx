@@ -206,7 +206,7 @@ export default function ImportScreen() {
         <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{ask ? sender || L("Allenamenti ricevuti", "Workouts received") : known?.name || L("Cliente senza nome", "Unnamed client")}</RNText>
         <Text>
           {L(some(payload.s.length, "allenamento", "allenamenti"), some(payload.s.length, "workout", "workouts"))}
-          {range ? ` · ${fmtDate(range[0], lang)} – ${fmtDate(range[1], lang)}` : ""}
+          {range ? ` · ${[...new Set(range.map((t) => fmtDate(t, lang)))].join(" – ")}` : ""}
         </Text>
         {ask ? (
           <View className="gap-stack">

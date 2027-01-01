@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { BigButton, Group, Page, Row } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { useL, useLang } from "@/lib/i18n";
-import { dayKey, nextDay, some } from "@/lib/stats";
+import { dayKey, dayTitle, nextDay, some } from "@/lib/stats";
 import { addPlan, myPlans, setSchedule, startSession, useStore } from "@/lib/store";
 import type { Plan, PlanDay } from "@/lib/types";
 
@@ -48,8 +48,8 @@ export default function StartScreen() {
                 {p.days.map((d, i) => (
                   <Row
                     key={d.id}
-                    title={d.name || "—"}
-                    detail={[p.name, L(some(d.items.length, "esercizio", "esercizi"), some(d.items.length, "exercise", "exercises")), next?.id === d.id && p.days.length > 1 ? L("prossimo", "next up") : ""].filter(Boolean).join(" · ")}
+                    title={dayTitle(p, d)}
+                    detail={[p.days.length > 1 ? p.name : "", L(some(d.items.length, "esercizio", "esercizi"), some(d.items.length, "exercise", "exercises")), next?.id === d.id && p.days.length > 1 ? L("prossimo", "next up") : ""].filter(Boolean).join(" · ")}
                     onPress={() => go(p, d)}
                     chevron
                     last={i === p.days.length - 1}

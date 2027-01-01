@@ -13,6 +13,12 @@ export function sessionSets(s: Session): number {
   for (const e of s.entries) for (const x of e.sets) if (x.done) n++;
   return n;
 }
+/** Repetitions done, timed sets aside: what a workout without weights adds up to. */
+export function sessionReps(s: Session): number {
+  let n = 0;
+  for (const e of s.entries) for (const x of e.sets) if (x.done && x.m == null) n += x.r;
+  return n;
+}
 export function sessionMinutes(s: Session): number {
   return Math.max(1, Math.round(((s.end ?? s.start) - s.start) / 60000));
 }
@@ -22,21 +28,21 @@ export function e1rm(w: number, r: number): number {
   return r <= 0 ? 0 : r === 1 ? w : w * (1 + r / 30);
 }
 
-/** One set as short text: "60×8", or "1 min" and "10 kg · 1 min" when it was done for a time. */
+/** One set as short text: "60×8", "12 rip" with no weight, or "1 min" and "10 kg · 1 min" when it was done for a time. */
 export function setText(x: SetLog): string {
-  if (x.m == null) return `${fmtNum(x.w)}×${x.r}`;
+  if (x.m == null) return x.w ? `${fmtNum(x.w)}×${x.r}` : `${x.r} ${repsUnit(x.r)}`;
   return `${x.w ? `${fmtNum(x.w)} kg · ` : ""}${fmtTime(x.m)}`;
 }
 
-/** `minutes` is the longest timed set, 0 when the exercise counts repetitions; `e1rm` is 0 when no max can be estimated. */
-export interface ExercisePoint { date: number; top: number; e1rm: number; volume: number; minutes: number }
+/** `minutes` is the longest timed set, 0 when the exercise counts repetitions; `reps` the most in one set; `e1rm` is 0 when no max can be estimated. */
+export interface ExercisePoint { date: number; top: number; e1rm: number; volume: number; minutes: number; reps: number }
 
 /** One point per workout that included the exercise, oldest first. */
 export function exerciseHistory(sessions: Session[], exId: string): ExercisePoint[] {
   const out: ExercisePoint[] = [];
   for (const s of sessions) {
     if (!s.end) continue;
-    let top = 0, best = 0, volume = 0, minutes = 0, any = false;
+    let top = 0, best = 0, volume = 0, minutes = 0, reps = 0, any = false;
     for (const e of s.entries) {
       if (e.exId !== exId) continue;
       for (const x of e.sets) {
@@ -48,12 +54,33 @@ export function exerciseHistory(sessions: Session[], exId: string): ExercisePoin
           continue;
         }
         best = Math.max(best, e1rm(x.w, x.r));
+        reps = Math.max(reps, x.r);
         volume += x.w * x.r;
       }
     }
-    if (any) out.push({ date: s.start, top, e1rm: Math.round(best * 10) / 10, volume, minutes });
+    if (any) out.push({ date: s.start, top, e1rm: Math.round(best * 10) / 10, volume, minutes, reps });
   }
   return out.sort((a, b) => a.date - b.date);
+}
+
+/** What an exercise is measured by: its kilos; without any, its time or its repetitions. */
+function best(sets: SetLog[]): { kind: "kg" | "time" | "reps"; n: number } | undefined {
+  const done = sets.filter((x) => x.done);
+  const most = (of: (x: SetLog) => number) => done.reduce((a, x) => Math.max(a, of(x)), 0);
+  const kg = most((x) => x.w), time = most((x) => x.m ?? 0), reps = most((x) => (x.m == null ? x.r : 0));
+  return kg ? { kind: "kg", n: kg } : time ? { kind: "time", n: time } : reps ? { kind: "reps", n: reps } : undefined;
+}
+/** The exercises of a workout that beat every earlier one: a heavier set or, when they have always been done without weight, more repetitions or a longer time. */
+export function recordsOf(session: Session, all: Session[]): SessionEntry[] {
+  const earlier = all.filter((s) => s.end && s.start < session.start);
+  const seen = new Set<string>();
+  return session.entries.filter((e) => {
+    if (seen.has(e.exId)) return false;
+    seen.add(e.exId);
+    const now = best(session.entries.filter((x) => x.exId === e.exId).flatMap((x) => x.sets));
+    const before = best(earlier.flatMap((s) => s.entries.filter((x) => x.exId === e.exId).flatMap((x) => x.sets)));
+    return Boolean(now && before && now.kind === before.kind && now.n > before.n);
+  });
 }
 
 /** The latest entry of an exercise that was really done, among those `fits` accepts. */
@@ -124,6 +151,10 @@ export function startOfWeek(t: number): number {
 let comma = false;
 export function setDecimalComma(on: boolean) {
   comma = on;
+}
+/** The unit of a set without weight; `lib/i18n` has just said which language it is. */
+export function repsUnit(n: number): string {
+  return comma ? "rip" : n === 1 ? "rep" : "reps";
 }
 /** A number without thousands marks: for fields, where it is typed. Two decimals, as plates of 1.25 kg need. */
 export function fieldNum(n: number): string {
@@ -236,6 +267,11 @@ export function resolveSlot(slot: Slot | undefined, plans: Plan[]): Planned | un
   const plan = plans.find((p) => p.id === slot.planId);
   const day = plan?.routine ? plan.days[0] : plan?.days.find((d) => d.id === slot.dayId);
   return plan && day ? { kind: plan.routine ? "routine" : "plan", plan, day } : undefined;
+}
+
+/** What to call a day of a plan: a plan with a single day goes by its own name, for "A" says nothing. */
+export function dayTitle(plan: Plan, day: PlanDay): string {
+  return (plan.days.length > 1 ? day.name.trim() : plan.name.trim()) || "—";
 }
 
 export function sameSlot(a: Slot | undefined, b: Slot | undefined): boolean {

@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text as RNText, View } from "react-native";
@@ -11,12 +10,13 @@ import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, SectionTitle, us
 import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { go } from "@/lib/go";
 import { fmtDate, fmtDayShort, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
 import { pendingReportCount, waitingSince } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
-import { DAY, dayKey, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, some, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
+import { DAY, dayKey, dayTitle, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, some, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { addPlan, clearSample, closeRescued, myPlans, rescuedText, setSchedule, startSession, useStore, useUnsaved } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, onFlame, space, useThemeColors } from "@/lib/theme";
@@ -63,14 +63,14 @@ function HomeScreen() {
   const plan = planned?.plan;
   const day = planned?.day;
   const rest = restDay(plans, schedule, now);
-  const openPlan = () => { if (plan && day) router.push(`/plan/${plan.id}${planned?.kind === "plan" ? `?day=${day.id}` : ""}`); };
+  const openPlan = () => { if (plan && day) go(`/plan/${plan.id}${planned?.kind === "plan" ? `?day=${day.id}` : ""}`); };
   // The workout moves to today: left on its day too, it would come up twice.
   const bringForward = () => {
     if (!rest) return;
     setSchedule(rest.key, null);
     setSchedule(dayKey(now), rest.slot);
     startSession(lang, rest.next.plan, rest.next.day, L("Allenamento libero", "Free workout"));
-    router.push("/session");
+    go("/session");
     toast.show({
       message: L("Spostato a oggi nel calendario", "Moved to today in the calendar"),
       action: { label: L("Annulla", "Undo"), onPress: () => { setSchedule(dayKey(now), null); setSchedule(rest.key, rest.slot); } },
@@ -106,7 +106,7 @@ function HomeScreen() {
       <ScreenTitle
         right={
           <View className="flex-row">
-            <IconButton icon="calendar" label={L("Calendario", "Calendar")} onPress={() => router.push("/calendar")} />
+            <IconButton icon="calendar" label={L("Calendario", "Calendar")} onPress={() => go("/calendar")} />
           </View>
         }
       >
@@ -116,13 +116,13 @@ function HomeScreen() {
       {unsaved ? (
         <Panel className="mt-item gap-item">
           <Text>{L("Memoria piena: le ultime modifiche non sono salvate.", "Storage is full: the latest changes aren't saved.")}</Text>
-          <BigButton label={L("Salva backup", "Save backup")} onPress={() => router.push("/backup")} />
+          <BigButton label={L("Salva backup", "Save backup")} onPress={() => go("/backup")} />
         </Panel>
       ) : null}
       {rescued ? (
         <Panel className="mt-item gap-item">
           <Text>{L("I dati salvati erano rovinati e l'app è ripartita vuota. Ne ho tenuto una copia.", "The saved data was damaged, so the app started empty. A copy was kept.")}</Text>
-          <BigButton label={L("Ripristina un backup", "Restore a backup")} onPress={() => router.push("/backup")} />
+          <BigButton label={L("Ripristina un backup", "Restore a backup")} onPress={() => go("/backup")} />
           <BigButton
             tone="quiet"
             label={L("Salva la copia", "Save the copy")}
@@ -143,50 +143,50 @@ function HomeScreen() {
             <LiveTime date={new Date(active.start)} format="timer" size={22} weight="bold" color={c.primary} />
             <Text variant="caption">{L(some(sessionSets(active), "serie fatta", "serie fatte"), some(sessionSets(active), "set done", "sets done"))}</Text>
           </View>
-          <BigButton label={L("Riprendi", "Resume")} onPress={() => router.push("/session")} />
+          <BigButton label={L("Riprendi", "Resume")} onPress={() => go("/session")} />
         </DayCard>
       ) : doneToday ? (
         <DayCard
           done
           title={L("Fatto per oggi", "Done for today")}
           detail={`${doneToday.title || L("Allenamento libero", "Free workout")}\n${sessionMinutes(doneToday)} min · ${sessionSets(doneToday)} ${L("serie", "sets")}${sessionVolume(doneToday) ? ` · ${fmtNum(sessionVolume(doneToday))} kg` : ""}`}
-          onPress={() => router.push(`/history/${doneToday.id}`)}
+          onPress={() => go(`/history/${doneToday.id}`)}
         />
       ) : rest ? (
         <DayCard
           calm
           title={L("Oggi riposo", "Rest day")}
-          detail={`${rest.key === dayKey(startOfDay(now) + DAY * 1.5) ? L("Domani", "Tomorrow") : fmtDayTitle(keyToTime(rest.key), lang)} · ${rest.next.kind === "free" ? L("Allenamento libero", "Free workout") : rest.next.kind === "routine" ? rest.next.plan?.name : rest.next.day?.name}`}
-          onPress={() => router.push(`/calendar?date=${rest.key}`)}
+          detail={`${rest.key === dayKey(startOfDay(now) + DAY * 1.5) ? L("Domani", "Tomorrow") : fmtDayTitle(keyToTime(rest.key), lang)} · ${rest.next.kind === "free" ? L("Allenamento libero", "Free workout") : rest.next.kind === "routine" ? rest.next.plan?.name : rest.next.plan && rest.next.day ? dayTitle(rest.next.plan, rest.next.day) : ""}`}
+          onPress={() => go(`/calendar?date=${rest.key}`)}
         >
           {rest.next.kind === "free" || rest.next.day?.items.length ? <BigButton tone="ember" label={L("Anticipa a oggi", "Do it today")} onPress={bringForward} /> : null}
         </DayCard>
       ) : planned?.kind === "free" ? (
         <DayCard title={L("Allenamento libero", "Free workout")} detail={L("Scegli gli esercizi mentre ti alleni", "Pick the exercises as you go")}>
-          <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); router.push("/session"); }} />
+          <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, undefined, undefined, L("Allenamento libero", "Free workout")); go("/session"); }} />
         </DayCard>
       ) : plan && day ? (
         <DayCard
           calm={day.items.length === 0}
-          title={planned?.kind === "routine" ? plan.name : day.name}
-          detail={day.items.length === 0 ? L("Non ha ancora esercizi", "No exercises yet") : planned?.kind === "routine" ? L(`Routine · ${some(day.items.length, "esercizio", "esercizi")}`, `Routine · ${some(day.items.length, "exercise", "exercises")}`) : L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`)}
+          title={planned?.kind === "routine" ? plan.name : dayTitle(plan, day)}
+          detail={day.items.length === 0 ? L("Non ha ancora esercizi", "No exercises yet") : planned?.kind === "routine" ? L(`Routine · ${some(day.items.length, "esercizio", "esercizi")}`, `Routine · ${some(day.items.length, "exercise", "exercises")}`) : plan.days.length > 1 ? L(`Scheda · ${plan.name}`, `Plan · ${plan.name}`) : L(`Scheda · ${some(day.items.length, "esercizio", "esercizi")}`, `Plan · ${some(day.items.length, "exercise", "exercises")}`)}
           hint={planned?.kind === "routine" ? L("Apre la routine", "Opens the routine") : L("Apre la scheda", "Opens the plan")}
           onPress={openPlan}
         >
           {day.items.length === 0 ? (
             <BigButton tone="ember" label={L("Aggiungi esercizi", "Add exercises")} onPress={openPlan} />
           ) : (
-            <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, plan, day); router.push("/session"); }} />
+            <BigButton label={L("Inizia", "Start")} onPress={() => { startSession(lang, plan, day); go("/session"); }} />
           )}
         </DayCard>
       ) : (
         <DayCard calm title={L("Pronti a partire?", "Ready to begin?")} detail={L("Crea la tua prima scheda", "Create your first plan")}>
-          <BigButton label={L("Crea una scheda", "Create a plan")} onPress={() => router.push(`/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} />
+          <BigButton label={L("Crea una scheda", "Create a plan")} onPress={() => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} />
         </DayCard>
       )}
       {active ? null : (
         <View className="mt-item px-margin">
-          <BigButton tone="quiet" label={L("Altro allenamento", "Another workout")} onPress={() => router.push("/start")} />
+          <BigButton tone="quiet" label={L("Altro allenamento", "Another workout")} onPress={() => go("/start")} />
         </View>
       )}
 
@@ -202,7 +202,7 @@ function HomeScreen() {
               key={i}
               accessibilityRole="button"
               accessibilityLabel={`${fmtDate(t, lang, true)}${done ? `, ${L("allenamento fatto", "workout done")}` : hasRoutine ? `, ${L("allenamento in programma", "workout planned")}` : ""}`}
-              onPress={() => router.push(`/calendar?date=${dayKey(t)}`)}
+              onPress={() => go(`/calendar?date=${dayKey(t)}`)}
               className="min-h-[44px] flex-1 items-center gap-inline active:opacity-60"
             >
               <View
@@ -236,7 +236,7 @@ function HomeScreen() {
             left={<SymbolView {...symbolProps("qrcode")} size={24} tintColor={c.foreground} />}
             title={L("Pass palestra", "Gym pass")}
             detail={pass ? L("Tocca per mostrarlo all'ingresso", "Tap to show it at the entrance") : L("Aggiungi la foto della tessera o del codice", "Add a photo of your card or code")}
-            onPress={() => router.push("/pass")}
+            onPress={() => go("/pass")}
             chevron
             last
           />
@@ -250,7 +250,7 @@ function HomeScreen() {
             <Row
               title={overdue ? L(`Non mandi i tuoi allenamenti da ${some(Math.floor((now - lastMark) / DAY), "giorno", "giorni")}`, `You haven't sent your workouts for ${some(Math.floor((now - lastMark) / DAY), "day", "days")}`) : L("Invia al trainer", "Send to trainer")}
               detail={L(`${some(toSend, "allenamento", "allenamenti")} da inviare`, `${some(toSend, "workout", "workouts")} to send`)}
-              onPress={() => router.push("/send")}
+              onPress={() => go("/send")}
               chevron
               last
             />

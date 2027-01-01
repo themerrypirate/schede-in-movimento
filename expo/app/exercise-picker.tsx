@@ -7,6 +7,7 @@ import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/Exe
 import { glass, melt, Row, strip } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
 import { exerciseName, startOf } from "@/lib/exercises";
+import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { equipLabel, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { newId } from "@/lib/id";
@@ -77,7 +78,7 @@ export default function ExercisePicker() {
           <View className={cn(strip(true, true), "mt-item")}>
           <Row
             title={needle ? L(`Crea «${q.trim()}»`, `Create "${q.trim()}"`) : L("Crea personalizzato", "Create custom")}
-            onPress={() => router.push(`/exercise-new?name=${encodeURIComponent(q.trim())}${muscle ? `&muscle=${muscle}` : ""}`)}
+            onPress={() => go(`/exercise-new?name=${encodeURIComponent(q.trim())}${muscle ? `&muscle=${muscle}` : ""}`)}
             chevron
             last
           />

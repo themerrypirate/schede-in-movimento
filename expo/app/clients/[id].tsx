@@ -2,16 +2,17 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ProgressBlocks } from "@/components/app/ProgressBlocks";
-import { BigButton, Figure, Group, melt, Row, SectionTitle, strip } from "@/components/app/ui";
+import { ProgressBlocks, WorkFigure } from "@/components/app/ProgressBlocks";
+import { BigButton, Group, melt, Row, SectionTitle, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { go } from "@/lib/go";
 import { daysAgo, fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { useOnLeave } from "@/lib/leave";
-import { fmtNum, sessionMinutes, sessionSets, sessionVolume, some } from "@/lib/stats";
+import { sessionMinutes, sessionSets, some } from "@/lib/stats";
 import { undoReport } from "@/lib/share/merge";
 import { addPlan, getState, isBlank, keepBlank, removeClient, setState, updateClient, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
@@ -129,7 +130,7 @@ export default function ClientScreen() {
                       key={p.id}
                       title={p.name || L("Scheda senza nome", "Untitled plan")}
                       detail={L(`${some(p.days.length, "giorno", "giorni")} · ${some(n, "esercizio", "esercizi")} · modificata ${fmtDate(p.updatedAt, lang)}`, `${some(p.days.length, "day", "days")} · ${some(n, "exercise", "exercises")} · edited ${fmtDate(p.updatedAt, lang)}`)}
-                      onPress={() => router.push(`/plan/${p.id}`)}
+                      onPress={() => go(`/plan/${p.id}`)}
                       chevron
                       last={i === plans.length - 1}
                     />
@@ -142,7 +143,7 @@ export default function ClientScreen() {
               </View>
             )}
             <View className="mb-group px-margin">
-              <BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={client.name ? L(`Nuova scheda per ${client.name}`, `New plan for ${client.name}`) : L("Nuova scheda", "New plan")} onPress={() => router.push(`/plan/${addPlan(L("Nuova scheda", "New plan"), false, client.id).id}`)} />
+              <BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={client.name ? L(`Nuova scheda per ${client.name}`, `New plan for ${client.name}`) : L("Nuova scheda", "New plan")} onPress={() => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan"), false, client.id).id}`)} />
             </View>
 
             {client.sessions.length > 0 ? (
@@ -159,8 +160,8 @@ export default function ClientScreen() {
           <Row
             title={item.title || L("Allenamento libero", "Free workout")}
             detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${sessionSets(item)} ${L("serie", "sets")}`}
-            right={<Figure value={fmtNum(sessionVolume(item))} unit="kg" size={22} />}
-            onPress={() => router.push(`/history/${item.id}?client=${client.id}`)}
+            right={<WorkFigure session={item} />}
+            onPress={() => go(`/history/${item.id}?client=${client.id}`)}
             last={index === client.sessions.length - 1}
           />
           </View>
