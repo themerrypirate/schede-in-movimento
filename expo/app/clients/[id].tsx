@@ -159,7 +159,7 @@ export default function ClientScreen() {
           <View className={strip(index === 0, index === client.sessions.length - 1)}>
           <Row
             title={item.title || L("Allenamento libero", "Free workout")}
-            detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${sessionSets(item)} ${L("serie", "sets")}`}
+            detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${some(sessionSets(item), L("serie", "set"), L("serie", "sets"))}`}
             right={<WorkFigure session={item} />}
             onPress={() => go(`/history/${item.id}?client=${client.id}`)}
             last={index === client.sessions.length - 1}

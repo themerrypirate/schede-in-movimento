@@ -181,7 +181,7 @@ function ProgressScreen() {
         <View className={cn("mx-margin border-x", glassFill, index === done.length - 1 && "overflow-hidden rounded-b-card border-b")}>
         <Row
           title={item.title || L("Allenamento libero", "Free workout")}
-          detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${sessionSets(item)} ${L("serie", "sets")}`}
+          detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${some(sessionSets(item), L("serie", "set"), L("serie", "sets"))}`}
           right={<WorkFigure session={item} />}
           onPress={() => go(`/history/${item.id}`)}
           last={index === done.length - 1}

@@ -149,7 +149,7 @@ function HomeScreen() {
         <DayCard
           done
           title={L("Fatto per oggi", "Done for today")}
-          detail={`${doneToday.title || L("Allenamento libero", "Free workout")}\n${sessionMinutes(doneToday)} min · ${sessionSets(doneToday)} ${L("serie", "sets")}${sessionVolume(doneToday) ? ` · ${fmtNum(sessionVolume(doneToday))} kg` : ""}`}
+          detail={`${doneToday.title || L("Allenamento libero", "Free workout")}\n${sessionMinutes(doneToday)} min · ${some(sessionSets(doneToday), L("serie", "set"), L("serie", "sets"))}${sessionVolume(doneToday) ? ` · ${fmtNum(sessionVolume(doneToday))} kg` : ""}`}
           onPress={() => go(`/history/${doneToday.id}`)}
         />
       ) : rest ? (

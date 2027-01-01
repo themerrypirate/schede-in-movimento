@@ -127,7 +127,7 @@ export default function SessionScreen() {
             </RNText>
             <View className="mb-item flex-row items-baseline gap-inset">
               <LiveTime date={new Date(active.start)} format="timer" size={22} weight="bold" color={c.primary} />
-              <Text variant="caption">{sessionSets(active)} {L("serie", "sets")}{sessionVolume(active) ? ` · ${fmtNum(sessionVolume(active))} kg` : ""}</Text>
+              <Text variant="caption">{some(sessionSets(active), L("serie", "set"), L("serie", "sets"))}{sessionVolume(active) ? ` · ${fmtNum(sessionVolume(active))} kg` : ""}</Text>
             </View>
             </View>
             <Panel className="py-stack">
