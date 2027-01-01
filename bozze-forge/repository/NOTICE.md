@@ -7,10 +7,6 @@ This program is free software: you can redistribute it and/or modify it under th
 
 This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
-## Additional permission for Google libraries
-
-Additional permission under GNU GPL version 3 section 7: if you modify this program, or any covered work, by linking or combining it with Google Play services, Firebase or Google Play Install Referrer libraries (or modified versions of those libraries), containing parts covered by the terms of the Android Software Development Kit License, the licensors of this program grant you additional permission to convey the resulting work.
-
 ## Not covered by the license
 
 - **The name Forge and its icon.** All rights reserved. No right to use them is granted, as section 7(e) of the GNU GPL version 3 allows. If you publish a modified version, give it another name and another icon, and remove the pictures that show them.
