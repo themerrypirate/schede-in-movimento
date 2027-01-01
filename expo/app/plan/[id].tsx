@@ -84,10 +84,8 @@ export default function PlanScreen() {
 
   const share = async () => {
     const r = await sharePlan(plan, L);
-    if (r.outcome === "no-address") {
-      toast.show({ message: L("Imposta prima l'indirizzo dei link", "Set the link address first") });
-      router.push("/settings");
-    } else if (r.outcome === "copied") toast.show({ message: L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") });
+    if (r.outcome === "copied") toast.show({ message: L("Link copiato: incollalo nella chat", "Link copied: paste it in the chat") });
+    else if (r.outcome === "saved") toast.show({ message: L("File scaricato: mandalo in chat", "File downloaded: send it in the chat") });
     else if (r.outcome === "unavailable") toast.show({ message: L("Condivisione non disponibile in questa versione", "Sharing isn't available in this version") });
   };
   // Every change is already kept: this says so and leaves. Workouts start from Home.
@@ -158,7 +156,7 @@ export default function PlanScreen() {
                 className="mb-item rounded-control bg-input px-4"
                 style={{ fontFamily: display.bold, fontSize: 28, color: c.foreground, minHeight: 56, paddingVertical: 0 }}
               />
-              {plan.from ? <Text variant="caption" className="mb-stack">{L(`Dal trainer ${plan.from.name || "—"}`, `From trainer ${plan.from.name || "—"}`)}</Text> : null}
+              {plan.from ? <Text variant="caption" className="mb-stack">{plan.from.name ? L(`Dal trainer ${plan.from.name}`, `From trainer ${plan.from.name}`) : L("Ricevuta con un link", "Received from a link")}</Text> : null}
               <Text variant="caption" className="mb-inline">{L("Note", "Notes")}</Text>
               <Input value={plan.note ?? ""} onChangeText={(note) => updatePlan(plan.id, (p) => ({ ...p, note }))} accessibilityLabel={routine ? L("Note della routine", "Routine notes") : L("Note della scheda", "Plan notes")} placeholder={L("Facoltative", "Optional")} multiline />
             </View>

@@ -244,14 +244,16 @@ export function sameSlot(a: Slot | undefined, b: Slot | undefined): boolean {
 
 /**
  * What today holds: the workout put on today in the calendar (a routine, a day of a plan or a free workout);
- * otherwise the next day of the plan used last. Nothing when there is neither.
+ * otherwise the next day of the plan used last, or of one received since then. Nothing when there is neither.
  */
 export function plannedFor(plans: Plan[], schedule: Record<string, Slot>, sessions: Session[], now: number): Planned | undefined {
   const set = resolveSlot(schedule[dayKey(now)], plans);
   if (set) return set;
   const programs = plans.filter((p) => !p.routine);
-  const lastId = sessions.find((s) => s.planId && programs.some((p) => p.id === s.planId))?.planId;
-  const plan = programs.find((p) => p.id === lastId) ?? programs[0];
+  const last = sessions.find((s) => s.planId && programs.some((p) => p.id === s.planId));
+  // The trainer's new plan is the one to start now, not the one it follows.
+  const arrived = programs.filter((p) => p.receivedAt && p.receivedAt > (last?.start ?? 0)).sort((a, b) => (b.receivedAt ?? 0) - (a.receivedAt ?? 0))[0];
+  const plan = arrived ?? programs.find((p) => p.id === last?.planId) ?? programs[0];
   const day = plan ? nextDay(plan, sessions) : undefined;
   return plan && day ? { kind: "plan", plan, day } : undefined;
 }

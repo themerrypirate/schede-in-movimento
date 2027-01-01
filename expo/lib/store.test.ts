@@ -6,9 +6,8 @@ mock.module("@react-native-async-storage/async-storage", () => ({
   default: { getItem: async (k: string) => kv.get(k) ?? null, setItem: async (k: string, v: string) => void kv.set(k, v), getAllKeys: async () => [...kv.keys()], multiRemove: async () => {} },
 }));
 mock.module("./photos", () => ({ sweepPhotos: async () => {} }));
-mock.module("./config", () => ({ DEFAULT_SHARE_BASE_URL: "" }));
 
-const { addEntryToSession, finishActive, getState, restoreBackup, saveAsRoutine, setState, startSession, updateActive } = await import("./store");
+const { addEntryToSession, finishActive, getState, restoreBackup, saveAsRoutine, setState, startSession, updateActive, updateCustomExercise, withoutSample } = await import("./store");
 import type { Plan, PlanDay, PlanItem, Session, SetLog } from "./types";
 
 const empty = getState();
@@ -92,4 +91,27 @@ test("a restored backup keeps the person's id, so their trainer's app still know
   expect(empty.settings.userId).not.toBe("u-old");
   expect(await restoreBackup(saved)).not.toBeNull();
   expect(getState().settings.userId).toBe("u-old");
+});
+
+test("the examples go with their days on the calendar, and nothing else does", () => {
+  const mine = planOf([bench()]);
+  const s = withoutSample({ ...empty, hasSample: true, plans: [{ ...mine, id: "ex", sample: true }, mine], schedule: { "2027-01-02": { planId: "ex" }, "2027-01-03": { planId: "p", dayId: "d" }, "2027-01-04": {} } });
+  expect(s.plans.map((p) => p.id)).toEqual(["p"]);
+  expect(Object.keys(s.schedule)).toEqual(["2027-01-03", "2027-01-04"]);
+});
+
+test("an exercise renamed by the trainer makes the plans that hold it newer, its starting numbers do not", () => {
+  const plan = planOf([bench({ exId: "c1" })]);
+  const ex = { id: "c1", name: "Tirate", muscle: "back" as const, equip: "band" as const, custom: true };
+  setState((s) => ({ ...s, customExercises: [ex], plans: [plan, { ...plan, id: "got", from: { id: "t", name: "" } }] }));
+  updateCustomExercise("c1", { ...ex, sets: 4 });
+  expect(getState().plans.map((p) => p.updatedAt)).toEqual([1, 1]);
+  updateCustomExercise("c1", { ...ex, name: "Tirate al petto" });
+  expect(getState().plans[0].updatedAt).toBeGreaterThan(1);
+  expect(getState().plans[1].updatedAt).toBe(1);
+});
+
+test("an address typed in Options by an older version does not come back with a backup", async () => {
+  await restoreBackup({ ...empty, settings: { ...empty.settings, baseUrl: "htp://wrong" } as never });
+  expect("baseUrl" in getState().settings).toBe(false);
 });

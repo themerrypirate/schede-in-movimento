@@ -49,8 +49,8 @@ export function openInApp(url: string): void {
   window.location.href = url;
 }
 
-/** Where this browser version is served from, used for links until an address is set. */
-export function currentSiteBase(): string | null {
+/** Where this browser version is served from, which its links start with. */
+export function currentSiteBase(): string {
   const base = (process.env.EXPO_BASE_URL ?? "").replace(/\/$/, "");
   return `${window.location.origin}${base}/`;
 }

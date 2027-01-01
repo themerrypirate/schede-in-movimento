@@ -14,6 +14,6 @@ export function isIphoneBrowser(): boolean {
 }
 export function openInApp(_url: string): void {}
 /** A phone has no address of its own: links use the published browser version, which opens on any phone. */
-export function currentSiteBase(): string | null {
+export function currentSiteBase(): string {
   return PUBLISHED_SITE;
 }

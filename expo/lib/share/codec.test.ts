@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import type { AppState, Plan, Session } from "../types";
 import { buildLink, decodePayload, encodePayload, extractCode } from "./codec";
-import { buildReport, importPlan, likelyClient, linkedClient, mergeReport, undoReport, planImportStatus, planToPayload } from "./merge";
+import { buildReport, changedHere, importPlan, likelyClient, linkedClient, mergeReport, undoReport, planImportStatus, planToPayload } from "./merge";
 
 const base = (userId: string, name: string): AppState => ({
   v: 1, plans: [], sessions: [], active: null, restUntil: null, measures: [], customExercises: [], clients: [], schedule: {}, hasSample: false,
-  settings: { lang: "it", restOn: true, restSec: 90, name, userId, baseUrl: "", remindOn: false, remindDays: 7, lastSentAt: 0, allMeasures: false, ptOn: false },
+  settings: { lang: "it", restOn: true, restSec: 90, name, userId, remindOn: false, remindDays: 7, lastSentAt: 0, allMeasures: false, ptOn: false },
 });
 
 const plan: Plan = {
@@ -55,6 +55,49 @@ describe("share links", () => {
     expect(client.plans[0].id).toBe(localId);
     expect(planImportStatus(client, payload)).toBe("same");
     expect(planImportStatus(client, planToPayload(plan, trainer))).toBe("older");
+  });
+
+  test("the person's own changes do not hide the trainer's new version, whatever their clocks say", () => {
+    const trainer = base("t1", "Luca");
+    const got = importPlan(base("c1", "Merry"), planToPayload(plan, trainer), 7000);
+    expect(got.plans[0].receivedAt).toBe(7000);
+    const touched = { ...got, plans: got.plans.map((p) => ({ ...p, updatedAt: 9000 })) };
+    expect(planImportStatus(touched, planToPayload(plan, trainer))).toBe("older");
+    const newer = planToPayload({ ...plan, updatedAt: 2000 }, trainer);
+    expect(planImportStatus(touched, newer)).toBe("update");
+    expect(changedHere(touched, newer)).toBe(true);
+    expect(changedHere(got, newer)).toBe(false);
+    // An update is not a new plan: Home keeps following the calendar of use.
+    expect(importPlan(touched, newer, 8000).plans[0]).toMatchObject({ updatedAt: 2000, received: 2000, receivedAt: 7000 });
+  });
+
+  test("an exercise the trainer corrected is corrected here too, and an older link changes nothing back", () => {
+    const ex = (name: string) => ({ id: "cx1", name, muscle: "back" as const, equip: "band" as const, custom: true });
+    const first = planToPayload(plan, { ...base("t1", "Luca"), customExercises: [ex("Tirate")] });
+    const second = planToPayload({ ...plan, updatedAt: 2000 }, { ...base("t1", "Luca"), customExercises: [ex("Tirate al petto")] });
+    let client = importPlan(base("c1", "Merry"), first);
+    client = { ...client, customExercises: client.customExercises.map((e) => ({ ...e, sets: 5 })) };
+    client = importPlan(client, second);
+    expect(client.customExercises).toHaveLength(1);
+    expect(client.customExercises[0]).toMatchObject({ name: "Tirate al petto", sets: 5 });
+    expect(importPlan(client, first).customExercises[0].name).toBe("Tirate al petto");
+  });
+
+  test("a file that says how to open it is still read", () => {
+    const code = encodePayload(planToPayload(plan, base("t1", "Luca")));
+    expect(extractCode(`Questa è una scheda.\n\n${buildLink("https://x.github.io/app/", code)}\n`)).toBe(code);
+  });
+
+  test("workouts filed under the wrong client move when the link is given to another, and come back with the undo", () => {
+    const row = (id: string, name: string) => ({ id, name, sessions: [], lastReceived: 0, local: true });
+    const trainer = { ...base("t1", "Luca"), clients: [row("a", "Anna"), row("m", "Mario")] };
+    const report = buildReport({ ...base("c1", ""), sessions: [workout("s1", 5000)] }, 0, 6000);
+    const wrong = mergeReport(trainer, report, "a").state;
+    const right = mergeReport(wrong, report, "m").state;
+    expect(right.clients.map((c) => [c.name, c.sessions.length, c.senderId])).toEqual([["Anna", 0, undefined], ["Mario", 1, "c1"]]);
+    expect(undoReport(right, "a")).toEqual(right);
+    expect(undoReport(right, "m").clients.map((c) => [c.name, c.sessions.length, c.senderId])).toEqual([["Anna", 1, "c1"], ["Mario", 0, undefined]]);
+    expect(mergeReport(wrong, report, null, "Zoe").state.clients.map((c) => c.sessions.length)).toEqual([0, 0, 1]);
   });
 
   test("the report holds only workouts finished after the last send, done sets only", () => {

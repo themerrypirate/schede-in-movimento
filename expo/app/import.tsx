@@ -12,11 +12,11 @@ import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { useOnLeave } from "@/lib/leave";
 import { buildLink, decodePayload, extractCode, type Payload } from "@/lib/share/codec";
 import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@/lib/share/incoming";
-import { importPlan, likelyClient, linkedClient, mergeReport, planImportStatus, reportStatus } from "@/lib/share/merge";
+import { changedHere, importPlan, likelyClient, linkedClient, mergeReport, ownCopy, planImportStatus, reportStatus } from "@/lib/share/merge";
 import { dropPending, readPending } from "@/lib/share/pending";
 import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
 import { some } from "@/lib/stats";
-import { commit, getState, useStore } from "@/lib/store";
+import { commit, getState, restorePlan, useStore, withoutSample } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, useThemeColors } from "@/lib/theme";
 
@@ -127,7 +127,7 @@ export default function ImportScreen() {
       <BigButton
         tone={aside ? "primary" : "quiet"}
         label={L("Copia per l'app", "Copy for the app")}
-        onPress={async () => setCopied(await copyText(buildLink(currentSiteBase() ?? "", code ?? "")))}
+        onPress={async () => setCopied(await copyText(buildLink(currentSiteBase(), code ?? "")))}
       />
       {copied == null ? null : (
         <Text variant="caption" accessibilityLiveRegion="polite">
@@ -146,17 +146,17 @@ export default function ImportScreen() {
       <Page>
         <View className="gap-item px-margin">
           <Text variant="caption">{payload.tr.n ? L(`Scheda da ${payload.tr.n}`, `Plan from ${payload.tr.n}`) : L("Scheda condivisa", "Shared plan")}</Text>
-          <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{payload.p.n}</RNText>
+          <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{payload.p.n.trim() || L("Scheda senza nome", "Untitled plan")}</RNText>
           <Text>{L(`${some(payload.p.d.length, "giorno", "giorni")} · ${some(n, "esercizio", "esercizi")}`, `${some(payload.p.d.length, "day", "days")} · ${some(n, "exercise", "exercises")}`)}</Text>
           {payload.p.no ? <Text variant="caption">{payload.p.no}</Text> : null}
           <Text variant="caption">
             {status === "new"
               ? L("Verrà aggiunta alle tue schede.", "It will be added to your plans.")
               : status === "update"
-                ? L("Hai già questa scheda: verrà sostituita con la versione aggiornata, senza duplicarla. I tuoi allenamenti restano.", "You already have this plan: it will be replaced by the updated version, not duplicated. Your workouts stay.")
+                ? `${L("Hai già questa scheda: verrà sostituita con la versione aggiornata, senza duplicarla. I tuoi allenamenti restano.", "You already have this plan: it will be replaced by the updated version, not duplicated. Your workouts stay.")}${changedHere({ plans }, payload) ? ` ${L("Le modifiche che hai fatto tu alla scheda si perdono.", "The changes you made to the plan yourself will be lost.")}` : ""}`
                 : status === "same"
                   ? L("Hai già questa versione della scheda.", "You already have this version of the plan.")
-                  : L("Attenzione: qui hai una versione più recente di questa scheda. Se salvi, torna quella del link.", "Careful: you have a newer version of this plan here. Saving goes back to the one in the link.")}
+                  : L("Attenzione: qui hai una versione più recente di questa scheda, o modificata da te. Se salvi, torna quella del link.", "Careful: the plan you have here is newer, or you changed it. Saving goes back to the one in the link.")}
           </Text>
           {openApp}
           {toApp}
@@ -164,7 +164,10 @@ export default function ImportScreen() {
             tone={aside ? "quiet" : "primary"}
             label={aside ? L("Salva qui nel browser", "Save here in the browser") : payload.p.r ? L("Salva tra le mie routine", "Save to my routines") : L("Salva tra le mie schede", "Save to my plans")}
             onPress={async () => {
-              if (status !== "same" && !(await commit((s) => importPlan(s, payload)))) return full();
+              const before = ownCopy(getState(), payload.p.sid);
+              // With a trainer's plan the examples have done their job: left there, Home would go on proposing theirs.
+              const first = status === "new" && payload.tr.id !== getState().settings.userId;
+              if (status !== "same" && !(await commit((s) => importPlan(first ? withoutSample(s) : s, payload)))) return full();
               toast.show({
                 message:
                   status === "same"
@@ -172,6 +175,8 @@ export default function ImportScreen() {
                     : status !== "new"
                       ? L("Scheda aggiornata", "Plan updated")
                       : payload.p.r ? L("Salvata tra le tue routine", "Saved to your routines") : L("Salvata tra le tue schede", "Saved to your plans"),
+                // The copy it took the place of, with the changes made to it.
+                ...(before && status !== "same" ? { action: { label: L("Annulla", "Undo"), onPress: () => restorePlan(before) } } : {}),
               });
               // To the list, where it is now: inside the plan, its own "Save" looked like one more step to do.
               router.dismissTo({ pathname: "/routine", params: { part: payload.p.r ? "routines" : "plans", at: String(Date.now()) } });
@@ -223,12 +228,15 @@ export default function ImportScreen() {
                 ? L("Verranno aggiunti allo storico di questo cliente.", "They will be added to this client's history.")
                 : L("Nuovo cliente: verrà aggiunto all'elenco.", "New client: they will be added to your list.")
               : corrected > 0
-                ? L(`${fresh} nuovi, ${corrected} corretti (sostituiscono i precedenti).`, `${fresh} new, ${corrected} corrected (they replace the earlier ones).`)
+                ? L(`${some(fresh, "nuovo", "nuovi")}, ${some(corrected, "corretto", "corretti")} (${corrected === 1 ? "sostituisce il precedente" : "sostituiscono i precedenti"}).`, `${fresh} new, ${corrected} corrected (they replace the earlier ones).`)
               : fresh === 0
                 ? L("Li hai già tutti: non verrà aggiunto nessun doppione.", "You already have all of them: no duplicate will be added.")
-                : L(`${fresh} nuovi, ${payload.s.length - fresh} già presenti (non vengono duplicati).`, `${fresh} new, ${payload.s.length - fresh} already there (not duplicated).`)}
+                : L(`${some(fresh, "nuovo", "nuovi")}, ${some(payload.s.length - fresh, "già presente (non viene duplicato)", "già presenti (non vengono duplicati)")}.`, `${fresh} new, ${payload.s.length - fresh} already there (not duplicated).`)}
           </Text>
         )}
+        {linked && pick !== undefined && pick !== linked.id && linked.sessions.some((x) => payload.s.some((y) => y.id === x.id)) ? (
+          <Text variant="caption">{linked.name ? L(`Verranno tolti da ${linked.name}.`, `They will be taken off ${linked.name}.`) : L("Verranno tolti dal cliente di prima.", "They will be taken off the client they were under.")}</Text>
+        ) : null}
         {openApp}
         {toApp}
         <BigButton
