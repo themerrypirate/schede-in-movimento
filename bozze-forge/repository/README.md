@@ -11,7 +11,7 @@
 
 ## Train and progress
 
-<img src="docs/train.webp" width="100%" alt="A running workout in the dark look, and the muscle map in the light one">
+<img src="docs/train.webp" width="100%" alt="Exercises for the chest, picked on the body, and the balance between muscles">
 
 - **Plan it.** Multi-day plans, single workouts you reuse, and circuits, all on a calendar.
 - **Do it.** Tick off sets, see what you lifted last time, and rest on a timer.
