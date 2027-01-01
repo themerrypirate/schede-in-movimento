@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { EQUIP_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import type { Equip, Exercise, ExerciseKind, MuscleId } from "@/lib/types";
-import { exerciseName } from "@/lib/exercises";
+import { searchExercises } from "@/lib/find-exercise";
 import { space } from "@/lib/theme";
 
 import { BodyMap } from "./BodyMap";
@@ -16,21 +16,16 @@ const NONE: Record<MuscleId, number> = { chest: 0, back: 0, shoulders: 0, biceps
 export type Tool = Equip | ExerciseKind;
 const TOOLS: Tool[] = ["barbell", "dumbbell", "machine", "cable", "body", "kettlebell", "band", "other", "cardio", "stretch"];
 
-const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-
 function hasTool(e: Exercise, tool: Tool): boolean {
   if (tool === "cardio" || tool === "stretch") return e.kind === tool;
   return !e.kind && (e.equip === tool || !!e.tools?.includes(tool));
 }
 
-/** Every typed word must be in the name, in any order; exercises that train the muscle first come before those that only help it. */
+/** What is typed, then the muscle and the tool; exercises that train the muscle first come before those that only help it. */
 export function filterExercises(all: Exercise[], q: string, muscle: MuscleId | null, tool: Tool | null, lang: "it" | "en") {
-  const words = plain(q).split(/\s+/).filter(Boolean);
-  const found = all.filter((e) => {
+  const found = searchExercises(all, q, lang).filter((e) => {
     if (muscle && e.muscle !== muscle && !e.second?.includes(muscle)) return false;
-    if (tool && !hasTool(e, tool)) return false;
-    const name = words.length ? plain(exerciseName(e, lang)) : "";
-    return words.every((w) => name.includes(w));
+    return !tool || hasTool(e, tool);
   });
   return muscle ? [...found.filter((e) => e.muscle === muscle), ...found.filter((e) => e.muscle !== muscle)] : found;
 }

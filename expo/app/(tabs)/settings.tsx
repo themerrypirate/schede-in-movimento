@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
 
 import { onTabGround } from "@/components/app/Backdrop";
@@ -8,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { playChime, readyChime } from "@/lib/chime";
+import { go } from "@/lib/go";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { askNotificationPermission } from "@/lib/os/notifications";
@@ -99,8 +99,8 @@ function SettingsScreen() {
 
       <SectionTitle className="mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
       <Group className="mb-item">
-        <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${some(toSend, "allenamento", "allenamenti")} dall'ultimo invio`, `${some(toSend, "workout", "workouts")} since the last send`) : L("Niente di nuovo; puoi rimandare quelli già inviati", "Nothing new; you can resend earlier ones")} onPress={() => router.push("/send")} chevron />
-        <Row title={L("Importa da link o file", "Import from a link or file")} onPress={() => router.push("/import")} chevron last />
+        <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${some(toSend, "allenamento", "allenamenti")} da inviare`, `${some(toSend, "workout", "workouts")} to send`) : !s.lastSentAt ? L("Gli allenamenti fatti qui, con un link", "The workouts done here, in a link") : L("Niente di nuovo; puoi rimandare quelli già inviati", "Nothing new; you can resend earlier ones")} onPress={() => go("/send")} chevron />
+        <Row title={L("Importa da link o file", "Import from a link or file")} onPress={() => go("/import")} chevron last />
       </Group>
       <Panel className="mb-group gap-item">
         <Toggle
@@ -136,13 +136,13 @@ function SettingsScreen() {
         <Row
           title="Backup"
           detail={s.lastBackupAt ? L(`Ultimo: ${fmtDate(s.lastBackupAt, lang)}`, `Last: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva tutto in un file, o ripristina da un file", "Save everything to a file, or restore from one")}
-          onPress={() => router.push("/backup")}
+          onPress={() => go("/backup")}
           chevron
         />
         <Row
           title={L("Importa da un'altra app", "Import from another app")}
           detail={L("Hevy, Strong, FitNotes e altre", "Hevy, Strong, FitNotes and others")}
-          onPress={() => router.push("/other-app")}
+          onPress={() => go("/other-app")}
           chevron
           last
         />

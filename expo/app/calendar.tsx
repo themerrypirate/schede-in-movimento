@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
 import { ScrollView, Text as RNText, View } from "react-native";
@@ -10,9 +10,10 @@ import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { type DayMark, MonthGrid } from "@/components/ui/MonthGrid";
 import { useToast } from "@/components/ui/Toast";
+import { go } from "@/lib/go";
 import { fmtDate, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { dayKey, keyToTime, resolveSlot, sameSlot, sessionMinutes, some } from "@/lib/stats";
+import { dayKey, dayTitle, keyToTime, resolveSlot, sameSlot, sessionMinutes, some } from "@/lib/stats";
 import { addPlan, myPlans, setSchedule, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, onFlame, space, useThemeColors } from "@/lib/theme";
@@ -44,7 +45,7 @@ export default function CalendarScreen() {
   const slotName = (slot: Slot | null | undefined): string | null => {
     const r = resolveSlot(slot ?? undefined, plans);
     if (!r) return null;
-    return r.kind === "free" ? L("Allenamento libero", "Free workout") : r.kind === "routine" ? r.plan?.name ?? "" : `${r.plan?.name} · ${r.day?.name}`;
+    return r.kind === "free" ? L("Allenamento libero", "Free workout") : r.kind === "routine" ? r.plan?.name ?? "" : r.plan && r.plan.days.length > 1 ? `${r.plan.name} · ${r.day?.name}` : r.plan?.name ?? "";
   };
 
   const marks = useMemo(() => {
@@ -140,7 +141,7 @@ export default function CalendarScreen() {
           <SectionTitle className="mb-stack mt-inset">{L("Fatto", "Done")}</SectionTitle>
           <Group>
             {done.map((s, i) => (
-              <Row key={s.id} title={s.title || L("Allenamento libero", "Free workout")} detail={`${sessionMinutes(s)} min`} onPress={() => router.push(`/history/${s.id}`)} chevron last={i === done.length - 1} />
+              <Row key={s.id} title={s.title || L("Allenamento libero", "Free workout")} detail={`${sessionMinutes(s)} min`} onPress={() => go(`/history/${s.id}`)} chevron last={i === done.length - 1} />
             ))}
           </Group>
         </>
@@ -166,7 +167,7 @@ export default function CalendarScreen() {
           {kind === "routine" ? (
             routines.length === 0 ? (
               <Group>
-                <Row title={L("Nuova routine", "New routine")} detail={L("Non hai ancora routine: creane una", "You have no routines yet: create one")} onPress={() => router.push(`/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} chevron last />
+                <Row title={L("Nuova routine", "New routine")} detail={L("Non hai ancora routine: creane una", "You have no routines yet: create one")} onPress={() => go(() => `/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} chevron last />
               </Group>
             ) : (
               <Group>{routines.map((p, i) => choice(p.id, p.name || L("Routine senza nome", "Untitled routine"), count(p.days[0]?.items.length ?? 0), { planId: p.id }, i === routines.length - 1))}</Group>
@@ -174,12 +175,12 @@ export default function CalendarScreen() {
           ) : kind === "plan" ? (
             programs.length === 0 ? (
               <Group>
-                <Row title={L("Nuova scheda", "New plan")} detail={L("Non hai ancora schede: creane una", "You have no plans yet: create one")} onPress={() => router.push(`/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} chevron last />
+                <Row title={L("Nuova scheda", "New plan")} detail={L("Non hai ancora schede: creane una", "You have no plans yet: create one")} onPress={() => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} chevron last />
               </Group>
             ) : (
               programs.map((p) => (
                 <Group key={p.id} className="mb-item">
-                  {p.days.map((d, i) => choice(d.id, d.name || "—", `${p.name} · ${count(d.items.length)}`, { planId: p.id, dayId: d.id }, i === p.days.length - 1))}
+                  {p.days.map((d, i) => choice(d.id, dayTitle(p, d), p.days.length > 1 ? `${p.name} · ${count(d.items.length)}` : count(d.items.length), { planId: p.id, dayId: d.id }, i === p.days.length - 1))}
                 </Group>
               ))
             )

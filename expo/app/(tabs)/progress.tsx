@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 
@@ -6,9 +5,10 @@ import { onTabGround } from "@/components/app/Backdrop";
 import { BodyMap } from "@/components/app/BodyMap";
 import { LineChart } from "@/components/app/LineChart";
 import { PhotoThumb } from "@/components/app/Photos";
-import { Maxes, ProgressBlocks } from "@/components/app/ProgressBlocks";
+import { Maxes, ProgressBlocks, WorkFigure } from "@/components/app/ProgressBlocks";
 import { RadarChart } from "@/components/app/RadarChart";
 import { Totals } from "@/components/app/Totals";
+import { go } from "@/lib/go";
 import { cn } from "@/lib/utils";
 import { BigButton, Disclosure, Figure, glassFill, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { SegmentedControl } from "@/components/native";
@@ -17,7 +17,7 @@ import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
 import { fmtDate, GROUP_NAMES, MEASURE_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { DAY, fmtDelta, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, sessionVolume, some } from "@/lib/stats";
+import { DAY, fmtDelta, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, some } from "@/lib/stats";
 import { useStore } from "@/lib/store";
 import { MEASURE_KEYS, type MuscleId } from "@/lib/types";
 
@@ -144,7 +144,7 @@ function ProgressScreen() {
                 </Text>
               ) : null}
               <View className="mt-inset">
-                <BigButton tone="quiet" label={weights.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi il peso", "Add your weight")} onPress={() => router.push("/measures")} />
+                <BigButton tone="quiet" label={weights.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi il peso", "Add your weight")} onPress={() => go("/measures")} />
               </View>
             </View>
           </Disclosure>
@@ -155,7 +155,7 @@ function ProgressScreen() {
                 <View className="mb-inset flex-row gap-stack">
                   {photos.slice(0, 3).map((p) => (
                     <View key={p.id} className="flex-1">
-                      <PhotoThumb photo={p} lang={lang} onPress={() => router.push(`/photo/${p.id}`)} />
+                      <PhotoThumb photo={p} lang={lang} onPress={() => go(`/photo/${p.id}`)} />
                     </View>
                   ))}
                   {photos.length < 3 ? Array.from({ length: 3 - photos.length }, (_, i) => <View key={i} className="flex-1" />) : null}
@@ -163,7 +163,7 @@ function ProgressScreen() {
               ) : (
                 <Text variant="caption" className="mb-inset">{L("Una foto ogni tanto mostra i cambiamenti che la bilancia non dice. Restano su questo dispositivo.", "A photo now and then shows the changes the scale doesn't. They stay on this device.")}</Text>
               )}
-              <BigButton tone="quiet" label={photos.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi una foto", "Add a photo")} onPress={() => router.push("/photos")} />
+              <BigButton tone="quiet" label={photos.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi una foto", "Add a photo")} onPress={() => go("/photos")} />
             </View>
           </Disclosure>
 
@@ -181,9 +181,9 @@ function ProgressScreen() {
         <View className={cn("mx-margin border-x", glassFill, index === done.length - 1 && "overflow-hidden rounded-b-card border-b")}>
         <Row
           title={item.title || L("Allenamento libero", "Free workout")}
-          detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${sessionSets(item)} ${L("serie", "sets")}`}
-          right={<Figure value={fmtNum(sessionVolume(item))} unit="kg" size={22} />}
-          onPress={() => router.push(`/history/${item.id}`)}
+          detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${some(sessionSets(item), L("serie", "set"), L("serie", "sets"))}`}
+          right={<WorkFigure session={item} />}
+          onPress={() => go(`/history/${item.id}`)}
           last={index === done.length - 1}
         />
         </View>

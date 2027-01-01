@@ -170,8 +170,8 @@ export function Page({ children, footer }: { children: ReactNode; footer?: React
         {children}
       </ScrollView>
       {footer ? (
-        <View className="px-margin pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
-          <View style={readable}>{footer}</View>
+        <View className="pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
+          <View style={readable} className="px-margin">{footer}</View>
         </View>
       ) : null}
     </KeyboardAvoidingView>

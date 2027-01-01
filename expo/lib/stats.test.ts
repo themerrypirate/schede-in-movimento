@@ -1,9 +1,9 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import { showTarget } from "./set-targets";
-import { dayKey, e1rm, fieldNum, fmtDelta, fmtNum, groupShares, muscleLoad, nextPlannedDay, parseNum, plannedFor, restDay, setDecimalComma, some, startOfDay, topExercises, trainedDays, weeklyVolume } from "./stats";
+import { dayKey, dayTitle, e1rm, exerciseHistory, fieldNum, fmtDelta, fmtNum, groupShares, muscleLoad, nextPlannedDay, parseNum, plannedFor, recordsOf, restDay, sessionReps, setDecimalComma, setText, some, startOfDay, topExercises, trainedDays, weeklyVolume } from "./stats";
 import type { Plan } from "./types";
-import type { Session } from "./types";
+import type { Session, SetLog } from "./types";
 
 const zero = { chest: 0, back: 0, shoulders: 0, biceps: 0, triceps: 0, forearms: 0, abs: 0, glutes: 0, quads: 0, hamstrings: 0, calves: 0 };
 
@@ -114,4 +114,37 @@ test("a plan just received comes before the one trained last, until another is t
   const plans = [mk("vecchia", false, ["A", "B"]), { ...mk("nuova", false, ["A"]), receivedAt: NOW - 1000 }];
   expect(plannedFor(plans, {}, [done], NOW)?.plan?.id).toBe("nuova");
   expect(plannedFor(plans, {}, [{ ...done, start: NOW }, done], NOW)?.plan?.id).toBe("vecchia");
+});
+
+describe("workouts without weights", () => {
+  const w = (id: string, start: number, exId: string, sets: SetLog[]): Session => ({ id, title: "", start, end: start + 1, entries: [{ exId, exName: exId, sets }] });
+  const reps = (n: number, kg = 0): SetLog => ({ w: kg, r: n, done: true });
+  test("a set says its repetitions, not zero kilos", () => {
+    setDecimalComma(true);
+    expect([setText(reps(12)), setText(reps(8, 62.5)), setText({ w: 0, r: 0, m: 1, done: true })]).toEqual(["12 rip", "62,5×8", "1 min"]);
+    setDecimalComma(false);
+    expect([setText(reps(1)), setText(reps(12))]).toEqual(["1 rep", "12 reps"]);
+    expect(sessionReps(w("a", 0, "pullup", [reps(8), reps(7), { ...reps(9), done: false }]))).toBe(15);
+  });
+  test("a record is more kilos, or more repetitions or time where there are none", () => {
+    const old = [w("a", 1, "pullup", [reps(8)]), w("b", 2, "bench", [reps(8, 60)]), w("c", 3, "plank", [{ w: 0, r: 0, m: 1, done: true }])];
+    const ids = (s: Session) => recordsOf(s, [...old, s]).map((e) => e.exId);
+    expect(ids(w("n", 9, "pullup", [reps(9)]))).toEqual(["pullup"]);
+    expect(ids(w("n", 9, "pullup", [reps(8)]))).toEqual([]);
+    expect(ids(w("n", 9, "bench", [reps(20, 60)]))).toEqual([]);
+    expect(ids(w("n", 9, "bench", [reps(3, 62.5)]))).toEqual(["bench"]);
+    expect(ids(w("n", 9, "bench", [reps(30)]))).toEqual([]);
+    expect(ids(w("n", 9, "plank", [{ w: 0, r: 0, m: 1.5, done: true }]))).toEqual(["plank"]);
+    expect(ids(w("n", 9, "squat", [reps(3, 80)]))).toEqual([]);
+  });
+  test("an exercise's history carries its best set", () => {
+    expect(exerciseHistory([w("a", 1, "pullup", [reps(8), reps(10), reps(6)])], "pullup")[0]).toMatchObject({ reps: 10, top: 0, e1rm: 0 });
+  });
+});
+
+test("a plan with one day goes by its own name", () => {
+  const day = { id: "d", name: "A", items: [] };
+  const plan: Plan = { id: "p", shareId: "s", name: "Corpo libero", days: [day], updatedAt: 0 };
+  expect(dayTitle(plan, day)).toBe("Corpo libero");
+  expect(dayTitle({ ...plan, days: [day, { ...day, id: "e", name: "B" }] }, day)).toBe("A");
 });

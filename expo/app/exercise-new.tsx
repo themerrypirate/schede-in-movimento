@@ -37,16 +37,27 @@ export default function NewExercise() {
   // Tools written for other exercises come back as chips, so each is typed once.
   const own = [...new Set([...custom.flatMap((e) => e.tools ?? []), ...tools].filter((t) => !isKnown(t)))];
   const toggle = (t: string) => setTools((list) => (list.includes(t) ? list.filter((x) => x !== t) : [...list, t]));
-  const addExtra = () => {
+  /** The tools with the one just typed, if any. */
+  const withExtra = (): string[] => {
     const word = extra.trim().slice(0, 30);
-    if (!word) return;
+    if (!word) return tools;
     const same = [...KNOWN.map((k) => ({ key: k as string, label: toolName(k, lang) })), ...own.map((o) => ({ key: o, label: o }))].find((x) => x.label.toLowerCase() === word.toLowerCase());
     const key = same?.key ?? word;
-    setTools((list) => (list.includes(key) ? list : [...list, key]));
+    return tools.includes(key) ? tools : [...tools, key];
+  };
+  const addExtra = () => {
+    setTools(withExtra());
     setExtra("");
+  };
+  // Fifteen repetitions are not fifteen minutes.
+  const countIn = (time: boolean) => {
+    if (time !== timed) setReps(0);
+    setTimed(time);
   };
 
   const save = () => {
+    // A tool typed and not confirmed with its button counts too.
+    const tools = withExtra();
     const equip = (tools.find(isKnown) as Equip | undefined) ?? "other";
     const data = { name: name.trim(), muscle, second: chosen.length ? chosen : undefined, equip, tools: tools.length ? tools : undefined, sets: Math.round(sets) || undefined, reps: timed ? undefined : Math.round(reps) || undefined, minutes: timed ? reps || undefined : undefined, weight: weight || undefined };
     if (editing) updateCustomExercise(editing.id, data);
@@ -95,8 +106,8 @@ export default function NewExercise() {
       </View>
       <FieldLabel>{L("Serie, ripetizioni o tempo, chili", "Sets, reps or time, kilos")}</FieldLabel>
       <View className="mb-stack flex-row gap-stack px-margin">
-        <Chip label={L("A ripetizioni", "By reps")} selected={!timed} onPress={() => setTimed(false)} />
-        <Chip label={L("A tempo", "By time")} selected={timed} onPress={() => setTimed(true)} />
+        <Chip label={L("A ripetizioni", "By reps")} selected={!timed} onPress={() => countIn(false)} />
+        <Chip label={L("A tempo", "By time")} selected={timed} onPress={() => countIn(true)} />
       </View>
       <View className="flex-row gap-item px-margin">
         <View className="items-center gap-inline">

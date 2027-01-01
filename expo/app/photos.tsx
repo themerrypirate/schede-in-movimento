@@ -1,10 +1,10 @@
-import { router } from "expo-router";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AddPhotoButtons, PhotoImage, PhotoThumb } from "@/components/app/Photos";
 import { SectionTitle } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
+import { go } from "@/lib/go";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { addPhoto, useStore } from "@/lib/store";
@@ -48,7 +48,7 @@ export default function PhotosScreen() {
       }
       renderItem={({ item }) => (
         <View style={{ flex: 1 / 3 }}>
-          <PhotoThumb photo={item} lang={lang} onPress={() => router.push(`/photo/${item.id}`)} />
+          <PhotoThumb photo={item} lang={lang} onPress={() => go(`/photo/${item.id}`)} />
         </View>
       )}
       ListEmptyComponent={

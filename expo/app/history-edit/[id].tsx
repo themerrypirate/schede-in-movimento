@@ -10,6 +10,7 @@ import { DateField, EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { useL } from "@/lib/i18n";
 import { sessionMinutes } from "@/lib/stats";
@@ -118,7 +119,7 @@ export default function EditWorkoutScreen() {
           );
         })}
         <View className="gap-stack px-margin">
-          <BigButton tone="quiet" label={L("+ Esercizio", "+ Exercise")} onPress={() => router.push(`/exercise-picker?mode=history&sessionId=${session.id}`)} />
+          <BigButton tone="quiet" label={L("+ Esercizio", "+ Exercise")} onPress={() => go(`/exercise-picker?mode=history&sessionId=${session.id}`)} />
           <Input placeholder={L("Nota sull'allenamento", "Workout note")} value={session.note ?? ""} onChangeText={(note) => updateSession(session.id, (s) => ({ ...s, note: note || undefined }))} />
         </View>
       </View>

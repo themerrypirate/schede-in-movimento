@@ -116,6 +116,8 @@ export default function RootLayout() {
                     screenLayout={({ children }) => <Ground>{children}</Ground>}
                     screenOptions={{
                       headerShown: true,
+                      // Screens name themselves; until one has loaded, its file name ("plan/[id]") must not show.
+                      title: "",
                       headerBackButtonDisplayMode: "minimal",
                       headerShadowVisible: false,
                       headerTintColor: colors.foreground,

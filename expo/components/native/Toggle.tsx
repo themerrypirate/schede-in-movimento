@@ -19,8 +19,8 @@ export function Toggle({ label, detail, value, onChange, disabled, tint }: Toggl
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, opacity: disabled ? 0.4 : 1 }}>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 17, color: c.foreground }}>{label}</Text>
-        {detail ? <Text style={{ fontSize: 15, color: c.mutedForeground }}>{detail}</Text> : null}
+        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: "500", color: c.foreground }}>{label}</Text>
+        {detail ? <Text style={{ fontSize: 14, lineHeight: 20, color: c.mutedForeground }}>{detail}</Text> : null}
       </View>
       <View className="switch" style={[{ width: W, height: H, borderRadius: H / 2, padding: GAP, backgroundColor: value ? (tint ?? c.primary) : off }, slide]}>
         {value && !tint ? <FlameFill radius={H / 2} /> : null}
