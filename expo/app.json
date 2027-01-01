@@ -58,7 +58,7 @@
     ],
     "android": {
       "package": "app.schedeinmovimento.x59r8w",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
         "android.permission.USE_EXACT_ALARM",
         "android.permission.SCHEDULE_EXACT_ALARM"

@@ -33,23 +33,21 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
 
 export type PlanImportStatus = "new" | "update" | "same" | "older";
 
-/** The copy a shared plan is compared with: the person's own, else the one a trainer keeps for a client. */
-export function heldPlan(state: Pick<AppState, "plans">, payload: PlanPayload): Plan | undefined {
-  const copies = state.plans.filter((p) => p.shareId === payload.p.sid);
-  return copies.find((p) => !p.clientId) ?? copies[0];
+/** The person's own copy of a shared plan. One kept for a client does not count: whoever opens a link is receiving a plan to train with, a trainer trying it included. */
+export function ownCopy(state: Pick<AppState, "plans">, shareId: string): Plan | undefined {
+  return state.plans.find((p) => p.shareId === shareId && !p.clientId);
 }
 
 export function planImportStatus(state: Pick<AppState, "plans">, payload: PlanPayload): PlanImportStatus {
-  const existing = heldPlan(state, payload);
+  const existing = ownCopy(state, payload.p.sid);
   if (!existing) return "new";
   if (existing.updatedAt === payload.p.u) return "same";
   return existing.updatedAt > payload.p.u ? "older" : "update";
 }
 
-/** Adds the plan, or replaces the copy with the same shareId: never a duplicate. `own` leaves a client's copy alone and saves one to train with. */
-export function importPlan(state: AppState, payload: PlanPayload, own = false): AppState {
-  const held = heldPlan(state, payload);
-  const existing = own && held?.clientId ? undefined : held;
+/** Adds the plan, or replaces the copy with the same shareId: never a duplicate. */
+export function importPlan(state: AppState, payload: PlanPayload): AppState {
+  const existing = ownCopy(state, payload.p.sid);
   const mine = payload.tr.id === state.settings.userId;
   const plan: Plan = {
     id: existing?.id ?? newId(),
@@ -58,7 +56,6 @@ export function importPlan(state: AppState, payload: PlanPayload, own = false): 
     note: payload.p.no,
     updatedAt: payload.p.u,
     ...(payload.p.r ? { routine: true } : {}),
-    ...(existing?.clientId ? { clientId: existing.clientId } : {}),
     from: mine ? undefined : { id: payload.tr.id, name: payload.tr.n },
     days: payload.p.d.map((d) => ({
       id: d.id,

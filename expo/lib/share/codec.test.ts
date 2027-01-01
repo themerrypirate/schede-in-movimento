@@ -138,20 +138,14 @@ describe("share links", () => {
     expect(t.clients.map((c) => [c.id, c.name, c.sessions.length])).toEqual([["local-mario", "Mario", 1], ["c8", "Pippin", 1]]);
   });
 
-  test("the trainer's copy of a client's plan stays that client's when its own link is opened again", () => {
+  test("a link gives the trainer who wrote it a plan of their own, like anyone else, and leaves the client's copy alone", () => {
     const trainer: AppState = { ...base("t1", "Luca"), plans: [{ ...plan, clientId: "local-mario" }] };
-    const back = importPlan(trainer, planToPayload({ ...plan, updatedAt: 2000 }, trainer));
-    expect(back.plans).toHaveLength(1);
-    expect(back.plans[0].clientId).toBe("local-mario");
-  });
-
-  test("a plan held only for a client can also be saved as one's own, and later links update that one", () => {
-    const trainer: AppState = { ...base("t1", "Luca"), plans: [{ ...plan, clientId: "local-mario" }] };
-    const both = importPlan(trainer, planToPayload(plan, trainer), true);
+    expect(planImportStatus(trainer, planToPayload(plan, trainer))).toBe("new");
+    const both = importPlan(trainer, planToPayload(plan, trainer));
     expect(both.plans.map((p) => p.clientId)).toEqual([undefined, "local-mario"]);
     const newer = planToPayload({ ...plan, name: "Forza C", updatedAt: 2000 }, trainer);
     expect(planImportStatus(both, newer)).toBe("update");
-    expect(importPlan(both, newer, true).plans.map((p) => p.name)).toEqual(["Forza C", "Forza A/B"]);
+    expect(importPlan(both, newer).plans.map((p) => p.name)).toEqual(["Forza C", "Forza A/B"]);
   });
 
   test("a damaged plan or report is refused or cleaned before it can be imported", () => {
