@@ -1,8 +1,9 @@
+import { cleanEffort, effort, type Scale } from "./effort";
 import { BUILTIN } from "./exercises";
 import { timeText } from "./reps";
 import type { AppState, Equip, Exercise, Measure, MeasureKey, MuscleId, Plan, Session, SetLog } from "./types";
 
-// Reads the CSV files other workout apps export (Strong, Hevy, FitNotes, or any table with a date and an exercise).
+// Reads the CSV files other workout apps export (Strong, Hevy, FitNotes, Fitbod, Lyfta, Liftosaur, StrongLifts, or any table with a date and an exercise).
 // Those files hold what was done, not the saved routines: these are rebuilt from the workouts that come back.
 
 export type Unit = "kg" | "lb";
@@ -66,27 +67,32 @@ export function parseCsv(text: string): string[][] {
 
 const COLUMNS = {
   exercise: ["exercise", "exercise name", "exercise title"],
-  date: ["date", "workout date", "start time"],
+  date: ["date", "workout date", "start time", "workout datetime"],
   end: ["end time"],
   number: ["workout no"],
-  title: ["workout name", "title", "workout"],
+  title: ["workout name", "title", "day name", "workout"],
   category: ["category", "body part", "muscle group"],
   kg: ["weight kg", "weight kgs"],
   lb: ["weight lbs", "weight lb"],
-  weight: ["weight"],
-  unit: ["weight unit"],
-  reps: ["reps", "repetitions"],
+  weight: ["weight", "completed weight value"],
+  unit: ["weight unit", "completed weight unit"],
+  reps: ["reps", "repetitions", "completed reps"],
   order: ["set order"],
   km: ["distance km"],
   meters: ["distance meters", "distance m"],
   miles: ["distance miles"],
   distance: ["distance"],
   distanceUnit: ["distance unit"],
-  seconds: ["seconds", "duration seconds"],
+  seconds: ["seconds", "duration seconds", "duration s"],
   time: ["time"],
   length: ["duration", "duration sec"],
-  note: ["notes", "note", "comment", "exercise notes"],
+  note: ["exercise note", "notes", "note", "comment", "exercise notes"],
   workoutNote: ["workout notes", "description"],
+  kind: ["set type"],
+  warm: ["iswarmup", "is warmup set"],
+  rpe: ["rpe", "completed rpe"],
+  rir: ["rir"],
+  either: ["rir rpe"],
   measure: ["measurement type"],
   value: ["value"],
   valueUnit: ["unit"],
@@ -126,6 +132,12 @@ function when(text: string, dayFirst: DayFirst): number | null {
   if (y < 1990 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
   const c = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?/i.exec(rest);
   const hour = !c ? 12 : c[4] ? (+c[1] % 12) + (/p/i.test(c[4]) ? 12 : 0) : +c[1];
+  // "…Z" or "… +0000": the time is told for a place, and becomes this phone's own.
+  const zone = c && /\d\s*(?:Z|([+-])(\d{2}):?(\d{2}))$/i.exec(rest);
+  if (zone) {
+    const off = zone[1] ? (+zone[2] * 60 + +zone[3]) * (zone[1] === "-" ? -1 : 1) : 0;
+    return Date.UTC(y, m - 1, d, hour, +c[2] - off, c[3] ? +c[3] : 0);
+  }
   const date = new Date(y, m - 1, d, hour, c ? +c[2] : 0, c?.[3] ? +c[3] : 0);
   return date.getMonth() === m - 1 ? date.getTime() : null;
 }
@@ -151,11 +163,41 @@ const STRONG_MEASURES: Record<string, MeasureKey> = {
 };
 const inMetric = (n: number, unit: string) => round(/^lb/i.test(unit) ? n * LB : /^in/i.test(unit) ? n * 2.54 : n);
 
+/** StrongLifts puts all the sets of an exercise on one line ("Set 1 (Reps)", "Set 1 (KG)", "Set 2 (Reps)"…): one line each, like the others. */
+function unfold(names: string[], rows: string[][]): { names: string[]; rows: string[][] } {
+  const sets = names.flatMap((h, i) => {
+    const n = /^set (\d+) reps$/.exec(h)?.[1];
+    const w = n ? names.findIndex((x) => x === `set ${n} kg` || x === `set ${n} lb`) : -1;
+    return w < 0 ? [] : [[i, w]];
+  });
+  const date = names.indexOf("date yyyy mm dd");
+  if (!sets.length || date < 0) return { names, rows };
+  const col = (r: string[], ...keys: string[]) => r[keys.map((k) => names.indexOf(k)).find((i) => i >= 0) ?? -1] ?? "";
+  const lb = names[sets[0][1]].endsWith("lb");
+  return {
+    names: ["date", "end time", "workout name", "exercise", "workout notes", "reps", lb ? "weight lb" : "weight kg"],
+    rows: rows.flatMap((r) => {
+      const at = (time: string) => (time ? `${r[date]} ${time}` : "");
+      return sets
+        .filter(([n]) => (r[n] ?? "").trim())
+        .map(([n, w]) => [at(col(r, "start time h mm")) || (r[date] ?? ""), at(col(r, "end time h mm")), col(r, "workout name", "workout"), col(r, "exercise"), col(r, "notes"), r[n], r[w] ?? ""]);
+    }),
+  };
+}
+
+/** How hard the set was, when the file says it; a number with no scale is repetitions left up to 5, RPE above. */
+function effortIn(rpe: string, rir: string, either: string): string | undefined {
+  const read = (scale: Scale, text: string) => (/^\d/.test(text.trim()) ? cleanEffort(effort(scale, Math.round(parseFloat(text.replace(",", ".")) * 2) / 2)) : undefined);
+  // An RPE of 0 is an empty field.
+  return (num(rpe) ? read("rpe", rpe) : undefined) ?? read("rir", rir) ?? read(num(either) > 5 ? "rpe" : "rir", either);
+}
+
 /** Null when the text is not a table of workouts or body measurements. */
 export function readOtherApp(text: string): OtherAppFile | null {
-  const [head, ...rows] = parseCsv(text);
-  if (!head || rows.length === 0) return null;
-  const names = head.map(heading);
+  const [head, ...lines] = parseCsv(text);
+  if (!head || lines.length === 0) return null;
+  const written = head.map(heading);
+  const { names, rows } = unfold(written, lines);
   const at = {} as Record<Column, number>;
   for (const key of Object.keys(COLUMNS) as Column[]) {
     at[key] = -1;
@@ -193,7 +235,9 @@ export function readOtherApp(text: string): OtherAppFile | null {
     return { app: strong ? "Strong" : names.includes("fat percent") ? "Hevy" : "CSV", workouts: [], measures: [...byDay.values()], askUnit: false, unread };
   }
 
-  const app = names.includes("exercise title") ? "Hevy" : at.order >= 0 ? "Strong" : at.category >= 0 ? "FitNotes" : "CSV";
+  const app = names.includes("exercise title") ? "Hevy" : at.order >= 0 ? "Strong" : at.category >= 0 ? "FitNotes" : names !== written ? "StrongLifts" : at.either >= 0 ? "Lyfta" : names.includes("workout datetime") ? "Liftosaur" : names.includes("iswarmup") ? "Fitbod" : "CSV";
+  // These were once read as any other file: the same key keeps a second import from doubling them.
+  const source = ["Hevy", "Strong", "FitNotes"].includes(app) ? app : "CSV";
   const found = new Map<string, ReadWorkout>();
   let askUnit = false;
   for (const r of rows) {
@@ -205,7 +249,7 @@ export function readOtherApp(text: string): OtherAppFile | null {
     if (start == null || !name) { unread++; continue; }
 
     const title = get(r, "title").slice(0, MAX_NAME);
-    const key = [app, start, get(r, "number"), title].join("|");
+    const key = [source, start, get(r, "number"), title].join("|");
     let w = found.get(key);
     if (!w) {
       const end = when(get(r, "end"), dayFirst) ?? start + seconds(get(r, "length")) * 1000;
@@ -233,9 +277,12 @@ export function readOtherApp(text: string): OtherAppFile | null {
     // Distances have no field here: they stay readable in the exercise's note.
     const far = get(r, "km") ? [get(r, "km"), "km"] : get(r, "meters") ? [get(r, "meters"), "m"] : get(r, "miles") ? [get(r, "miles"), "mi"] : [get(r, "distance"), get(r, "distanceUnit")];
     if (num(far[0])) addNote(far.join(" ").trim());
-    if (reps) e.sets.push({ w: weight, r: reps, done: true });
-    else if (secs) e.sets.push({ w: weight, r: 0, m: Math.max(0.01, round(secs / 60)), done: true });
-    else if (weight || num(far[0])) e.sets.push({ w: weight, r: 0, done: true });
+    const warm = /warm/i.test(get(r, "kind")) || /^(1|true|yes)$/i.test(get(r, "warm")) || order === "w";
+    const hard = effortIn(get(r, "rpe"), get(r, "rir"), get(r, "either"));
+    const more = { ...(warm ? { warm } : {}), ...(hard ? { effort: hard } : {}), done: true };
+    if (reps) e.sets.push({ w: weight, r: reps, ...more });
+    else if (secs) e.sets.push({ w: weight, r: 0, m: Math.max(0.01, round(secs / 60)), ...more });
+    else if (weight || num(far[0])) e.sets.push({ w: weight, r: 0, ...more });
   }
   const workouts = [...found.values()]
     .map((w) => ({ ...w, entries: w.entries.filter((e) => e.sets.length > 0) }))
@@ -417,9 +464,10 @@ export function addOtherApp(state: AppState, file: OtherAppFile, o: OtherAppOpti
         days: [{
           id: `${id}d`, name: "A",
           items: all[i].entries.map((e, n) => {
-            // The heaviest set, so a warm-up does not set the routine's weight.
-            const top = e.sets.reduce((a, b) => (b.w > a.w ? b : a));
-            return { id: `${id}i${n}`, exId: e.exId, sets: e.sets.length, reps: top.m != null ? timeText(top.m) : String(top.r || 10), ...(top.w ? { weight: top.w } : {}) };
+            const real = e.sets.some((x) => !x.warm) ? e.sets.filter((x) => !x.warm) : e.sets;
+            // The heaviest set, since not every app marks warm-ups.
+            const top = real.reduce((a, b) => (b.w > a.w ? b : a));
+            return { id: `${id}i${n}`, exId: e.exId, sets: real.length, reps: top.m != null ? timeText(top.m) : String(top.r || 10), ...(top.w ? { weight: top.w } : {}) };
           }),
         }],
       });

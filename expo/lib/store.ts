@@ -140,6 +140,8 @@ function adopt(saved: AppState): AppState {
 export async function restoreBackup(saved: AppState): Promise<AppState | null> {
   const before = state;
   const next = adopt(saved);
+  // The folder belongs to this phone, not to the one the file comes from.
+  next.settings.autoBackup = before.settings.autoBackup;
   // The examples are not added again on top of a backup.
   const ok = await commit(() => ({ ...next, restUntil: null, rescued: undefined, seeded: [...new Set([...(next.seeded ?? []), "circuits"])] }));
   return ok ? before : null;
