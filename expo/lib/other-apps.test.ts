@@ -37,7 +37,7 @@ describe("reading the files", () => {
     expect(w.start).toBe(new Date(2026, 2, 30, 13, 54).getTime());
     expect(w.end - w.start).toBe(48 * 60_000);
     expect(w.note).toBe("Good day");
-    expect(w.entries[0]).toEqual({ name: "Lat Pulldown (Cable)", note: "Slow, please", sets: [{ w: 27.2, r: 12, done: true }, { w: 50, r: 10, done: true }] });
+    expect(w.entries[0]).toEqual({ name: "Lat Pulldown (Cable)", note: "Slow, please", sets: [{ w: 27.2, r: 12, warm: true, done: true }, { w: 50, r: 10, done: true }] });
     expect(f.workouts[1].entries[0]).toEqual({ name: "Running", note: "5.2 km", sets: [{ w: 0, r: 0, m: 30, done: true }] });
   });
   test("Strong, whose older files do not say the unit", () => {
@@ -50,7 +50,7 @@ describe("reading the files", () => {
     const f = readOtherApp(STRONG_NEW)!;
     expect([f.app, f.askUnit]).toEqual(["Strong", false]);
     expect(f.workouts[0].end - f.workouts[0].start).toBe(3720_000);
-    expect(f.workouts[0].entries[0].sets).toEqual([{ w: 40, r: 10, done: true }, { w: 62.5, r: 8, done: true }]);
+    expect(f.workouts[0].entries[0].sets).toEqual([{ w: 40, r: 10, warm: true, done: true }, { w: 62.5, r: 8, done: true }]);
   });
   test("FitNotes: pounds become kilos, a day is one workout", () => {
     const f = readOtherApp(FITNOTES)!;
@@ -108,7 +108,7 @@ describe("adding to the app", () => {
     expect([r.added, r.already, r.exercises, r.routines]).toEqual([3, 0, ["Weird Thing Row"], ["Pull"]]);
     expect(r.state.customExercises[0]).toMatchObject({ name: "Weird Thing Row", muscle: "back", custom: true });
     expect(r.state.sessions[0].entries[0]).toMatchObject({ exId: "lat_pull", exName: "Lat pulldown" });
-    expect(r.state.plans[0].days[0].items[0]).toMatchObject({ exId: "lat_pull", sets: 2, reps: "10", weight: 50 });
+    expect(r.state.plans[0].days[0].items[0]).toMatchObject({ exId: "lat_pull", sets: 1, reps: "10", weight: 50 });
   });
   test("the same file twice adds nothing", () => {
     const once = addOtherApp(empty, f, opts).state;
@@ -136,5 +136,49 @@ describe("adding to the app", () => {
     expect(r.state.sessions[0].entries[0].sets[0].w).toBe(45.36);
     expect(r.routines).toEqual([]);
     expect(addOtherApp(empty, f, { ...opts, unit: "lb" }).state.sessions[0].entries[0].sets[1].w).toBe(50);
+  });
+});
+
+describe("warm-ups, effort and more apps", () => {
+  const sets = (text: string) => readOtherApp(text)!.workouts.flatMap((w) => w.entries.flatMap((e) => e.sets));
+  test("warm-ups are marked and stay out of a rebuilt routine", () => {
+    const day = (d: number) => `Push,"${d} Mar 2026, 10:00","${d} Mar 2026, 11:00",Bench Press (Barbell),0,warmup,40,10,\nPush,"${d} Mar 2026, 10:00","${d} Mar 2026, 11:00",Bench Press (Barbell),1,normal,60,8,8.5`;
+    const text = `title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps,rpe\n${day(1)}\n${day(4)}`;
+    expect(sets(text).slice(0, 2)).toEqual([{ w: 40, r: 10, warm: true, done: true }, { w: 60, r: 8, effort: "RPE 8.5", done: true }]);
+    expect(addOtherApp(empty, readOtherApp(text)!, opts).state.plans[0].days[0].items[0]).toMatchObject({ sets: 1, reps: "8", weight: 60 });
+    expect(sets(STRONG_NEW).map((x) => x.warm ?? false)).toEqual([true, false]);
+  });
+  test("Lyfta: one column for both scales", () => {
+    const f = readOtherApp(`Title,Date,Duration,Description,Notes,Exercise,Exercise Note,Superset id,Weight,Reps,RIR/RPE,Distance,Time,Set Type
+Pull,2026-04-17 16:00:05,01:00:00,,,Barbell Curl,slow,,30.000,10,2,,,NORMAL_SET
+Pull,2026-04-17 16:00:05,01:00:00,,,Barbell Curl,,,30.000,8,8.5,,,NORMAL_SET
+Pull,2026-04-17 16:00:05,01:00:00,,,Barbell Curl,,,30.000,8,,,,NORMAL_SET`)!;
+    expect([f.app, f.askUnit, f.workouts[0].end - f.workouts[0].start]).toEqual(["Lyfta", true, 3_600_000]);
+    expect(f.workouts[0].entries[0]).toMatchObject({ note: "slow", sets: [{ effort: "RIR 2" }, { effort: "RPE 8.5" }, { r: 8 }] });
+    expect(f.workouts[0].entries[0].sets[2].effort).toBeUndefined();
+  });
+  test("Liftosaur: done repetitions, pounds and universal time", () => {
+    const f = readOtherApp(`Workout DateTime,Program,Day Name,Exercise,Is Warmup Set?,Required Reps,Completed Reps,Completed RPE,Required Weight Value,Required Weight Unit,Completed Weight Value,Completed Weight Unit,Notes
+2026-03-01T10:00:00.000Z,P,Day 1,Squat,1,5,5,,95,lb,95,lb,
+2026-03-01T10:00:00.000Z,P,Day 1,Squat,0,5,4,8,225,lb,225,lb,`)!;
+    expect([f.app, f.workouts[0].title, f.workouts[0].start]).toEqual(["Liftosaur", "Day 1", Date.UTC(2026, 2, 1, 10)]);
+    expect(f.workouts[0].entries[0].sets).toEqual([{ w: 43.09, r: 5, warm: true, done: true }, { w: 102.06, r: 4, effort: "RPE 8", done: true }]);
+  });
+  test("Fitbod", () => {
+    const f = readOtherApp(`Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier
+2024-03-04 18:02:11 +0100,Barbell Bench Press,10,40.0,0.0,0.0,0.0,0.0,true,,1.0
+2024-03-04 18:02:11 +0100,Plank,0,0.0,60.0,0.0,0.0,0.0,false,,1.0`)!;
+    expect([f.app, f.workouts.length, f.workouts[0].start]).toEqual(["Fitbod", 1, Date.UTC(2024, 2, 4, 17, 2, 11)]);
+    expect(f.workouts[0].entries.map((e) => e.sets)).toEqual([[{ w: 40, r: 10, warm: true, done: true }], [{ w: 0, r: 0, m: 1, done: true }]]);
+  });
+  test("StrongLifts: all the sets on one line", () => {
+    const f = readOtherApp(`Date (yyyy/mm/dd),Workout,Workout Name,Exercise,Start Time (h:mm),End Time (h:mm),Notes,Set 1 (Reps),Set 1 (KG),Set 2 (Reps),Set 2 (KG),Set 3 (Reps),Set 3 (KG)
+2024/03/05,1,Workout A,Squat,6:30 PM,7:15 PM,felt strong,5,100,5,100,3,100
+2024/03/05,1,Workout A,Bench Press,6:30 PM,7:15 PM,,5,60,5,60,0,60
+2024/03/07,1,Workout B,Deadlift,7:00 AM,,,5,140,,,,`)!;
+    expect([f.app, f.askUnit, f.unread, f.workouts.length]).toEqual(["StrongLifts", false, 0, 2]);
+    const a = f.workouts[1];
+    expect([a.start, a.end - a.start, a.note]).toEqual([new Date(2024, 2, 5, 18, 30).getTime(), 45 * 60_000, "felt strong"]);
+    expect(a.entries.map((e) => e.sets.length)).toEqual([3, 3]);
   });
 });
