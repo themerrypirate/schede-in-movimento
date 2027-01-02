@@ -1,10 +1,11 @@
 import { SymbolView } from "expo-symbols";
 import type { SFSymbol } from "expo-symbols";
 import { type ReactNode, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, View, type ViewProps } from "react-native";
+import { Platform, Pressable, ScrollView, Text as RNText, View, type ViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTabBarClearance } from "@/components/floating-tab-bar";
+import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { SlantFill } from "@/components/app/Flame";
 import { Text } from "@/components/ui/Text";
 import { readable } from "@/lib/layout";
@@ -164,7 +165,7 @@ export function Page({ children, footer }: { children: ReactNode; footer?: React
   const [foot, setFoot] = useState(0);
   useToastClearance(footer ? foot - insets.bottom : 0);
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} >
+    <KeyboardRoom>
       <ScrollView
         className={footer ? meltFoot : melt}
         contentInsetAdjustmentBehavior="automatic"
@@ -178,7 +179,7 @@ export function Page({ children, footer }: { children: ReactNode; footer?: React
           <View style={readable} className="px-margin">{footer}</View>
         </View>
       ) : null}
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }
 

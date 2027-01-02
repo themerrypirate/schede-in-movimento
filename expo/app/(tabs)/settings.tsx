@@ -1,5 +1,6 @@
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 
+import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { onTabGround } from "@/components/app/Backdrop";
 import { BigButton, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
 import { Toggle } from "@/components/native";
@@ -22,7 +23,7 @@ function SettingsScreen() {
   const toSend = pendingReportCount();
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardRoom>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[readable, pad]}>
       <View className="mb-item">
         <ScreenTitle>{L("Opzioni", "Options")}</ScreenTitle>
@@ -69,7 +70,7 @@ function SettingsScreen() {
         <Text variant="caption" className="mt-stack underline" accessibilityRole="link" onPress={() => Linking.openURL("https://repdb.co")}>Exercise data by RepDB (repdb.co)</Text>
       </View>
     </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }
 

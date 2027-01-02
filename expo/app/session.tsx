@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { useReducer, useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, useWindowDimensions, View } from "react-native";
+import { FlatList, Pressable, Text as RNText, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { EffortLine } from "@/components/app/EffortLine";
 import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { FlameFill } from "@/components/app/Flame";
@@ -131,7 +132,7 @@ export default function SessionScreen() {
   const rested = restOn && restUntil !== null && !resting;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardRoom>
       <HeaderActions actions={[{ icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: L("Annulla allenamento", "Discard workout"), icon: "trash", destructive: true, onPress: discard }] }]} />
       <FlatList
         className={meltFoot}
@@ -308,6 +309,6 @@ export default function SessionScreen() {
           <BigButton tone={rested ? "quiet" : "primary"} label={L("Termina allenamento", "Finish workout")} onPress={finish} />
         </View>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }
