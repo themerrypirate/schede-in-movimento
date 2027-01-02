@@ -133,6 +133,7 @@ const material: Partial<Record<string, AndroidSymbol>> = {
   wind: "air",
   sparkles: "auto_awesome",
   lightbulb: "lightbulb",
+  ladybug: "bug_report",
   gift: "redeem",
   "birthday.cake": "cake",
   "party.popper": "celebration",

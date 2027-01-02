@@ -120,6 +120,10 @@ function SettingsScreen() {
         </Panel>
       ) : null}
 
+      <Group className="mb-group">
+        <Row title={L("Supporto", "Support")} detail={L("Segnala un problema o proponi un'idea", "Report a problem or suggest an idea")} onPress={() => go("/support")} chevron last />
+      </Group>
+
       <View className="px-margin">
         <Text variant="caption">{L("Nessun account, nessun server: schede, allenamenti, misure e foto restano su questo dispositivo.", "No account, no server: plans, workouts, measurements and photos stay on this device.")}</Text>
         <Text variant="caption" className="mt-stack underline" accessibilityRole="link" onPress={() => Linking.openURL("https://repdb.co")}>Exercise data by RepDB (repdb.co)</Text>
