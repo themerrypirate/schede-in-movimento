@@ -115,3 +115,56 @@ test("an address typed in Options by an older version does not come back with a 
   await restoreBackup({ ...empty, settings: { ...empty.settings, baseUrl: "htp://wrong" } as never });
   expect("baseUrl" in getState().settings).toBe(false);
 });
+
+/** Trains the day with these sets, all done: "R40x10" is a warm-up. */
+function trainSets(plan: Plan, sets: string[], daysAgo = 1) {
+  train(plan, {}, daysAgo);
+  const logged = sets.map((t): SetLog => { const [w, r] = t.replace("R", "").split("x").map(Number); return { w, r, ...(t.startsWith("R") ? { warm: true } : {}), done: true }; });
+  setState((s) => ({ ...s, sessions: s.sessions.map((x, n) => (n ? x : { ...x, entries: x.entries.map((e) => ({ ...e, sets: logged })) })) }));
+}
+const shown = (plan: Plan) => starts(plan).sets.map((x) => `${x.warm ? "R" : ""}${x.w}x${x.r}`);
+
+test("warm-ups come back the next time, without adding up", () => {
+  const plan = planOf([bench()]);
+  // Done on top of the three sets of the plan: they go before them, again and again.
+  trainSets(plan, ["R40x10", "70x8", "70x8", "70x7"]);
+  expect(shown(plan)).toEqual(["R40x10", "70x8", "70x8", "70x7"]);
+  tickAll();
+  finishActive();
+  expect(shown(plan)).toEqual(["R40x10", "70x8", "70x8", "70x7"]);
+});
+test("a warm-up that took one of the plan's sets keeps its place", () => {
+  const plan = planOf([bench()]);
+  trainSets(plan, ["R40x10", "70x8", "70x8"]);
+  expect(shown(plan)).toEqual(["R40x10", "70x8", "70x8"]);
+});
+test("warm-ups with sets that differ, and in a circuit", () => {
+  const each = [{ reps: "12", weight: 60 }, { reps: "10", weight: 65 }, { reps: "8", weight: 70 }];
+  const varied = planOf([bench({ each, reps: "12" })]);
+  trainSets(varied, ["R30x10", "62x12", "66x10", "71x8"]);
+  expect(shown(varied)).toEqual(["R30x10", "62x12", "66x10", "71x8"]);
+  setState({ ...empty });
+  trainSets(varied, ["R30x12", "66x10", "71x8"]);
+  expect(shown(varied)).toEqual(["R30x12", "66x10", "71x8"]);
+  setState({ ...empty });
+  trainSets(planOf([bench()]), ["R40x10", "70x8", "70x8", "70x8"]);
+  const c = { circuits: [{ id: "c", rounds: 3, rest: 60 }] };
+  expect(shown(planOf([bench({ circuit: "c" })], c))).toEqual(["70x8", "70x8", "70x8"]);
+});
+test("a day of warm-ups only is not the last time, and a routine is made of the other sets", () => {
+  const plan = planOf([bench()]);
+  trainSets(plan, ["R40x10", "70x8", "70x8", "70x8"], 2);
+  trainSets(plan, ["R20x10"], 1);
+  expect(shown(plan)[1]).toBe("70x8");
+  const kept = saveAsRoutine(getState().sessions.find((s) => s.entries[0].sets.length === 4)!, "X").days[0].items[0];
+  expect([kept.sets, kept.weight, kept.each]).toEqual([3, 70, undefined]);
+});
+
+test("rest-pause sets come back the next time, not in a circuit, and effort never does", () => {
+  const plan = planOf([bench()]);
+  const mark = (plan: Plan) => starts(plan).sets.map((x) => `${x.rp ? "RP" : ""}${x.r}${x.effort ?? ""}`);
+  trainSets(plan, ["70x8", "70x8", "70x8", "70x3", "70x2"]);
+  setState((s) => ({ ...s, sessions: s.sessions.map((x) => ({ ...x, entries: x.entries.map((e) => ({ ...e, sets: e.sets.map((y, n) => ({ ...y, effort: "RPE 9", ...(n > 2 ? { rp: true } : {}) })) })) })) }));
+  expect(mark(plan)).toEqual(["8", "8", "8", "RP3", "RP2"]);
+  expect(mark(planOf([bench({ circuit: "c" })], { circuits: [{ id: "c", rounds: 3, rest: 60 }] }))).toEqual(["8", "8", "8"]);
+});

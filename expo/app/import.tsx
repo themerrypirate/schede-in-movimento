@@ -13,6 +13,7 @@ import { useOnLeave } from "@/lib/leave";
 import { buildLink, decodePayload, extractCode, type Payload } from "@/lib/share/codec";
 import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@/lib/share/incoming";
 import { changedHere, importPlan, likelyClient, linkedClient, mergeReport, ownCopy, planImportStatus, reportStatus } from "@/lib/share/merge";
+import { trainingText } from "@/lib/rest";
 import { dropPending, readPending } from "@/lib/share/pending";
 import { canPaste, copyText, filesAvailable, pasteText, pickTextFile } from "@/lib/share/send";
 import { some } from "@/lib/stats";
@@ -149,6 +150,7 @@ export default function ImportScreen() {
           <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{payload.p.n.trim() || L("Scheda senza nome", "Untitled plan")}</RNText>
           <Text>{L(`${some(payload.p.d.length, "giorno", "giorni")} · ${some(n, "esercizio", "esercizi")}`, `${some(payload.p.d.length, "day", "days")} · ${some(n, "exercise", "exercises")}`)}</Text>
           {payload.p.no ? <Text variant="caption">{payload.p.no}</Text> : null}
+          {trainingText(payload.p.w, L) ? <Text variant="caption">{trainingText(payload.p.w, L)}</Text> : null}
           <Text variant="caption">
             {status === "new"
               ? L("Verrà aggiunta alle tue schede.", "It will be added to your plans.")

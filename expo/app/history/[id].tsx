@@ -10,7 +10,7 @@ import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { clock } from "@/lib/reps";
-import { fmtNum, recordsOf, repsUnit, sessionMinutes, sessionReps, sessionSets, sessionVolume } from "@/lib/stats";
+import { effortText, fmtNum, recordsOf, repsUnit, sessionMinutes, sessionReps, sessionSets, sessionVolume } from "@/lib/stats";
 import { removePlan, removeSession, restoreSession, saveAsRoutine, useStore } from "@/lib/store";
 import { useNarrow } from "@/lib/layout";
 import { display } from "@/lib/theme";
@@ -116,7 +116,9 @@ export default function HistoryScreen() {
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }}>{ex.name(e.exId, e.exName)}</RNText>
             <View className="flex-row flex-wrap gap-x-inset gap-y-inline">
               {e.sets.filter((x) => x.done).map((x, j) => (
-                <View key={j} className="flex-row items-baseline">
+                <View key={j} className={x.warm ? "flex-row items-baseline opacity-60" : "flex-row items-baseline"}>
+                  {x.warm ? <Text accessibilityLabel={L("Riscaldamento", "Warm-up")} className="mr-1 font-semibold text-primary">{L("R", "W")}</Text> : null}
+                  {x.rp ? <Text accessibilityLabel={L("Rest-pause o cluster", "Rest-pause or cluster")} className="mr-1 font-semibold text-primary">RP</Text> : null}
                   {x.w ? (
                     <>
                       <Figure value={fmtNum(x.w)} unit="kg" size={22} />
@@ -124,6 +126,7 @@ export default function HistoryScreen() {
                     </>
                   ) : null}
                   {x.m == null ? <Figure value={String(x.r)} unit={x.w ? undefined : repsUnit(x.r)} size={22} /> : <Figure value={clock(x.m)[0]} unit={clock(x.m)[1]} size={22} />}
+                  {x.effort ? <Text variant="caption" className="ml-1.5">{effortText(x)}</Text> : null}
                 </View>
               ))}
             </View>

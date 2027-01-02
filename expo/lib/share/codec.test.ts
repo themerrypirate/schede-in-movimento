@@ -20,6 +20,33 @@ const workout = (id: string, end: number): Session => ({
 });
 
 describe("share links", () => {
+  test("the trainer gets a client's warm-ups, rest-pause sets and effort as they were written", () => {
+    const sets = [{ w: 40, r: 10, warm: true, done: true }, { w: 60, r: 8, effort: "RPE 8.5", done: true }, { w: 60, r: 3, rp: true, effort: "RIR 0", done: true }];
+    const timed = [{ w: 0, r: 0, m: 1, warm: true, done: true }, { w: 0, r: 0, m: 2, done: true }];
+    const s: Session = { id: "w", title: "", start: 1, end: 5000, entries: [{ exId: "bench", exName: "Panca", sets }, { exId: "plank", exName: "Plank", sets: timed }] };
+    const payload = decodePayload(encodePayload(buildReport({ ...base("c1", ""), sessions: [s] }, 0, 6000)));
+    if (payload.t !== "r") throw new Error("wrong type");
+    expect(mergeReport(base("t1", "Luca"), payload).state.clients[0].sessions[0].entries.map((e) => e.sets)).toEqual([sets, timed]);
+  });
+
+  test("what the trainer asks for travels with the plan, and a link without it is as before", () => {
+    const send = (p: typeof plan) => encodePayload(planToPayload(p, base("t1", "Luca")));
+    const asked = { ...plan, training: { effort: "rir" as const, next: 120 } };
+    const got = (code: string) => { const x = decodePayload(code); if (x.t !== "p") throw new Error("wrong type"); return importPlan(base("c1", ""), x).plans[0]; };
+    expect(got(send(asked)).training).toEqual({ effort: "rir", next: 120 });
+    expect("training" in got(send(plan))).toBe(false);
+    expect(send(asked).length - send(plan).length).toBeLessThan(60);
+  });
+
+  test("a trainer's plan with rests asks for the timer; anyone else's, one without rests and older links do not", () => {
+    const pt = { ...base("t1", "Luca"), settings: { ...base("t1", "Luca").settings, ptOn: true } };
+    const day = (rest?: number) => ({ ...plan, days: [{ id: "d", name: "A", items: [{ id: "i", exId: "bench", sets: 3, reps: "8", ...(rest ? { rest } : {}) }] }] });
+    const got = (p: Plan, from: typeof pt) => { const x = decodePayload(encodePayload(planToPayload(p, from))); if (x.t !== "p") throw new Error("wrong type"); return importPlan(base("c1", ""), x).plans[0]; };
+    expect([got(day(90), pt).training, got(day(), pt).training, got(day(90), base("t1", "Luca")).training]).toEqual([{ timer: true }, undefined, undefined]);
+    // Passed on by a client, it goes as it came.
+    expect(got(got(day(90), pt), base("c1", "")).training).toEqual({ timer: true });
+  });
+
   test("a plan survives the trip through a link", () => {
     const trainer = { ...base("t1", "Luca"), plans: [plan], customExercises: [{ id: "cx1", name: "Tirate elastico", muscle: "back" as const, equip: "band" as const, tools: ["band", "Fitball"], second: ["biceps" as const, "shoulders" as const], custom: true }] };
     const link = buildLink("https://x.github.io/app/", encodePayload(planToPayload(plan, trainer)));

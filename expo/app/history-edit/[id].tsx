@@ -3,9 +3,11 @@ import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { Pressable, Text as RNText, View } from "react-native";
 
+import { EffortLine } from "@/components/app/EffortLine";
 import { NumField } from "@/components/app/NumField";
 import { SetFields } from "@/components/app/SetFields";
-import { BigButton, Figure, Page, Panel } from "@/components/app/ui";
+import { markPatch, SetMark } from "@/components/app/SetMark";
+import { BigButton, Page, Panel } from "@/components/app/ui";
 import { DateField, EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -28,6 +30,8 @@ export default function EditWorkoutScreen() {
   const toast = useToast();
   const session = useStore((s) => s.sessions.find((x) => x.id === id));
   const [before] = useState(session);
+  const scale = useStore((s) => session?.training?.effort ?? s.settings.effort);
+  const [asked, setAsked] = useState<string | null>(null);
 
   if (!session) {
     return (
@@ -86,10 +90,9 @@ export default function EditWorkoutScreen() {
                 </Pressable>
               </View>
               {entry.sets.map((set, j) => (
-                <View key={j} className="mb-stack flex-row items-center gap-stack">
-                  <View style={{ width: 20 }}>
-                    <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
-                  </View>
+                <View key={j}>
+                <View className="mb-stack flex-row items-center gap-stack">
+                  <SetMark sets={entry.sets} at={j} onMark={entry.circuit ? undefined : (m) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, ...markPatch(m) } : x)) }))} />
                   <SetFields set={set} n={j + 1} onChange={(patch) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, ...patch } : x)) }))} />
                   <View className="flex-1" />
                   {entry.sets.length > 1 ? (
@@ -104,11 +107,13 @@ export default function EditWorkoutScreen() {
                     </Pressable>
                   ) : null}
                 </View>
+                {scale && !set.warm ? <EffortLine set={set} n={j + 1} scale={scale} open={asked === `${i}-${j}`} onOpen={(o) => setAsked(o ? `${i}-${j}` : null)} onChange={(effort) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, effort } : x)) }))} /> : null}
+                </View>
               ))}
               <View className="flex-row">
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setEntry(i, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { w: 0, r: 0 }), done: true }] }))}
+                  onPress={() => setEntry(i, (e) => ({ ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { w: 0, r: 0 }), warm: undefined, effort: undefined, done: true }] }))}
                   className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70"
                 >
                   <Text className="text-[15px] font-semibold">+ {L("Serie", "Set")}</Text>

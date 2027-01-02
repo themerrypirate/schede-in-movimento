@@ -8,7 +8,7 @@ import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { NumField } from "@/components/app/NumField";
 import { RepsField } from "@/components/app/RepsField";
 import { SetTargets } from "@/components/app/SetTargets";
-import { BigButton, Chip, meltFoot, SectionTitle, strip } from "@/components/app/ui";
+import { BigButton, Chip, Group, meltFoot, Row, SectionTitle, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions, SegmentedControl } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -22,6 +22,7 @@ import { readable } from "@/lib/layout";
 import { useOnLeave } from "@/lib/leave";
 import { isTimed, repsText } from "@/lib/reps";
 import { setTarget, setTimed, showTarget, targetsOf, targetText, unify, vary } from "@/lib/set-targets";
+import { trainingText } from "@/lib/rest";
 import { sharePlan } from "@/lib/share/actions";
 import { fmtNum } from "@/lib/stats";
 import { getState, isBlank, keepBlank, removePlan, restorePlan, updateDay, updatePlan, updateSettings, useStore } from "@/lib/store";
@@ -42,6 +43,7 @@ export default function PlanScreen() {
   const ex = useExercises();
   const plan = useStore((s) => s.plans.find((p) => p.id === id));
   const owner = useStore((s) => (plan?.clientId ? s.clients.find((x) => x.id === plan.clientId) : undefined));
+  const ptOn = useStore((s) => s.settings.ptOn);
   // The exercise whose pictures are open.
   const [shown, setShown] = useState<string | null>(null);
   // Compact: one line per exercise, and this is the one opened to be changed.
@@ -387,6 +389,7 @@ export default function PlanScreen() {
         }}
         ListFooterComponent={
           day ? (
+            <View>
             <View className="px-margin pt-stack">
               <View className="flex-row gap-item">
                 <View className="flex-1">
@@ -397,6 +400,12 @@ export default function PlanScreen() {
                 </View>
               </View>
               <Text variant="caption" className="mt-stack">{L("Circuito: più esercizi uno dopo l'altro senza pausa, ripetuti per un numero di giri.", "Circuit: several exercises back to back with no pause, repeated for a number of rounds.")}</Text>
+            </View>
+            {(ptOn || plan.training) && !plan.from ? (
+              <Group className="mt-inset">
+                <Row title={L("Sforzo e recuperi", "Effort and rests")} detail={trainingText(plan.training, L) || undefined} onPress={() => go(`/plan-options/${plan.id}`)} chevron last />
+              </Group>
+            ) : null}
             </View>
           ) : undefined
         }

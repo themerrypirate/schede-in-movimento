@@ -14,7 +14,7 @@ import { useExercises } from "@/lib/hooks";
 import { equipLabel, fmtDate, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { clock, fmtTime } from "@/lib/reps";
-import { exerciseHistory, fmtNum, repsUnit, setText } from "@/lib/stats";
+import { counts, exerciseHistory, fmtNum, repsUnit, setText } from "@/lib/stats";
 import { removeCustomExercise, restoreCustomExercise, useStore } from "@/lib/store";
 import { display, space } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,7 @@ export default function ExerciseScreen() {
   const light = !timed && top === 0 && most > 0;
   // A day without a max (done for a time, or no repetitions) is not a fall to zero.
   const line = timed ? points.filter((p) => p.minutes > 0).map((p) => ({ x: p.date, y: p.minutes })) : light ? points.filter((p) => p.reps > 0).map((p) => ({ x: p.date, y: p.reps })) : points.filter((p) => p.e1rm > 0).map((p) => ({ x: p.date, y: p.e1rm }));
-  const recent = sessions.filter((s) => s.end && s.entries.some((x) => x.exId === id)).slice(0, 8);
+  const recent = sessions.filter((s) => s.end && s.entries.some((x) => x.exId === id && x.sets.some(counts))).slice(0, 8);
 
   return (
     <ScrollView className={cn("flex-1", melt)} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[readable, { paddingTop: space.stack, paddingBottom: insets.bottom + space.group }]}>
@@ -96,7 +96,7 @@ export default function ExerciseScreen() {
               <Row
                 key={s.id}
                 title={fmtDate(s.start, lang)}
-                detail={s.entries.filter((x) => x.exId === id).flatMap((x) => x.sets.filter((y) => y.done).map(setText)).join("   ")}
+                detail={s.entries.filter((x) => x.exId === id).flatMap((x) => x.sets.filter(counts).map(setText)).join("   ")}
                 onPress={() => go(`/history/${s.id}${client ? `?client=${client}` : ""}`)}
                 last={i === recent.length - 1}
               />

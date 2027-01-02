@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { showTarget } from "./set-targets";
-import { dayKey, dayTitle, e1rm, exerciseHistory, fieldNum, fmtDelta, fmtNum, groupShares, muscleLoad, nextPlannedDay, parseNum, plannedFor, recordsOf, restDay, sessionReps, setDecimalComma, setText, some, startOfDay, topExercises, trainedDays, weeklyVolume } from "./stats";
+import { dayKey, dayTitle, e1rm, exerciseHistory, fieldNum, fmtDelta, fmtNum, groupShares, lastSets, muscleLoad, nextPlannedDay, parseNum, plannedFor, recordsOf, restDay, sessionReps, sessionSets, sessionVolume, setDecimalComma, setText, some, startOfDay, topExercises, trainedDays, weeklyVolume } from "./stats";
 import type { Plan } from "./types";
 import type { Session, SetLog } from "./types";
 
@@ -147,4 +147,16 @@ test("a plan with one day goes by its own name", () => {
   const plan: Plan = { id: "p", shareId: "s", name: "Corpo libero", days: [day], updatedAt: 0 };
   expect(dayTitle(plan, day)).toBe("Corpo libero");
   expect(dayTitle({ ...plan, days: [day, { ...day, id: "e", name: "B" }] }, day)).toBe("A");
+});
+
+test("warm-ups are left out of totals, records, charts and the muscle map", () => {
+  const day = (id: string, start: number, sets: SetLog[]): Session => ({ id, title: "", start, end: start + 1, entries: [{ exId: "bench", exName: "Panca", sets }] });
+  const warm = { w: 100, r: 10, warm: true, done: true }, set = { w: 60, r: 8, done: true };
+  const a = day("a", 1000, [set]), b = day("b", 2000, [warm, set]);
+  expect([sessionVolume(b), sessionSets(b), sessionReps(b)]).toEqual([480, 1, 8]);
+  expect(recordsOf(b, [a, b])).toEqual([]);
+  expect(exerciseHistory([b], "bench")[0]).toMatchObject({ top: 60, volume: 480, reps: 8 });
+  expect(muscleLoad([b], 0, () => ({ id: "bench", muscle: "chest", equip: "barbell" })).chest).toBe(1);
+  expect(lastSets([a, b], "bench")).toEqual([set]);
+  expect(exerciseHistory([day("c", 3000, [warm])], "bench")).toEqual([]);
 });
