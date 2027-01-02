@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { Text as RNText, View } from "react-native";
 
@@ -15,11 +16,13 @@ import { canPaste, copyText, pasteText, shareText } from "@/lib/share/send";
 import { repsText } from "@/lib/reps";
 import { fmtNum, some } from "@/lib/stats";
 import { commit, getState, removePlan, useStore } from "@/lib/store";
-import { display } from "@/lib/theme";
+import { symbolProps } from "@/lib/symbols";
+import { display, useThemeColors } from "@/lib/theme";
 
 /** A plan written by any AI: the request goes out, the answer comes back pasted. Nothing is saved until the person has seen it. */
 export default function AiPlanScreen() {
   const L = useL();
+  const c = useThemeColors();
   const lang = useLang();
   const toast = useToast();
   const ex = useExercises();
@@ -109,11 +112,17 @@ export default function AiPlanScreen() {
 
   return (
     <Page key="form">
-      <Text variant="caption" className="mb-item px-margin">
-        {canPaste
-          ? L("In Forge non c'è nessuna IA: copi la richiesta in un'IA esterna e incolli qui la risposta.", "There is no AI in Forge: you copy the request into an outside AI and paste its answer here.")
-          : L("In Forge non c'è nessuna IA: mandi la richiesta a un'IA esterna e incolli qui la risposta.", "There is no AI in Forge: you send the request to an outside AI and paste its answer here.")}
-      </Text>
+      <Panel className="mb-group flex-row items-center gap-item">
+        <SymbolView {...symbolProps("info.circle")} size={26} tintColor={c.primary} />
+        <View className="flex-1">
+          <Text className="font-semibold">{L("Serve un'IA esterna", "An outside AI is needed")}</Text>
+          <Text variant="caption">
+            {canPaste
+              ? L("Forge non integra alcuna IA. Copia la richiesta nel servizio che preferisci, poi incolla qui la risposta.", "Forge has no built-in AI. Copy the request into the service you prefer, then paste its answer here.")
+              : L("Forge non integra alcuna IA. Invia la richiesta al servizio che preferisci, poi incolla qui la risposta.", "Forge has no built-in AI. Send the request to the service you prefer, then paste its answer here.")}
+          </Text>
+        </View>
+      </Panel>
       <SectionTitle className="mb-stack">{L("1. Cosa vuoi", "1. What you want")}</SectionTitle>
       <Panel className="gap-item">
         <View className="gap-inline">
