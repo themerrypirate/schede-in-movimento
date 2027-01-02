@@ -45,6 +45,12 @@ export function isIphoneBrowser(): boolean {
   return ios && !window.matchMedia("(display-mode: standalone)").matches && !(navigator as { standalone?: boolean }).standalone;
 }
 
+/** Other iPhone browsers name themselves, except Brave, which looks like Safari but carries its own mark. */
+export function isSafari(): boolean {
+  const ua = navigator.userAgent;
+  return /Version\/[\d.]+.*Safari\//.test(ua) && !/CriOS|FxiOS|Focus|EdgiOS|OPiOS|OPT\/|DuckDuckGo|Ddg|GSA|YaBrowser|Brave/i.test(ua) && !("brave" in navigator);
+}
+
 export function openInApp(url: string): void {
   window.location.href = url;
 }

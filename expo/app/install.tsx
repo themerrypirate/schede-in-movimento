@@ -7,39 +7,30 @@ import { BigButton, Group, Page, Panel, Row, SectionTitle } from "@/components/a
 import { Text } from "@/components/ui/Text";
 import { go } from "@/lib/go";
 import { useL } from "@/lib/i18n";
-import { currentSiteBase } from "@/lib/share/incoming";
-import { isSafari, useInstallWay } from "@/lib/share/install";
+import { currentSiteBase, isIphoneBrowser, isSafari } from "@/lib/share/incoming";
 import { copyText } from "@/lib/share/send";
 import { hasOwnData, useStore } from "@/lib/store";
 import { display, onFlame } from "@/lib/theme";
 
-/** The steps to put Forge on the phone by hand, where the browser has no question of its own. */
+/** The steps to put Forge on an iPhone, which lets no page do it by itself. */
 export default function InstallScreen() {
   const L = useL();
-  const way = useInstallWay();
   const own = useStore(hasOwnData);
   const [copied, setCopied] = useState<boolean | null>(null);
 
-  if (!way) return <Redirect href="/" />;
+  if (!isIphoneBrowser()) return <Redirect href="/" />;
 
-  const iphone = way === "ios";
-  const elsewhere = iphone && !isSafari();
-  const steps: [title: string, detail: string][] = iphone
-    ? [
-        ...(elsewhere ? [[L("Apri Forge in Safari", "Open Forge in Safari"), L("Copia l'indirizzo qui sotto", "Copy the address below")] as [string, string]] : []),
-        [L("Tocca Condividi", "Tap Share"), L("Se non lo vedi, è nei tre puntini", "If you don't see it, it's in the three dots")],
-        [L("Aggiungi alla schermata Home", "Add to Home Screen"), L("Scorri l'elenco se non la vedi", "Scroll the list if you don't see it")],
-        [L("Tocca Aggiungi", "Tap Add"), L("Con \"Apri come app web\" acceso", "With \"Open as Web App\" on")],
-      ]
-    : [
-        [L("Apri il menu del browser", "Open the browser's menu"), L("Di solito tre puntini", "Usually three dots")],
-        [L("Tocca Installa", "Tap Install"), L("O \"Aggiungi a schermata Home\"", "Or \"Add to Home screen\"")],
-        [L("Conferma", "Confirm"), L("Trovi Forge tra le tue app", "Forge appears among your apps")],
-      ];
+  const elsewhere = !isSafari();
+  const steps: [title: string, detail: string][] = [
+    ...(elsewhere ? [[L("Apri Forge in Safari", "Open Forge in Safari"), L("Copia l'indirizzo qui sotto", "Copy the address below")] as [string, string]] : []),
+    [L("Tocca Condividi", "Tap Share"), L("Se non lo vedi, è nei tre puntini", "If you don't see it, it's in the three dots")],
+    [L("Aggiungi alla schermata Home", "Add to Home Screen"), L("Scorri l'elenco se non la vedi", "Scroll the list if you don't see it")],
+    [L("Tocca Aggiungi", "Tap Add"), L("Con \"Apri come app web\" acceso", "With \"Open as Web App\" on")],
+  ];
 
   return (
     <Page>
-      {iphone && own ? (
+      {own ? (
         <>
           <SectionTitle className="mb-stack">{L("Prima di tutto", "First of all")}</SectionTitle>
           <Panel className="mb-group gap-item">

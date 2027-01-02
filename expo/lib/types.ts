@@ -71,7 +71,15 @@ export interface Plan {
   routine?: boolean;
   /** A plan the trainer writes for this client: kept out of the trainer's own Training, Home and calendar. */
   clientId?: string;
+  /** A trainer's template: nobody trains with it, clients get copies. Kept out of the trainer's own screens too. */
+  model?: boolean;
   training?: Training;
+  /** On a client's plan, the version (`updatedAt`) last sent to them; 0 when never sent, missing on plans made before this was kept. */
+  sent?: number;
+  /** When it was first sent. */
+  begun?: number;
+  /** How many weeks it is meant to last; only the trainer sees it. */
+  weeks?: number;
   sample?: boolean;
 }
 
@@ -103,6 +111,8 @@ export interface Session {
   start: number;
   end?: number;
   note?: string;
+  /** The plan's exercises left undone when it was finished: only the trainer is told. */
+  skipped?: Pick<SessionEntry, "exId" | "exName" | "target" | "side">[];
   /** What the plan asked for when it was started (`trainingFor` in `lib/rest`). */
   training?: Training;
   /** The rest timer of this workout alone, when its plan asks for it; missing: the one in Options. */

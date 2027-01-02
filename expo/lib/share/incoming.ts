@@ -12,6 +12,9 @@ export function isAndroidBrowser(): boolean {
 export function isIphoneBrowser(): boolean {
   return false;
 }
+export function isSafari(): boolean {
+  return false;
+}
 export function openInApp(_url: string): void {}
 /** A phone has no address of its own: links use the published browser version, which opens on any phone. */
 export function currentSiteBase(): string {

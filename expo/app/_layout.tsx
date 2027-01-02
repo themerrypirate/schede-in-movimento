@@ -25,14 +25,13 @@ import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
-import { getLang, useL } from "../lib/i18n";
+import { useL } from "../lib/i18n";
 import { installHomeScreenTags, onIncomingHash, readIncomingHash } from "../lib/share/incoming";
 import { installOffline } from "../lib/offline";
-import { watchInstall } from "../lib/share/install";
 import { setPending } from "../lib/share/pending";
 import { hydrate, useBlocked, useReady, useStore } from "../lib/store";
 import { display, navigationThemes, palette, useAppColorScheme } from "../lib/theme";
-import { ToastHost, useToast } from "../components/ui/Toast";
+import { ToastHost } from "../components/ui/Toast";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -51,11 +50,9 @@ export default function RootLayout() {
   const ready = useReady();
   const blocked = useBlocked();
   const L = useL();
-  const toast = useToast();
   const colors = palette[scheme];
 
   useEffect(() => {
-    watchInstall(() => toast.show({ message: getLang() === "it" ? "Forge è tra le tue app" : "Forge is among your apps" }));
     installHomeScreenTags();
     installOffline();
     hydrate();
@@ -136,7 +133,9 @@ export default function RootLayout() {
                     <Stack.Screen name="session" options={{ title: L("Allenamento", "Workout"), gestureEnabled: true }} />
                     <Stack.Screen name="general-options" options={{ title: L("Generale", "General") }} />
                     <Stack.Screen name="workout-options" options={{ title: L("Allenamento", "Workout") }} />
-                    <Stack.Screen name="plan-options/[id]" options={{ title: L("Sforzo e recuperi", "Effort and rests") }} />
+                    <Stack.Screen name="plan-options/[id]" options={{ title: L("Opzioni della scheda", "Plan options") }} />
+                    <Stack.Screen name="plan-models" options={{ title: L("Modelli di scheda", "Plan templates") }} />
+                    <Stack.Screen name="plan-copy" options={{ title: L("Copia una scheda", "Copy a plan") }} />
                     <Stack.Screen name="install" options={{ title: L("Installa Forge", "Install Forge") }} />
                     <Stack.Screen name="support" options={{ title: L("Supporto", "Support") }} />
                     <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />
