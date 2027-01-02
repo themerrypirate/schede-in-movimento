@@ -143,6 +143,7 @@ export default function PlanScreen() {
           ...(model ? [] : [{ icon: "square.and.arrow.up" as const, label: L("Condividi", "Share"), onPress: share }]),
           { icon: "ellipsis.circle", label: L("Altro", "More"), menu: [
             ...(ptOn && !model && !routine && !plan.from && plan.days.some((d) => d.items.length) ? [{ label: L("Salva come modello", "Save as a template"), icon: "plus" as const, onPress: toModel }] : []),
+            ...(!model && plan.days.some((d) => d.items.length) ? [{ label: L("Crea il PDF", "Make a PDF"), icon: "doc.text" as const, onPress: () => go(`/plan-pdf/${plan.id}`) }] : []),
             { label: model ? L("Elimina modello", "Delete template") : routine ? L("Elimina routine", "Delete routine") : L("Elimina scheda", "Delete plan"), icon: "trash", destructive: true, onPress: remove },
           ] },
         ]}

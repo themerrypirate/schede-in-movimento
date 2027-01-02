@@ -136,6 +136,7 @@ export default function RootLayout() {
                     <Stack.Screen name="plan-options/[id]" options={{ title: L("Opzioni della scheda", "Plan options") }} />
                     <Stack.Screen name="plan-models" options={{ title: L("Modelli di scheda", "Plan templates") }} />
                     <Stack.Screen name="plan-copy" options={{ title: L("Copia una scheda", "Copy a plan") }} />
+                    <Stack.Screen name="plan-pdf/[id]" options={{ title: L("Scheda in PDF", "Plan as PDF") }} />
                     <Stack.Screen name="support" options={{ title: L("Supporto", "Support") }} />
                     <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />
                     <Stack.Screen name="send" options={{ title: L("Invia al trainer", "Send to trainer") }} />
