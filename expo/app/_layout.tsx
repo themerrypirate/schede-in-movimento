@@ -129,6 +129,7 @@ export default function RootLayout() {
                   >
                     <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                     <Stack.Screen name="session" options={{ title: L("Allenamento", "Workout"), gestureEnabled: true }} />
+                    <Stack.Screen name="general-options" options={{ title: L("Generale", "General") }} />
                     <Stack.Screen name="workout-options" options={{ title: L("Allenamento", "Workout") }} />
                     <Stack.Screen name="plan-options/[id]" options={{ title: L("Sforzo e recuperi", "Effort and rests") }} />
                     <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />

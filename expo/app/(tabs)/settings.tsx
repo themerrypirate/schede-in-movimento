@@ -2,7 +2,7 @@ import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react
 
 import { onTabGround } from "@/components/app/Backdrop";
 import { BigButton, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
-import { SegmentedControl, Stepper, Toggle } from "@/components/native";
+import { Stepper, Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { go } from "@/lib/go";
@@ -29,38 +29,10 @@ function SettingsScreen() {
         <ScreenTitle>{L("Opzioni", "Options")}</ScreenTitle>
       </View>
 
-      <Panel className="mb-group gap-inset">
-        <View className="gap-inline">
-          <Text variant="caption">{L("Lingua", "Language")}</Text>
-          <SegmentedControl
-            options={[{ label: "Auto", value: "auto" }, { label: "Italiano", value: "it" }, { label: "English", value: "en" }]}
-            value={s.lang}
-            onChange={(lang) => updateSettings({ lang })}
-          />
-        </View>
-        <View className="gap-inline">
-          <Text variant="caption">{L("Aspetto", "Appearance")}</Text>
-          <SegmentedControl
-            options={[{ label: "Auto", value: "auto" }, { label: L("Chiaro", "Light"), value: "light" }, { label: L("Scuro", "Dark"), value: "dark" }]}
-            value={s.theme ?? "auto"}
-            onChange={(theme) => updateSettings({ theme })}
-          />
-        </View>
-      </Panel>
-
       <Group className="mb-group">
+        <Row title={L("Generale", "General")} detail={L("Lingua, aspetto e pass palestra", "Language, appearance and gym pass")} onPress={() => go("/general-options")} chevron />
         <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron last />
       </Group>
-
-      <SectionTitle className="mb-stack">Home</SectionTitle>
-      <Panel className="mb-group">
-        <Toggle
-          label={L("Pass palestra", "Gym pass")}
-          detail={L("Aggiunge alla Home la foto della tessera o del codice d'ingresso, pronta da mostrare", "Adds a photo of your membership card or entry code to Home, ready to show")}
-          value={s.passOn}
-          onChange={(passOn) => updateSettings({ passOn })}
-        />
-      </Panel>
 
       <SectionTitle className="mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
       <Group className="mb-item">
