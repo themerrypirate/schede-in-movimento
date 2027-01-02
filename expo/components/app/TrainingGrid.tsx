@@ -45,7 +45,7 @@ export function TrainingGrid({ trained, now, lang, label, inset = 0 }: { trained
 
   return (
     <View className={inset ? undefined : "px-margin"} accessible accessibilityLabel={label(count, cols)}>
-      <View style={{ height: 20 }}>
+      <View style={{ height: 20 * Math.max(1, win.fontScale) }}>
         {columns.map((week, col) => {
           const first = week.find((d) => new Date(d.t).getDate() === 1);
           if (!first || col > cols - 3) return null;

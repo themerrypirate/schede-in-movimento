@@ -56,6 +56,8 @@ test("an automatic copy is due after a workout, a day or a week, and again after
   expect(autoDue(auto({}), ended(noon - 1), noon + HOUR)).toBe(false);
   expect(autoDue(auto({}), ended(noon + 1), noon + HOUR)).toBe(true);
   expect(autoDue(auto({}), ended(noon - 1, noon + 1), noon + HOUR)).toBe(true);
+  // Still being corrected: a copy at every key would push out the older ones.
+  expect(autoDue(auto({}), ended(noon - 1, noon + HOUR - 5000), noon + HOUR)).toBe(false);
   expect(autoDue(auto({ every: "day" }), ended(noon + 1), noon + 11 * HOUR)).toBe(false);
   expect(autoDue(auto({ every: "day" }), ended(1), noon + 13 * HOUR)).toBe(true);
   expect(autoDue(auto({ every: "week" }), ended(1), noon + 167 * HOUR)).toBe(false);

@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
+import { FlatList, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { BodyTrend } from "@/components/app/BodyTrend";
 import { ProgressBlocks, WorkFigure } from "@/components/app/ProgressBlocks";
 import { BigButton, Group, melt, Panel, Row, SectionTitle, strip } from "@/components/app/ui";
@@ -64,7 +65,7 @@ export default function ClientScreen() {
     });
   };
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardRoom>
       <Stack.Screen options={{ title: L("Cliente", "Client") }} />
       <HeaderActions
         actions={[{
@@ -182,6 +183,6 @@ export default function ClientScreen() {
           </View>
         )}
       />
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }
