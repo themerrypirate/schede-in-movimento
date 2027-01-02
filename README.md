@@ -12,6 +12,7 @@ A clean, offline workout log for Android and the browser. No account, no server:
 - **Calendar**: assign a workout to any day.
 - **Progress**: totals, muscle map, balance between muscle groups, estimated maxes, body measurements, progress photos and history.
 - **Personal trainer mode**: write plans for clients and share them as a link; clients send their workouts back the same way.
+- **Plans on paper**: turn any plan into a PDF manual to print or send, with pictures, pages to write the weights on, and a code that opens the same plan in the app.
 - **Backup**: save everything to one file and restore it on another device.
 - **Moving from another app**: import the CSV export of Hevy, Strong, FitNotes, or any table with date, exercise, weight and reps.
 - Italian and English.

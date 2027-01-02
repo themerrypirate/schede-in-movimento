@@ -4,6 +4,8 @@ import { File, Paths } from "expo-file-system";
 import type * as SharingModule from "expo-sharing";
 import { AppState, Platform, Share } from "react-native";
 
+import { pickFolder, writeInFolder } from "../folder";
+
 const Sharing: typeof SharingModule | null = requireOptionalNativeModule("ExpoSharing") ? require("expo-sharing") : null;
 const Picker: typeof PickerModule | null = requireOptionalNativeModule("ExpoDocumentPicker") ? require("expo-document-picker") : null;
 
@@ -50,17 +52,27 @@ export async function copyText(_text: string): Promise<boolean> {
   return false;
 }
 
-export async function shareFile(name: string, content: string): Promise<ShareOutcome> {
+export async function shareFile(name: string, content: string | Uint8Array, mimeType = "text/plain"): Promise<ShareOutcome> {
   if (!Sharing) return "unavailable";
   try {
     const file = new File(Paths.cache, name);
     file.create({ overwrite: true });
     await file.write(content);
-    await Sharing.shareAsync(file.uri, { mimeType: "text/plain", dialogTitle: name });
+    await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: name });
     return "shared";
   } catch {
     return "cancelled";
   }
+}
+
+export const canSharePdf = (): boolean => Sharing !== null;
+
+/** Saves a file in a folder of the phone the person picks. */
+export async function saveFile(name: string, content: string | Uint8Array, mimeType = "text/plain"): Promise<ShareOutcome> {
+  const folder = await pickFolder();
+  if (!folder) return "cancelled";
+  if (folder === "failed") return shareFile(name, content, mimeType);
+  return (await writeInFolder(folder, name, content, mimeType)) ? "saved" : "unavailable";
 }
 
 /** The text of a file the person picks; null when they cancel. */
