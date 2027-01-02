@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/ExerciseFilter";
 import { glass, melt, Row, strip } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
+import { answerExercise } from "@/lib/ask-exercise";
 import { exerciseName, startOf } from "@/lib/exercises";
 import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
@@ -18,14 +19,14 @@ import { space } from "@/lib/theme";
 import type { MuscleId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** Opened to add an exercise to the running workout (`mode=session`), to a finished one (`mode=history`) or to a plan's day (`mode=plan`). */
+/** Opened to add an exercise to the running workout (`mode=session`), to a finished one (`mode=history`) to a plan's day (`mode=plan`), or for whoever called `askExercise` (`mode=ask`). */
 export default function ExercisePicker() {
   const L = useL();
   const lang = useLang();
   const insets = useSafeAreaInsets();
-  const { mode, planId, dayId, circuit, sessionId } = useLocalSearchParams<{ mode: string; planId?: string; dayId?: string; circuit?: string; sessionId?: string }>();
+  const { mode, q: asked, planId, dayId, circuit, sessionId } = useLocalSearchParams<{ mode: string; q?: string; planId?: string; dayId?: string; circuit?: string; sessionId?: string }>();
   const ex = useExercises();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(asked ?? "");
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
 
@@ -37,7 +38,8 @@ export default function ExercisePicker() {
   const choose = (exId: string) => {
     if (chosen.current) return;
     chosen.current = true;
-    if (mode === "plan" && planId && dayId) {
+    if (mode === "ask") answerExercise(exId);
+    else if (mode === "plan" && planId && dayId) {
       const item = { id: newId(), exId, ...startOf(ex.find(exId)) };
       updateDay(planId, dayId, (d) => (circuit ? addToCircuit(d, circuit, item) : { ...d, items: [...d.items, item] }));
     } else if (mode === "history" && sessionId) addEntryToSession(sessionId, exId, lang);

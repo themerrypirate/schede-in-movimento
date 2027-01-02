@@ -177,7 +177,10 @@ function RoutineScreen() {
             {part === "routines" ? (
               <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova routine", "New routine")} onPress={() => go(() => `/plan/${addPlan(L("Nuova routine", "New routine"), true).id}`)} />
             ) : part === "plans" ? (
-              <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova scheda", "New plan")} onPress={() => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} />
+              <View className="gap-stack">
+                <BigButton tone={items.length === 0 ? "primary" : "quiet"} label={L("Nuova scheda", "New plan")} onPress={() => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan")).id}`)} />
+                <BigButton tone="quiet" label={L("Crea con l'IA", "Create with AI")} onPress={() => go("/ai-plan")} />
+              </View>
             ) : undefined}
           </View>
         }
