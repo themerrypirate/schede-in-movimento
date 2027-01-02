@@ -17,7 +17,7 @@ const item = (patch: Partial<PlanItem> = {}): PlanItem => ({ id: "i", exId: "ben
 const plan = (...days: PlanItem[][]): Plan => ({ id: "p", shareId: "p", name: "Forza", updatedAt: 1, days: days.map((items, i) => ({ id: `${i}`, name: `Giorno ${i}`, items })) });
 const muscles = Object.fromEntries(["chest", "back", "shoulders", "biceps", "triceps", "forearms", "abs", "glutes", "quads", "hamstrings", "calves"].map((m) => [m, m])) as PlanDoc["muscles"];
 const make = (p: Plan, patch: Partial<PlanDoc> = {}) =>
-  strFromU8(planPdf({ plan: p, client: "", trainer: "", lang: "it", at: 0, muscles, log: false, invite: "page", link: "https://a.b/#d=x", site: "https://a.b/", exercise: () => ({ name: "Panca", muscle: "chest", tools: "Bilanciere", bare: false }), ...patch }, fonts), true);
+  strFromU8(planPdf({ plan: p, client: "", trainer: "", lang: "it", at: 0, muscles, log: false, link: "https://a.b/#d=x", site: "https://a.b/", exercise: () => ({ name: "Panca", muscle: "chest", tools: "Bilanciere", bare: false }), ...patch }, fonts), true);
 const pages = (pdf: string) => Number(/\/Type \/Pages \/Count (\d+)/.exec(pdf)![1]);
 const links = (pdf: string) => [...pdf.matchAll(/\/URI \((.*?)\)/g)].map((m) => m[1]);
 
@@ -27,8 +27,8 @@ test("the file is sound: every object is where the table says", () => {
   expect(pdf.slice(table, table + 4)).toBe("xref");
   const places = pdf.slice(table).match(/\d{10} 00000 n/g)!;
   places.forEach((p, i) => expect(pdf.slice(Number(p.slice(0, 10))).startsWith(`${i + 1} 0 obj`)).toBe(true));
-  // First page, both days on one sheet, the log, the invitation.
-  expect(pages(pdf)).toBe(4);
+  // First page, both days on one sheet, the log.
+  expect(pages(pdf)).toBe(3);
   expect(pdf).not.toContain("NaN");
 });
 
@@ -62,13 +62,9 @@ test("the code holds the plan, or only the app's address when the plan is too lo
   expect(links(pdf)).toContain("https://a.b/");
 });
 
-test("a day stays on one sheet when smaller pictures are enough, and the invitation can go on the first page", () => {
+test("a day stays on one sheet when smaller pictures are enough", () => {
   const eight = plan(Array.from({ length: 8 }, () => item()), Array.from({ length: 5 }, () => item()));
-  const pictures = new Map();
-  expect(pages(make(eight, { pictures }))).toBe(4);
-  const strip = make(eight, { pictures, invite: "cover" });
-  expect(pages(strip)).toBe(3);
-  expect(links(strip)).toContain("https://a.b/#d=x");
+  expect(pages(make(eight, { pictures: new Map() }))).toBe(3);
 });
 
 test("the credit goes with the pictures", () => {
@@ -79,7 +75,7 @@ test("the credit goes with the pictures", () => {
 test("nothing is written outside the page, however much there is", () => {
   const many = Array.from({ length: 30 }, (_, i) => item({ note: "nota ".repeat(i * 20), each: i % 2 ? Array.from({ length: i === 29 ? 99 : 1 + i }, () => ({ reps: "12-15", weight: 102.5 })) : undefined, sets: i === 29 ? 99 : 1 + i }));
   const p = { ...plan(many, ...Array.from({ length: 24 }, () => [item()])), note: "riga\n".repeat(200) };
-  for (const invite of ["page", "cover"] as const) within(make(p, { client: "nome ".repeat(20), trainer: "nome ".repeat(20), log: true, pictures: new Map(), invite }));
+  within(make(p, { client: "nome ".repeat(20), trainer: "nome ".repeat(20), log: true, pictures: new Map() }));
 });
 function within(pdf: string) {
   for (const m of pdf.matchAll(/\/Length (\d+) >>\nstream\n/g)) {

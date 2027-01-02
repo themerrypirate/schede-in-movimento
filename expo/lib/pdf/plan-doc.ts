@@ -12,8 +12,8 @@ import { flame, onFlame } from "../flame";
 import type { Circuit, MuscleId, Plan, PlanDay, PlanItem, SetTarget } from "../types";
 import { Pdf } from "./writer";
 
-// The plan as a printed manual, A4, on as few sheets as it can: a first page with the cover, the trainer's note and only
-// the explanations it needs, the days, a page to write the weights on, and an invitation to open the same plan in Forge.
+// The plan as a printed manual, A4, on as few sheets as it can: a first page with the cover, the trainer's note, only
+// the explanations it needs and an invitation to open the same plan in Forge, then the days and a page to write the weights on.
 // Dark ink on white past the cover: it must read well from a black and white printer too, so nothing is said by colour alone.
 
 export interface PlanDoc {
@@ -31,8 +31,6 @@ export interface PlanDoc {
   pictures?: Map<string, Uint8Array[]>;
   /** Adds the pages to write the weights on. */
   log: boolean;
-  /** Where the invitation to Forge goes: a page of its own at the end, or a strip at the foot of the first one. */
-  invite: "page" | "cover";
   /** The plan's own link, and the app's address. */
   link: string;
   site: string;
@@ -143,6 +141,12 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     return `${some(d.items.length, L("esercizio", "exercise"), L("esercizi", "exercises"))} · ${some(sets, L("serie", "set"), L("serie", "sets"))}`;
   };
 
+  /** What is left of a page is for the pen. */
+  const writeHere = (from: number, to: number) => {
+    if (to - from <= 92) return;
+    label(L("Appunti", "Notes"), M, from + 30, soft, 8);
+    for (let i = 1; i <= Math.min(5, Math.floor((to - from - 34) / 22)); i++) pdf.line(M, from + 32 + i * 22, W - M, from + 32 + i * 22, "#a9adb4", 0.5, [1, 2.5]);
+  };
   /** A page with its running head; the foot is written at the end, when the pages are counted. */
   const sheet = () => {
     pdf.addPage();
@@ -151,10 +155,9 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
   };
 
   // The first page says it all: cover, note, days, how to read it. Each piece is measured, goes there if there is room
-  // and otherwise on a page after it; the dark band takes what is left.
+  // and otherwise on a page after it. The dark band stays small: it costs ink.
   type Piece = { height: number; draw: (y: number) => void; /** Only worth having if it costs no sheet. */ extra?: boolean };
-  const strip = doc.invite === "cover" ? 156 : 0;
-  const bandMin = 236, bandMax = strip ? 520 : 640, cellsTall = 78, end = H - 36;
+  const strip = 156, band = 212, cellsTall = 78, end = H - 36;
   const terms = termsOf({ ...plan, days }, lang, blanks);
   const pieces: Piece[] = [];
   const noteLines = plan.note ? pdf.wrap(plan.note, { font: "body", size: 10 }, INNER - 32, 88) : [];
@@ -207,7 +210,7 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     });
   }
   const fits = new Set<Piece>();
-  let room = end - strip - bandMin - cellsTall;
+  let room = end - strip - band - cellsTall;
   for (const p of [...pieces.filter((x) => !x.extra), ...pieces.filter((x) => x.extra)]) {
     if (p.height > room) continue;
     fits.add(p);
@@ -239,13 +242,9 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     const TOP = 50;
     let y = TOP;
     const put = (draw: () => void) => pages[pages.length - 1].push(draw);
-    // What is left of a page is for the pen.
     const close = () => {
-      const from = y, free = FOOT - y;
-      if (pages.length && free > 92) put(() => {
-        label(L("Appunti", "Notes"), M, from + 30, soft, 8);
-        for (let i = 1; i <= Math.min(5, Math.floor((free - 34) / 22)); i++) pdf.line(M, from + 32 + i * 22, W - M, from + 32 + i * 22, "#a9adb4", 0.5, [1, 2.5]);
-      });
+      const from = y;
+      if (pages.length) put(() => writeHere(from, FOOT));
     };
     const open = () => { close(); pages.push([]); y = TOP; };
     days.forEach((day, at) => {
@@ -473,12 +472,6 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     });
   }
 
-  if (doc.invite === "page") {
-    sheet();
-    pdf.bookmark(L("Questa scheda in Forge", "This plan in Forge"));
-    invite();
-  }
-
   // The first page is written last, when the pages of the days are known.
   pdf.goTo(0);
   cover();
@@ -488,7 +481,7 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
   }
 
   function cover() {
-    const edge = Math.min(bandMax, bandMin + room);
+    const edge = band;
     pdf.rect([0, 0, W, edge], night);
     // The slanted bar is the arm of the F in the icon.
     pdf.poly([[0, edge - 5], [W * 0.62, edge - 5], [W * 0.62 - 3, edge + 7], [0, edge + 7]], fire([0, 0], [W * 0.62, 0]));
@@ -531,7 +524,8 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
       p.draw(y);
       y += p.height;
     }
-    if (strip) inviteStrip(end - strip + 16);
+    writeHere(y - 14, end - strip);
+    invite(end - strip + 16);
   }
 
   function brandHead() {
@@ -565,64 +559,20 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     pdf.link([x, y - 12, w, 16], doc.site);
   }
 
-  function inviteStrip(top: number) {
+  function invite(top: number) {
     const tall = strip - 16, box = tall - 20;
     pdf.rect([M, top, INNER, tall], night, { radius: 10 });
     const own = code(M + 10, top + 10, box, 7);
     const x = M + box + 30, width = W - M - 18 - x;
-    pdf.text(own ? L("La tua scheda, sempre con te", "Your plan, always with you") : L("Allenati con Forge", "Train with Forge"), x, top + 32, { font: "title", size: 23, color: "#ffffff" });
+    pdf.text(L("Lascia la penna a casa", "Leave the pen at home"), x, top + 32, { font: "title", size: 23, color: "#ffffff" });
     para(own
-      ? L("Inquadra il codice e aprila in Forge, l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code to open it in Forge, the app that guides you set by set, times your rests and remembers your weights.")
+      ? L("Inquadra il codice e apri questa scheda in Forge, l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code to open this plan in Forge, the app that guides you set by set, times your rests and remembers your weights.")
       : L("Inquadra il codice e scopri l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code and discover the app that guides you set by set, times your rests and remembers your weights."), x, top + 50, width, { size: 10, color: "#d8dade" });
     const t = L("Gratuita, senza registrazione", "Free, no sign-up");
     const w = pdf.measure(t, { font: "title", size: 12 }) + 20;
     pdf.rect([x, top + tall - 48, w, 19], fire([x, 0], [x + w, 0]), { radius: 4 });
     pdf.text(t, x + w / 2, top + tall - 34.5, { font: "title", size: 12, color: onFlame, align: "center" });
     address(x, top + tall - 13, width, 9);
-  }
-
-  function invite() {
-    let y = 106;
-    label(L("Forge, la tua app di allenamento", "Forge, your workout app"), M, y - 24, ember, 10);
-    y += 22;
-    const side = 232, cardAt = 206;
-    pdf.rect([M, cardAt, INNER, side + 44], night, { radius: 12 });
-    const qx = M + 22, qy = cardAt + 22;
-    const own = code(qx, qy, side, 14);
-    const head = own ? L("La tua scheda, sempre con te", "Your plan, always with you") : L("Allenati con Forge", "Train with Forge");
-    let size = 50;
-    while (pdf.measure(head, { font: "title", size }) > INNER) size -= 1;
-    pdf.text(head, M - 2, y, { font: "title", size, color: ink });
-    para(own
-      ? L("Questa scheda è nata in Forge, e lì dà il meglio: ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda ogni tuo carico.", "This plan was made in Forge, and that is where it works best: it guides you set by set, times your rests and remembers every weight.")
-      : L("Forge ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda ogni tuo carico.", "Forge guides you set by set, times your rests and remembers every weight."), M, y + 28, 440, { size: 12.5, color: soft });
-    const tx = qx + side + 24, tw = M + INNER - 20 - tx;
-    let ty = qy + 30;
-    for (const l of pdf.wrap(own ? L("Aprila sul telefono", "Open it on your phone") : L("Provala subito", "Try it now"), { font: "title", size: 27 }, tw)) { pdf.text(l, tx, ty, { font: "title", size: 27, color: "#ffffff" }); ty += 28; }
-    para(own
-      ? L("Inquadra il codice con la fotocamera. Trovi già tutto al suo posto: esercizi, serie, carichi e recuperi. Ti basta salvarla.", "Point your camera at the code. Everything is already in place: exercises, sets, weights and rests. Just save it.")
-      : L("Inquadra il codice con la fotocamera: Forge si apre subito, senza installare nulla.", "Point your camera at the code: Forge opens at once, with nothing to install."), tx, ty + 2, tw, { size: 11.5, color: "#d8dade", lead: 1.45 });
-    const by = qy + side - 74;
-    pdf.rect([tx, by, tw, 26], fire([tx, 0], [tx + tw, 0]), { radius: 6 });
-    pdf.text(L("Gratuita, senza registrazione", "Free, no sign-up"), tx + tw / 2, by + 17.5, { font: "title", size: 14.5, color: onFlame, align: "center" });
-    label(L("Oppure visita", "Or visit"), tx, qy + side - 24, "#9a9fa8", 8);
-    address(tx, qy + side - 8, tw, 11);
-    y = cardAt + side + 44 + 52;
-    const points: [string, string][] = [
-      [L("Ti concentri solo sull'allenamento", "Focus on your workout"), L("Segni ogni serie con un tocco e ritrovi i carichi dell'ultima volta.", "Tick each set with one tap and find last time's weights.")],
-      [L("Recuperi al secondo", "Rests to the second"), L("Il timer parte a fine serie e ti avvisa quando è ora di riprendere.", "The timer starts after each set and tells you when to go again.")],
-      [L("Vedi quanto sei migliorato", "See how far you've come"), L("Record, grafici e muscoli allenati, settimana dopo settimana.", "Records, charts and trained muscles, week after week.")],
-      trainer
-        ? [L(`${trainer} segue i tuoi progressi`, `${trainer} follows your progress`), L("Basta un messaggio per inviare gli allenamenti svolti.", "Send the workouts you've done in a simple message.")]
-        : [L("I tuoi dati restano tuoi", "Your data stays yours"), L("Rimangono sul tuo telefono, e da nessun'altra parte.", "It stays on your phone, and nowhere else.")],
-    ];
-    points.forEach(([t, d], i) => {
-      const px = M + (i % 2) * (INNER / 2 + 8), py = y + Math.floor(i / 2) * 80, pw = INNER / 2 - 24;
-      pdf.poly([[px + 2.5, py - 11], [px + 7, py - 11], [px + 4.5, py + 1], [px, py + 1]], flame[2]);
-      const lines = pdf.wrap(t, { font: "title", size: 16 }, pw, 2);
-      lines.forEach((l, k) => pdf.text(l, px + 15, py + k * 17, { font: "title", size: 16, color: ink }));
-      para(d, px + 15, py + 16 + (lines.length - 1) * 17, pw, { size: 10.5, color: soft });
-    });
   }
 
   for (let p = 1; p < pdf.pageCount; p++) {

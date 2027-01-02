@@ -66,7 +66,7 @@ export async function makePlanPdf(plan: Plan, { client, trainer, pictures, log }
   const payload = planToPayload(plan, { ...s, settings: { ...s.settings, name: trainer } });
   return planPdf(
     {
-      plan, client, trainer, lang, at: Date.now(), log, invite: "page",
+      plan, client, trainer, lang, at: Date.now(), log,
       exercise: (id) => {
         const e = findExercise(id, s.customExercises);
         return { name: exerciseName(e, lang, pick(GONE, lang)), muscle: e?.muscle, second: e?.second, tools: e ? equipLabel(e, lang) : "", bare: !e || e.equip === "body" || Boolean(e.kind) };
