@@ -3,7 +3,7 @@ import { FlatList, View } from "react-native";
 
 import { onTabGround } from "@/components/app/Backdrop";
 import { BodyMap } from "@/components/app/BodyMap";
-import { LineChart } from "@/components/app/LineChart";
+import { BodyTrend } from "@/components/app/BodyTrend";
 import { PhotoThumb } from "@/components/app/Photos";
 import { Maxes, ProgressBlocks, WorkFigure } from "@/components/app/ProgressBlocks";
 import { RadarChart } from "@/components/app/RadarChart";
@@ -15,11 +15,12 @@ import { SegmentedControl } from "@/components/native";
 import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { useExercises } from "@/lib/hooks";
-import { fmtDate, GROUP_NAMES, MEASURE_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
+import { fmtDate, GROUP_NAMES, MUSCLE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { DAY, fmtDelta, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, some } from "@/lib/stats";
+import { seriesOf } from "@/lib/measures";
+import { DAY, fmtNum, groupShares, type MuscleGroup, muscleLoad, sessionMinutes, sessionSets, some } from "@/lib/stats";
 import { useStore } from "@/lib/store";
-import { MEASURE_KEYS, type MuscleId } from "@/lib/types";
+import type { MuscleId } from "@/lib/types";
 
 const PERIODS = ["30", "90", "180", "365"] as const;
 // Clockwise from the top, upper body on the upper half.
@@ -41,10 +42,9 @@ function ProgressScreen() {
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
   const done = sessions.filter((s) => s.end);
   const allMeasures = useStore((s) => s.settings.allMeasures);
-  const latest = measures[0];
-  const others = latest ? MEASURE_KEYS.filter((k) => k !== "weight" && latest[k] != null) : [];
-  const weights = measures.filter((m) => m.weight != null).map((m) => ({ x: m.date, y: m.weight as number })).reverse();
-  const weightDelta = weights.length > 1 ? Math.round((weights[weights.length - 1].y - weights[0].y) * 10) / 10 : 0;
+  // While the other measurements are off, the ones noted before stay out of sight here too.
+  const body = allMeasures ? measures : measures.filter((m) => m.weight).map((m) => ({ id: m.id, date: m.date, weight: m.weight }));
+  const weight = seriesOf(body, "weight").pop();
   const load = useMemo(() => muscleLoad(sessions, hour - days * DAY, ex.find), [sessions, ex, days, hour]);
   const shares = groupShares(load);
   const total = Object.values(load).reduce((a, b) => a + b, 0);
@@ -118,33 +118,17 @@ function ProgressScreen() {
           <Disclosure
             boxed
             className="mt-item"
-            title={L("Misurazioni", "Measurements")}
-            summary={weights.length ? `${fmtNum(weights[weights.length - 1].y)} kg` : undefined}
+            title={L("Peso e misure", "Weight and measurements")}
+            defaultOpen={body.length > 0}
+            summary={weight ? `${fmtNum(weight.y)} kg` : undefined}
           >
-            <View className="px-inset pb-inset">
-              {weights.length ? (
-                <>
-                  <Figure value={fmtNum(weights[weights.length - 1].y)} unit="kg" size={48} />
-                  <Text variant="caption">
-                    {fmtDate(weights[weights.length - 1].x, lang)}
-                    {weightDelta ? ` · ${fmtDelta(weightDelta)} kg ${L("dall'inizio", "since the start")}` : ""}
-                  </Text>
-                  {weights.length > 1 ? (
-                    <View className="mt-item">
-                      <LineChart data={weights} format={(y) => `${fmtNum(y)} kg`} label={L("Peso", "Weight")} height={120} />
-                    </View>
-                  ) : null}
-                </>
-              ) : (
-                <Text variant="caption">{L("Ancora nessun peso registrato.", "No weight logged yet.")}</Text>
-              )}
-              {allMeasures && others.length ? (
-                <Text variant="caption" className="mt-item">
-                  {others.map((k) => `${pick(MEASURE_NAMES[k], lang)} ${fmtNum(latest?.[k] ?? 0)} ${MEASURE_NAMES[k][2]}`).join(" · ")}
-                </Text>
-              ) : null}
-              <View className="mt-inset">
-                <BigButton tone="quiet" label={weights.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi il peso", "Add your weight")} onPress={() => go("/measures")} />
+            <View className="pb-inset">
+              <BodyTrend measures={body} />
+              <View className="px-inset">
+                {body.length ? null : <Text variant="caption">{L("Segna il peso e, se vuoi, altre misure: qui vedi come cambiano.", "Log your weight and, if you like, other measurements: here you see how they change.")}</Text>}
+                <View className="mt-inset">
+                  <BigButton tone="quiet" label={body.length ? L("Aggiungi o rivedi", "Add or review") : L("Aggiungi il peso", "Add your weight")} onPress={() => go("/measures")} />
+                </View>
               </View>
             </View>
           </Disclosure>
