@@ -1,6 +1,7 @@
 import { trainingOf } from "../circuits";
 import { BUILTIN, MUSCLES } from "../exercises";
 import { newId } from "../id";
+import { mergeMeasures, ownMeasures, packMeasures, withoutDays } from "../measures";
 import { IMPORTED } from "../other-apps";
 import { tidyReps } from "../reps";
 import { trainingToSend } from "../rest";
@@ -112,8 +113,9 @@ export function importPlan(state: AppState, payload: PlanPayload, now = Date.now
   };
 }
 
-/** The client's finished workouts since `since`, and the ones corrected since then; examples are never sent, workouts from other apps only when asked for. */
-export function buildReport(state: Pick<AppState, "sessions" | "settings">, since: number, now: number, imported = false): ReportPayload {
+/** The client's finished workouts since `since`, and the ones corrected since then; examples are never sent, workouts from other apps, and weight and measurements, only when asked for. */
+export function buildReport(state: Pick<AppState, "sessions" | "settings" | "measures">, since: number, now: number, imported = false, measures = false): ReportPayload {
+  const m = measures ? packMeasures(ownMeasures(state)) : [];
   return {
     t: "r",
     v: 1,
@@ -143,10 +145,11 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings">, sinc
           })
           .filter((e) => e[3].length > 0 || e[2]),
       })),
+    ...(m.length ? { m } : {}),
   };
 }
 
-export interface ReportResult { state: AppState; clientId: string; added: number; updated: number; duplicates: number }
+export interface ReportResult { state: AppState; clientId: string; added: number; updated: number; duplicates: number; /** Weight or measurements changed here. */ measured: boolean }
 
 /** The client this sender was linked to before: sure, so their workouts go there without asking. */
 export function linkedClient(state: Pick<AppState, "clients">, payload: ReportPayload): Client | undefined {
@@ -214,21 +217,25 @@ export function mergeReport(state: AppState, payload: ReportPayload, clientId: s
   const wrong = moved ? linked : undefined;
   const inLink = new Set(payload.s.map((x) => x.id));
   const taken = wrong?.sessions.filter((x) => inLink.has(x.id)) ?? [];
+  const measures = mergeMeasures(existing, payload.m, payload.at);
   const client: Client = {
     ...existing,
+    ...(measures ? { measures } : {}),
+    ...(payload.m ? { measuresAt: Math.max(existing?.measuresAt ?? 0, payload.at) } : {}),
     id: existing?.id ?? newId(),
     ...(moved ? { senderId: payload.c.id } : {}),
     name: existing?.name || newName.trim(),
     sessions: [...(existing?.sessions ?? []).filter((s) => !ids.has(s.id)), ...fresh].sort((a, b) => b.start - a.start),
     lastReceived: Math.max(existing?.lastReceived ?? 0, payload.at),
-    ...(fresh.length || moved
+    ...(fresh.length || moved || measures
       ? {
           lastReport: {
             ids: [...ids],
             replaced: (existing?.sessions ?? []).filter((x) => ids.has(x.id)),
             received: existing?.lastReceived ?? 0,
+            ...(measures ? { measures: { measures: existing?.measures, measuresAt: existing?.measuresAt } } : {}),
             ...(existing ? {} : { created: true }),
-            ...(moved ? { linked: true, ...(existing?.senderId ? { senderId: existing.senderId } : {}), ...(wrong ? { from: wrong.id } : {}), ...(taken.length ? { taken } : {}) } : {}),
+            ...(moved ? { linked: true, ...(existing?.senderId ? { senderId: existing.senderId } : {}), ...(wrong ? { from: wrong.id } : {}), ...(taken.length ? { taken } : {}), ...(wrong && payload.m ? { takenMeasures: { measures: wrong.measures, measuresAt: wrong.measuresAt } } : {}) } : {}),
           },
         }
       : {}),
@@ -236,7 +243,7 @@ export function mergeReport(state: AppState, payload: ReportPayload, clientId: s
   // A sender belongs to one client only.
   const others = state.clients.map((c) => {
     if (c.id === client.id) return client;
-    if (c.id === wrong?.id) return { ...c, senderId: undefined, sessions: c.sessions.filter((x) => !inLink.has(x.id)), lastReport: undefined };
+    if (c.id === wrong?.id) return { ...c, senderId: undefined, sessions: c.sessions.filter((x) => !inLink.has(x.id)), lastReport: undefined, ...(payload.m ? { measures: withoutDays(c.measures, payload.m), measuresAt: undefined } : {}) };
     return c.senderId === payload.c.id ? { ...c, senderId: undefined } : c;
   });
   return {
@@ -245,6 +252,7 @@ export function mergeReport(state: AppState, payload: ReportPayload, clientId: s
     added: fresh.length - updated,
     updated,
     duplicates,
+    measured: measures !== null,
   };
 }
 
@@ -259,12 +267,13 @@ export function undoReport(state: AppState, clientId: string): AppState {
     ...rest,
     sessions: [...client.sessions.filter((s) => !gone.has(s.id)), ...last.replaced].sort((a, b) => b.start - a.start),
     lastReceived: last.received,
+    ...last.measures,
     ...(last.linked ? { senderId: last.senderId } : {}),
   };
   // A client made by that report goes with it, unless the trainer has used it since.
-  const empty = last.created && back.sessions.length === 0 && !back.note?.trim() && !state.plans.some((p) => p.clientId === clientId);
+  const empty = last.created && back.sessions.length === 0 && !back.measures?.length && !back.note?.trim() && !state.plans.some((p) => p.clientId === clientId);
   return {
     ...state,
-    clients: state.clients.flatMap((c) => (c.id === clientId ? (empty ? [] : [back]) : c.id === last.from ? [{ ...c, senderId: client.senderId, sessions: [...c.sessions, ...(last.taken ?? [])].sort((a, b) => b.start - a.start) }] : [c])),
+    clients: state.clients.flatMap((c) => (c.id === clientId ? (empty ? [] : [back]) : c.id === last.from ? [{ ...c, ...last.takenMeasures, senderId: client.senderId, sessions: [...c.sessions, ...(last.taken ?? [])].sort((a, b) => b.start - a.start) }] : [c])),
   };
 }

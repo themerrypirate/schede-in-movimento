@@ -1,7 +1,8 @@
 import { MAX_LINK_LENGTH } from "../config";
+import { keysIn, ownMeasures } from "../measures";
 import { IMPORTED } from "../other-apps";
 import { getState, updateSettings } from "../store";
-import type { Plan } from "../types";
+import type { MeasureKey, Plan } from "../types";
 import { buildLink, encodePayload } from "./codec";
 import { currentSiteBase } from "./incoming";
 import { buildReport, planToPayload } from "./merge";
@@ -52,22 +53,30 @@ export function reportChoices(): { new: ReportCount; last?: ReportCount; all?: R
 }
 export interface ReportCount { own: number; imported: number }
 
-/** Sends the chosen workouts, then remembers when; `undo` puts the mark back. */
-export async function sendReport(L: (it: string, en: string) => string, scope: ReportScope, imported: boolean): Promise<SendResult & { undo?: () => void }> {
+/** The kinds of measurement the person has to send; empty when there are none. */
+export const measuresToSend = (): MeasureKey[] => keysIn(ownMeasures(getState()));
+
+/** Sends the chosen workouts, then remembers when; `undo` puts the mark back. With `measures`, weight and measurements go too, even on their own. */
+export async function sendReport(L: (it: string, en: string) => string, scope: ReportScope, imported: boolean, measures: boolean): Promise<SendResult & { undo?: () => void }> {
   const s = getState();
   const now = Date.now();
   const { lastSentAt, prevSentAt } = s.settings;
   const since = sinceOf(scope);
-  const report = buildReport(s, since, now, imported);
-  if (report.s.length === 0) return { outcome: "nothing", asFile: false, count: 0 };
+  const report = buildReport(s, since, now, imported, measures);
+  const n = report.s.length;
+  if (n === 0 && !report.m) return { outcome: "nothing", asFile: false, count: 0 };
   const link = buildLink(currentSiteBase(), encodePayload(report));
   const r = await send(
     link,
-    L(`I miei allenamenti (${report.s.length}): tocca il link per aggiungerli.`, `My workouts (${report.s.length}): tap the link to add them.`),
-    "allenamenti",
-    L("Questi sono allenamenti per il trainer. Per aprirli: salva questo file, poi nell'app vai in PT (o Training), tocca la freccia in alto e «Scegli un file».", "These are workouts for the trainer. To open them: save this file, then in the app go to PT (or Training), tap the arrow at the top and “Pick a file”."),
+    n === 0
+      ? L("Il mio peso e le mie misure: tocca il link per aggiungerli.", "My weight and measurements: tap the link to add them.")
+      : L(`I miei allenamenti (${n}): tocca il link per aggiungerli.`, `My workouts (${n}): tap the link to add them.`),
+    n === 0 ? "misure" : "allenamenti",
+    n === 0 ? L("Questi sono peso e misure per il trainer. Per aprirli: salva questo file, poi nell'app vai in PT (o Training), tocca la freccia in alto e «Scegli un file».", "These are weight and measurements for the trainer. To open them: save this file, then in the app go to PT (or Training), tap the arrow at the top and “Pick a file”.") : L("Questi sono allenamenti per il trainer. Per aprirli: salva questo file, poi nell'app vai in PT (o Training), tocca la freccia in alto e «Scegli un file».", "These are workouts for the trainer. To open them: save this file, then in the app go to PT (or Training), tap the arrow at the top and “Pick a file”."),
   );
-  if (r.outcome === "cancelled" || r.outcome === "unavailable") return { ...r, count: report.s.length };
+  if (r.outcome === "cancelled" || r.outcome === "unavailable") return { ...r, count: n };
+  // No workouts went: the mark stays, so the last ones sent can still be sent again.
+  if (n === 0) return { ...r, count: 0 };
   updateSettings({ lastSentAt: now, prevSentAt: since });
-  return { ...r, count: report.s.length, undo: () => updateSettings({ lastSentAt, prevSentAt }) };
+  return { ...r, count: n, undo: () => updateSettings({ lastSentAt, prevSentAt }) };
 }

@@ -2,8 +2,9 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BodyTrend } from "@/components/app/BodyTrend";
 import { ProgressBlocks, WorkFigure } from "@/components/app/ProgressBlocks";
-import { BigButton, Group, melt, Row, SectionTitle, strip } from "@/components/app/ui";
+import { BigButton, Group, melt, Panel, Row, SectionTitle, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -16,6 +17,16 @@ import { sessionMinutes, sessionSets, some } from "@/lib/stats";
 import { undoReport } from "@/lib/share/merge";
 import { addPlan, getState, isBlank, keepBlank, removeClient, setState, updateClient, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
+import type { Client } from "@/lib/types";
+
+/** What "Undo the last send" takes away: workouts, measurements or both. */
+function undoText({ ids, measures }: NonNullable<Client["lastReport"]>, L: (it: string, en: string) => string): string {
+  const n = ids.length;
+  if (!measures) return L(`Toglie ${some(n, "allenamento arrivato", "allenamenti arrivati")} con quel link`, `Removes ${some(n, "workout", "workouts")} that came with that link`);
+  return n
+    ? L(`Toglie ${some(n, "allenamento", "allenamenti")}, peso e misure arrivati con quel link`, `Removes ${some(n, "workout", "workouts")}, weight and measurements that came with that link`)
+    : L("Toglie peso e misure arrivati con quel link", "Removes the weight and measurements that came with that link");
+}
 
 export default function ClientScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,7 +44,7 @@ export default function ClientScreen() {
     const x = s.clients.find((y) => y.id === id);
     const untouched = isBlank(id);
     keepBlank(id);
-    if (untouched && x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !s.plans.some((p) => p.clientId === id)) removeClient(id);
+    if (untouched && x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !x.measures?.length && !s.plans.some((p) => p.clientId === id)) removeClient(id);
   });
   if (!client) {
     return (
@@ -101,7 +112,7 @@ export default function ClientScreen() {
               <Group className="mb-group">
                 <Row
                   title={L("Annulla ultimo invio", "Undo the last send")}
-                  detail={L(`Toglie ${some(client.lastReport.ids.length, "allenamento arrivato", "allenamenti arrivati")} con quel link`, `Removes ${some(client.lastReport.ids.length, "workout", "workouts")} that came with that link`)}
+                  detail={undoText(client.lastReport, L)}
                   onPress={undoLast}
                   last
                 />
@@ -150,9 +161,17 @@ export default function ClientScreen() {
               <>
                 <SectionTitle className="mb-stack">{L("Progressi", "Progress")}</SectionTitle>
                 <ProgressBlocks sessions={client.sessions} client={client.id} boxed />
-                <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
               </>
             ) : null}
+            {client.measures?.length ? (
+              <>
+                <SectionTitle className={client.sessions.length > 0 ? "mt-group mb-stack" : "mb-stack"}>{L("Peso e misure", "Weight and measurements")}</SectionTitle>
+                <Panel className="px-0">
+                  <BodyTrend measures={client.measures} />
+                </Panel>
+              </>
+            ) : null}
+            {client.sessions.length > 0 ? <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle> : null}
           </View>
         }
         renderItem={({ item, index }) => (

@@ -1,6 +1,7 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 
 import { cleanEffort } from "../effort";
+import { cleanDays, type SentDay } from "../measures";
 import { cleanTraining } from "../rest";
 import type { Equip, MuscleId, Training } from "../types";
 
@@ -36,6 +37,8 @@ export interface ReportPayload {
   c: { id: string; n: string };
   at: number;
   s: { id: string; t: string; ps?: string; st: number; en: number; /** When it was corrected. */ ed?: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[], warm?: number[], pause?: number[], efforts?: string[]][] }[];
+  /** Weight and measurements, a row a day (`lib/measures`): all the client has, only when they chose to send them. An older app ignores it. */
+  m?: SentDay[];
 }
 type Logged = ReportPayload["s"][number]["e"][number];
 
@@ -148,6 +151,7 @@ export function extras<T>(lists: T[][]): T[][] {
 
 function cleanReport(x: Record<string, unknown>): ReportPayload {
   const c = obj(x.c);
+  const m = cleanDays(x.m);
   return {
     t: "r",
     v: 1,
@@ -163,6 +167,7 @@ function cleanReport(x: Record<string, unknown>): ReportPayload {
       ...(str(s.no) ? { no: str(s.no) } : {}),
       e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...extras<number | string>([...[e[4], e[5], e[6]].map((l) => (Array.isArray(l) ? l.map((n) => num(n)) : [])), Array.isArray(e[7]) ? e[7].map((t) => cleanEffort(t) ?? "") : []])] as unknown as Logged),
     })),
+    ...(m.length ? { m } : {}),
   };
 }
 
