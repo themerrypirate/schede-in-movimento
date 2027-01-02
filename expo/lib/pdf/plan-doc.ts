@@ -12,9 +12,9 @@ import { flame, onFlame } from "../flame";
 import type { Circuit, MuscleId, Plan, PlanDay, PlanItem, SetTarget } from "../types";
 import { Pdf } from "./writer";
 
-// The plan as a printed manual, A4: cover, overview with only the explanations it needs, a page or more for each day,
-// pages to write the weights on, and an invitation to open the same plan in Forge. Dark ink on white past the cover:
-// it must read well from a black and white printer too, so nothing is said by colour alone.
+// The plan as a printed manual, A4, on as few sheets as it can: a first page with the cover, the trainer's note, only
+// the explanations it needs and an invitation to open the same plan in Forge, then the days and a page to write the weights on.
+// Dark ink on white past the cover: it must read well from a black and white printer too, so nothing is said by colour alone.
 
 export interface PlanDoc {
   plan: Plan;
@@ -31,6 +31,8 @@ export interface PlanDoc {
   pictures?: Map<string, Uint8Array[]>;
   /** Adds the pages to write the weights on. */
   log: boolean;
+  /** The app's icon, square, as a JPEG; left out if it could not be read. */
+  icon?: Uint8Array;
   /** The plan's own link, and the app's address. */
   link: string;
   site: string;
@@ -42,7 +44,7 @@ type Say = (it: string, en: string) => string;
 const W = 595.28, H = 841.89, M = 42, INNER = W - M * 2, FOOT = H - 54;
 const ink = "#17181b", soft = "#555a61", rule = "#d4d6da", tint = "#f4f4f5", ember = "#ad4500", night = "#14161b";
 const fire = (from: [number, number], to: [number, number]) => ({ stops: flame, from, to });
-/** Past this many characters the code has dots too small for a printed page. */
+/** Past this many characters the small code on the first page has dots under 0.4 millimetres, too fine for paper. */
 const MAX_QR = 1100;
 const FLAME = "M645 106C672 126 694 146 712 168C744 210 759 252 758 298C757 362 712 420 660 478C716 452 764 440 790 406C816 374 814 330 805 287C852 330 880 386 879 446C878 506 850 556 808 597C826 558 816 526 770 523C690 520 610 562 555 619C556 556 590 494 618 432C520 432 402 498 383 601C362 566 353 534 354 500C358 414 436 352 524 304C592 266 648 238 660 176C665 150 658 126 645 106Z";
 
@@ -141,6 +143,12 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     return `${some(d.items.length, L("esercizio", "exercise"), L("esercizi", "exercises"))} · ${some(sets, L("serie", "set"), L("serie", "sets"))}`;
   };
 
+  /** What is left of a page is for the pen. */
+  const writeHere = (from: number, to: number) => {
+    if (to - from <= 92) return;
+    label(L("Appunti", "Notes"), M, from + 30, soft, 8);
+    for (let i = 1; i <= Math.min(5, Math.floor((to - from - 34) / 22)); i++) pdf.line(M, from + 32 + i * 22, W - M, from + 32 + i * 22, "#a9adb4", 0.5, [1, 2.5]);
+  };
   /** A page with its running head; the foot is written at the end, when the pages are counted. */
   const sheet = () => {
     pdf.addPage();
@@ -148,131 +156,180 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     return 50;
   };
 
-  // Cover
-  {
-    pdf.addPage();
-    pdf.bookmark(L("Copertina", "Cover"));
-    const edge = 590;
-    pdf.rect([0, 0, W, edge], night);
-    // The slanted bar is the arm of the F in the icon.
-    pdf.poly([[0, edge - 5], [W * 0.62, edge - 5], [W * 0.62 - 3, edge + 7], [0, edge + 7]], fire([0, 0], [W * 0.62, 0]));
-    brand(M, 66, 20, "#ffffff");
-    label(plan.routine ? "Routine" : L("Scheda di allenamento", "Workout plan"), M, 128, flame[0], 11);
-    let size = 62;
-    let lines = pdf.wrap(name.toUpperCase(), { font: "title", size }, INNER);
-    while (size > 26 && (lines.length > 3 || (lines.length > 2 && size > 46) || name.toUpperCase().split(" ").some((w) => pdf.measure(w, { font: "title", size }) > INNER))) {
-      size -= 2;
-      lines = pdf.wrap(name.toUpperCase(), { font: "title", size }, INNER);
-    }
-    lines = lines.slice(0, 5);
-    lines.forEach((l, i) => pdf.text(l, M - 2, 128 + size * 0.98 + i * size * 0.98, { font: "title", size, color: "#ffffff" }));
-    const after = 128 + lines.length * size * 0.98 + 26;
-    const load = loadOf(days);
-    const tall = Math.min(300, edge - 40 - after);
-    const wide = (tall * FIGURE_BOX.width * 2.06) / FIGURE_BOX.height;
-    figures(W - M - wide + 12, edge - 34 - tall, tall, load, true);
-    const rows = [
-      plan.routine ? "" : some(days.length, L("giorno", "day"), L("giorni", "days")),
-      some(new Set(days.flatMap((d) => d.items.map((i) => i.exId))).size, L("esercizio", "exercise"), L("esercizi", "exercises")),
-    ].filter(Boolean);
-    rows.forEach((r, i) => {
-      const y = edge - 118 + (i - rows.length + 2) * 44;
-      const [num, ...word] = r.split(" ");
-      const w = pdf.text(num, M, y, { font: "title", size: 40, color: "#ffffff" });
-      pdf.text(word.join(" "), M + w + 8, y, { font: "label", size: 18, color: "#c9ccd2" });
-    });
-    const cells = [[L("Per", "For"), client], [L("Preparata da", "Prepared by"), trainer], [L("Data", "Date"), date]].filter(([, v]) => v);
-    const cell = INNER / cells.length;
-    cells.forEach(([k, v], i) => {
-      const x = M + i * cell;
-      if (i) pdf.line(x - 12, edge + 50, x - 12, edge + 110, rule);
-      label(k, x, edge + 60, ember, 9);
-      pdf.wrap(v, { font: "title", size: 20 }, cell - 24, 3).forEach((l, n) => pdf.text(l, x, edge + 84 + n * 22, { font: "title", size: 20, color: ink }));
+  // The first page says it all: cover, note, days, how to read it. Each piece is measured, goes there if there is room
+  // and otherwise on a page after it. The dark band stays small: it costs ink.
+  type Piece = { height: number; draw: (y: number) => void; /** Only worth having if it costs no sheet. */ extra?: boolean };
+  const strip = 186, band = 208, cellsTall = 74, end = H - 36;
+  const terms = termsOf({ ...plan, days }, lang, blanks);
+  const pieces: Piece[] = [];
+  const noteLines = plan.note ? pdf.wrap(plan.note, { font: "body", size: 10 }, INNER - 32, 88) : [];
+  for (let from = 0; from < noteLines.length; from += 44) {
+    const part = noteLines.slice(from, from + 44);
+    pieces.push({
+      height: part.length * 14 + 46,
+      draw: (y) => {
+        pdf.rect([M, y, INNER, part.length * 14 + 32], tint, { radius: 5 });
+        label(trainer ? L(`Da ${trainer}`, `From ${trainer}`) : L("Note", "Notes"), M + 16, y + 18, ember, 8.5);
+        part.forEach((l, i) => pdf.text(l, M + 16, y + 33 + i * 14, { font: "body", size: 10, color: ink }));
+      },
     });
   }
+  if (days.length > 1) {
+    pieces.push({
+      height: days.length * 24 + 8,
+      extra: true,
+      draw: (top) => days.forEach((d, i) => {
+        const y = top + i * 24;
+        pdf.text(String(i + 1), M, y + 17, { font: "title", size: 16, color: ember });
+        pdf.text(pdf.wrap(dayTitle(d), { font: "title", size: 14 }, 175, 1)[0] ?? "", M + 26, y + 17, { font: "title", size: 14, color: ink });
+        pdf.text(pdf.wrap([facts(d), musclesOf(d, 3)].filter(Boolean).join(" · "), { font: "body", size: 9 }, INNER - 250, 1)[0] ?? "", M + 212, y + 16.5, { font: "body", size: 9, color: soft });
+        pdf.text(L(`pag. ${starts[i] + 1}`, `p. ${starts[i] + 1}`), W - M, y + 16.5, { font: "label", size: 10, color: ink, align: "right" });
+        pdf.line(M, y + 24, W - M, y + 24, rule);
+        pdf.link([M, y, INNER, 24], starts[i]);
+      }),
+    });
+  }
+  if (terms.length) {
+    // Two columns, filled one after the other to about the same height.
+    const width = (INNER - 24) / 2, at = 64, style = { font: "body" as F, size: 9 };
+    const tall = terms.map(([t, m]) => Math.max(pdf.wrap(t, { font: "title", size: 11 }, at - 8).length * 12, pdf.wrap(m, style, width - at).length * 12) + 6);
+    const all = tall.reduce((a, b) => a + b, 0);
+    let first = 0, left = 0;
+    while (first < terms.length && left < all / 2) left += tall[first++];
+    pieces.push({
+      height: 24 + Math.max(left, all - left) + 6,
+      draw: (top) => {
+        pdf.text(L("Come si legge", "How to read it"), M, top + 14, { font: "title", size: 15, color: ink });
+        let y = top + 24;
+        terms.forEach(([t, m], i) => {
+          if (i === first) y = top + 24;
+          const x = M + (i < first ? 0 : width + 24);
+          pdf.wrap(t, { font: "title", size: 11 }, at - 8).forEach((l, k) => pdf.text(l, x, y + 10 + k * 12, { font: "title", size: 11, color: ember }));
+          para(m, x + at, y + 9.5, width - at, { size: 9, lead: 12 / 9 });
+          y += tall[i];
+        });
+      },
+    });
+  }
+  const fits = new Set<Piece>();
+  let room = end - strip - band - cellsTall;
+  for (const p of [...pieces.filter((x) => !x.extra), ...pieces.filter((x) => x.extra)]) {
+    if (p.height > room) continue;
+    fits.add(p);
+    room -= p.height;
+  }
+  const here = pieces.filter((p) => fits.has(p)), later = pieces.filter((p) => !fits.has(p) && !p.extra);
+  pdf.addPage();
+  const further: [page: number, y: number, p: Piece][] = [];
+  for (const p of later) {
+    const last = further.at(-1);
+    const y = last ? last[1] + last[2].height : 0;
+    if (!last || y + p.height > FOOT) further.push([sheet() && pdf.pageCount - 1, 68, p]);
+    else further.push([last[0], y, p]);
+  }
 
-  // Overview: its page numbers are written at the end, when they are known. What does not fit goes on a second page;
-  // one workout with nothing to explain needs none.
-  const terms = termsOf({ ...plan, days }, lang, blanks);
-  const sizes = terms.map(([, m]) => Math.max(1, pdf.wrap(m, { font: "body", size: 10 }, INNER - 110).length) * 14 + 9);
-  const need = terms.length ? 44 + sizes.reduce((a, b) => a + b, 0) : 0;
-  const entries = days.length + (doc.log ? 1 : 0) + 1;
-  const noteRoom = Math.max(3, Math.floor((FOOT - 118 - 48 - entries * 25) / 15));
-  const noteLines = plan.note ? pdf.wrap(plan.note, { font: "body", size: 10.5 }, INNER - 32, noteRoom + Math.floor((FOOT - 68 - 48 - need) / 15)) : [];
-  const contentsAt = 118 + (noteLines.length ? Math.min(noteLines.length, noteRoom) * 15 + 48 : 0);
-  const further = noteLines.length > noteRoom || contentsAt + entries * 25 + need > FOOT;
-  const overview = days.length > 1 || noteLines.length || terms.length ? pdf.addPage() : -1;
-  if (further && overview > 0) pdf.addPage();
-
-  // Days
+  // Days: one after the other, a new page only when one does not fit whole. Smaller pictures only if they save a sheet.
   const starts: number[] = [];
-  days.forEach((day, at) => {
-    let y = sheet();
-    const load = loadOf([day]);
-    starts.push(pdf.pageCount - 1);
-    const title = dayTitle(day);
-    pdf.bookmark(plan.routine ? title : `${L("Giorno", "Day")} ${at + 1} · ${title}`);
-    const wide = figures(W - M - 92, y + 16, 92, load) + 16;
-    label(plan.routine ? "Routine" : L(`Giorno ${at + 1} di ${days.length}`, `Day ${at + 1} of ${days.length}`), M, y + 30, ember, 10);
-    const heads = pdf.wrap(title, { font: "title", size: 32 }, INNER - wide, 2);
-    heads.forEach((l, i) => pdf.text(l, M - 1, y + 60 + i * 32, { font: "title", size: 32, color: ink }));
-    const sub = y + 60 + (heads.length - 1) * 32 + 18;
-    pdf.text(facts(day), M, sub, { font: "strong", size: 10, color: ink });
-    const muscles = musclesOf(day, 4);
-    if (muscles) para(muscles, M, sub + 14, INNER - wide, { size: 9.5, color: soft, max: 1 });
-    y = Math.max(y + 122, sub + 30);
+  const loose = layDays(false), tight = layDays(true);
+  const laid = tight.pages.length < loose.pages.length ? tight : loose;
+  const daysAt = pdf.pageCount;
+  for (const page of laid.pages) {
+    sheet();
+    page.forEach((draw) => draw());
+  }
+  const daysEnd = pdf.pageCount;
 
-    const newPage = () => {
-      y = sheet();
-      pdf.text(L(`${title} (segue)`, `${title} (continued)`), M, y + 24, { font: "title", size: 15, color: ink });
-      y += 36;
+  function layDays(dense: boolean): { pages: (() => void)[][] } {
+    const pages: (() => void)[][] = [];
+    const TOP = 50;
+    let y = TOP;
+    const put = (draw: () => void) => pages[pages.length - 1].push(draw);
+    const close = () => {
+      const from = y;
+      if (pages.length) put(() => writeHere(from, FOOT));
     };
-    let count = 0;
-    for (const block of blocksOf(day)) {
-      const { circuit } = block;
-      const top = circuit ? 34 : 0;
-      block.items.forEach((item, n) => {
-        const height = exerciseBox(item, circuit, count + 1).height;
-        // The heading of a circuit never stays alone at the foot of a page.
-        const lead = n ? 0 : top;
-        if (y + lead + height > FOOT) newPage();
-        if (circuit && !n) {
-          pdf.rect([M, y + 4, INNER, 26], tint, { radius: 4 });
-          pdf.rect([M, y + 4, 4, 26], flame[2]);
-          const w = pdf.text(L("Circuito", "Circuit").toUpperCase(), M + 14, y + 22, { font: "title", size: 15, color: ink, track: 0.6 });
-          pdf.text([some(roundsOf(circuit), L("giro", "round"), L("giri", "rounds")), circuit.rest ? L(`${fmtTime(circuit.rest / 60)} di riposo tra un giro e l'altro`, `${fmtTime(circuit.rest / 60)} of rest between rounds`) : L("senza riposo tra i giri", "no rest between rounds")].join(" · "), M + 24 + w, y + 21.5, { font: "strong", size: 10, color: ink });
-          y += top;
-        }
-        count += 1;
-        if (circuit) pdf.rect([M, n ? y : y - 6, 4, n ? height : height + 6], flame[2]);
-        exerciseBox(item, circuit, count).draw(y);
-        y += height;
-        const last = n === block.items.length - 1;
-        if (!last || count < day.items.length) pdf.line(M + (circuit && !last ? 14 : 0), y, W - M, y, rule);
+    const open = () => { close(); pages.push([]); y = TOP; };
+    days.forEach((day, at) => {
+      const title = dayTitle(day), load = loadOf([day]);
+      const tall = dense ? 70 : 92;
+      const wide = (tall * FIGURE_BOX.width * 2.06) / FIGURE_BOX.height + 16;
+      const size = dense ? 25 : 32;
+      const heads = pdf.wrap(title, { font: "title", size }, INNER - wide, 2);
+      const sub = (dense ? 48 : 60) + (heads.length - 1) * size + (dense ? 15 : 18);
+      const head = Math.max(dense ? 94 : 122, sub + (dense ? 24 : 30));
+      const blocks = blocksOf(day);
+      let n = 0;
+      const boxes = blocks.map((b) => b.items.map((i) => exerciseBox(i, b.circuit, ++n, dense)));
+      const whole = head + blocks.reduce((t, b, i) => t + (b.circuit ? 38 : 0) + boxes[i].reduce((a, x) => a + x.height, 0), 0);
+      const shared = pages.length > 0 && y + 14 + whole <= FOOT;
+      if (shared) y += 14; else open();
+      const top = y, page = pages.length - 1;
+      put(() => {
+        starts[at] = daysAt + page;
+        pdf.bookmark(plan.routine ? title : `${L("Giorno", "Day")} ${at + 1} · ${title}`);
+        if (shared) pdf.line(M, top, W - M, top, ink, 1.2);
+        figures(W - M - wide + 16, top + (dense ? 12 : 16), tall, load);
+        label(plan.routine ? "Routine" : L(`Giorno ${at + 1} di ${days.length}`, `Day ${at + 1} of ${days.length}`), M, top + (dense ? 24 : 30), ember, dense ? 9 : 10);
+        heads.forEach((l, i) => pdf.text(l, M - 1, top + (dense ? 48 : 60) + i * size, { font: "title", size, color: ink }));
+        pdf.text(facts(day), M, top + sub, { font: "strong", size: dense ? 9.5 : 10, color: ink });
+        const muscles = musclesOf(day, 4);
+        if (muscles) para(muscles, M, top + sub + (dense ? 12.5 : 14), INNER - wide, { size: dense ? 9 : 9.5, color: soft, max: 1 });
       });
-      if (circuit) y += 4;
-    }
-    // What is left of the page is for the pen.
-    const free = FOOT - y;
-    if (free > 92) {
-      label(L("Appunti", "Notes"), M, y + 30, soft, 8);
-      for (let i = 1; i <= Math.min(5, Math.floor((free - 34) / 22)); i++) pdf.line(M, y + 32 + i * 22, W - M, y + 32 + i * 22, "#a9adb4", 0.5, [1, 2.5]);
-    }
-  });
+      y += head;
+      let count = 0;
+      blocks.forEach(({ circuit, items }, b) => {
+        const over = circuit ? 34 : 0;
+        items.forEach((_, n) => {
+          const box = boxes[b][n];
+          // The heading of a circuit never stays alone at the foot of a page.
+          if (y + (n ? 0 : over) + box.height > FOOT) {
+            open();
+            const from = y;
+            put(() => pdf.text(pdf.wrap(L(`${title} (segue)`, `${title} (continued)`), { font: "title", size: 15 }, INNER, 1)[0], M, from + 24, { font: "title", size: 15, color: ink }));
+            y += 36;
+          }
+          if (circuit && !n) {
+            const from = y;
+            put(() => {
+              pdf.rect([M, from + 4, INNER, 26], tint, { radius: 4 });
+              pdf.rect([M, from + 4, 4, 26], flame[2]);
+              const w = pdf.text(L("Circuito", "Circuit").toUpperCase(), M + 14, from + 22, { font: "title", size: 15, color: ink, track: 0.6 });
+              pdf.text([some(roundsOf(circuit), L("giro", "round"), L("giri", "rounds")), circuit.rest ? L(`${fmtTime(circuit.rest / 60)} di riposo tra un giro e l'altro`, `${fmtTime(circuit.rest / 60)} of rest between rounds`) : L("senza riposo tra i giri", "no rest between rounds")].join(" · "), M + 24 + w, from + 21.5, { font: "strong", size: 10, color: ink });
+            });
+            y += over;
+          }
+          count += 1;
+          const from = y, last = n === items.length - 1, line = !last || count < day.items.length;
+          put(() => {
+            if (circuit) pdf.rect([M, n ? from : from - 6, 4, n ? box.height : box.height + 6], flame[2]);
+            box.draw(from);
+            if (line) pdf.line(M + (circuit && !last ? 14 : 0), from + box.height, W - M, from + box.height, rule);
+          });
+          y += box.height;
+        });
+        if (circuit) y += 4;
+      });
+    });
+    close();
+    return { pages };
+  }
 
   /** One exercise: pictures on the left, then its name, its numbers and its note. Measured first, drawn later. */
-  function exerciseBox(item: PlanItem, circuit: Circuit | undefined, number: number): { height: number; draw: (y: number) => void } {
+  function exerciseBox(item: PlanItem, circuit: Circuit | undefined, number: number, dense: boolean): { height: number; draw: (y: number) => void } {
     const e = exercise(item.exId);
     const shots = pictures?.get(item.exId) ?? [];
     const left = M + (circuit ? 14 : 0);
-    const pic = 82, gap = 4;
+    const pic = dense ? 60 : 82, gap = 4;
     const x = pictures ? left + pic * 2 + gap + 16 : left;
     const width = W - M - x;
     const each = eachOf(item, circuit);
     const num = `${number}`;
-    const indent = pdf.measure(num, { font: "title", size: 19 }) + 8;
-    const heads = pdf.wrap(e.name, { font: "title", size: 19 }, width - indent, 3);
+    const big = dense ? 16 : 19;
+    const indent = pdf.measure(num, { font: "title", size: big }) + (dense ? 6 : 8);
+    const heads = pdf.wrap(e.name, { font: "title", size: big }, width - indent, 3);
     const info = [e.muscle ? doc.muscles[e.muscle] : "", e.tools].filter(Boolean).join(" · ");
+    // Tight rows keep muscle and tool beside the name, when there is room for them.
+    const beside = dense && heads.length === 1 && indent + pdf.measure(heads[0], { font: "title", size: big }) + 12 + pdf.measure(info, { font: "body", size: 8.5 }) <= width;
     const timed = isTimed(item.reps);
     const per = item.side ? L("per lato", "per side") : "";
     const kilos = (t: SetTarget) => (t.weight ? `${fmtNum(t.weight)} kg` : "");
@@ -284,10 +341,10 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     const tall = each?.some((t) => t.weight || needsLine(item, t)) ? 47 : 34;
     const grid = each ? gridRows * (tall + 4) : 0;
 
-    const head = 20 + (heads.length - 1) * 19 + (info ? 13 : 0);
-    const figuresAt = head + 12;
-    const numbers = each ? 15 + grid : 38;
-    const pad = 11;
+    const head = (dense ? 16 : 20) + (heads.length - 1) * big + (info && !beside ? 13 : 0);
+    const figuresAt = head + (dense ? 9 : 12);
+    const numbers = each ? 15 + grid : dense ? 32 : 38;
+    const pad = dense ? 8 : 11;
     // The longest note is what a page can hold: an exercise is never split.
     const note = item.note ? pdf.wrap(item.note, { font: "body", size: 9.5 }, width - 12, Math.max(1, Math.floor((FOOT - 86 - 34 - pad * 2 - figuresAt - numbers - 5) / 13))) : [];
     const body = figuresAt + numbers + (note.length ? 5 + note.length * 13 : 0);
@@ -311,10 +368,12 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
             pdf.border(box, rule, { radius: 5 });
           });
         }
-        pdf.text(num, x, y + 16, { font: "title", size: 19, color: ember });
-        heads.forEach((l, i) => pdf.text(l, x + indent, y + 16 + i * 19, { font: "title", size: 19, color: ink }));
-        const under = y + 16 + (heads.length - 1) * 19;
-        if (info) pdf.text(info, x + indent, under + 13, { font: "body", size: 9, color: soft });
+        const base = y + (dense ? 13 : 16);
+        pdf.text(num, x, base, { font: "title", size: big, color: ember });
+        heads.forEach((l, i) => pdf.text(l, x + indent, base + i * big, { font: "title", size: big, color: ink }));
+        const under = base + (heads.length - 1) * big;
+        if (beside) pdf.text(info, x + width, base, { font: "body", size: 8.5, color: soft, align: "right" });
+        else if (info) pdf.text(info, x + indent, under + 13, { font: "body", size: 9, color: soft });
         let t = y + figuresAt;
         if (each) {
           const warm = each.length - workSets(item, circuit);
@@ -346,18 +405,19 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
           if (item.weight) cells.push([L("Carico", "Weight"), fmtNum(item.weight), "kg"]);
           else if (needsLine(item)) cells.push([L("Carico", "Weight"), "", "kg"]);
           if (rest) cells.push([L("Pausa", "Rest"), rest[0], rest[1]]);
-          const wide = cells.map(([k, v, u]) => Math.max(pdf.measure(k.toUpperCase(), { font: "label", size: 7.5, track: 0.9 }), (v ? pdf.measure(v, { font: "title", size: 24 }) : 34) + (u ? 3 + pdf.measure(u, { font: "strong", size: 9 }) : 0)));
+          const bigNum = dense ? 20 : 24, low = dense ? 25 : 29;
+          const wide = cells.map(([k, v, u]) => Math.max(pdf.measure(k.toUpperCase(), { font: "label", size: 7.5, track: 0.9 }), (v ? pdf.measure(v, { font: "title", size: bigNum }) : 34) + (u ? 3 + pdf.measure(u, { font: "strong", size: 9 }) : 0)));
           const space = Math.min(30, (width - wide.reduce((a, b) => a + b, 0)) / Math.max(1, cells.length - 1));
           let cx = x;
           cells.forEach(([k, v, u], i) => {
-            if (i) pdf.line(cx - space / 2, t + 1, cx - space / 2, t + 30, rule);
+            if (i) pdf.line(cx - space / 2, t + 1, cx - space / 2, t + low + 1, rule);
             label(k, cx, t + 6, soft, 7.5);
-            if (v) pdf.text(v, cx, t + 29, { font: "title", size: 24, color: ink });
-            else pdf.line(cx, t + 29, cx + 34, t + 29, soft, 0.6);
-            if (u) pdf.text(u, cx + (v ? pdf.measure(v, { font: "title", size: 24 }) : 34) + 3, t + 29, { font: "strong", size: 9, color: soft });
+            if (v) pdf.text(v, cx, t + low, { font: "title", size: bigNum, color: ink });
+            else pdf.line(cx, t + low, cx + 34, t + low, soft, 0.6);
+            if (u) pdf.text(u, cx + (v ? pdf.measure(v, { font: "title", size: bigNum }) : 34) + 3, t + low, { font: "strong", size: 9, color: soft });
             cx += wide[i] + space;
           });
-          t += 38;
+          t += numbers;
         }
         if (note.length) {
           pdf.rect([x, t + 3, 2, note.length * 13], flame[1]);
@@ -367,165 +427,160 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     };
   }
 
-  // The pages to write on, one for each day: a clean grid, easy to photocopy.
-  let logs = -1;
+  // The page to write on: every day on the same sheet while there is room, easy to photocopy.
   if (doc.log) {
-    logs = pdf.pageCount;
-    days.forEach((day, at) => {
-      const rows = day.items;
-      const perPage = 14;
-      for (let from = 0; from < rows.length; from += perPage) {
-        const part = rows.slice(from, from + perPage);
-        let y = sheet();
-        if (!at && !from) pdf.bookmark(L("Registro dei carichi", "Weight log"));
-        label(L("Registro dei carichi", "Weight log"), M, y + 28, ember, 10);
-        const t = pdf.wrap(plan.routine ? title(day) : `${at + 1}. ${title(day)}`, { font: "title", size: 24 }, INNER, 1);
-        pdf.text(t[0], M - 1, y + 54, { font: "title", size: 24, color: ink });
-        const effort = plan.training?.effort?.toUpperCase();
-        pdf.text(effort ? L(`Una colonna per ogni allenamento. Scrivi carico × ripetizioni e ${effort}, per esempio 60×8 @8.`, `One column for each workout. Write weight × reps and ${effort}, for example 60×8 @8.`).replace("@8", effort === "RIR" ? "@2" : "@8") : L("Una colonna per ogni allenamento. Scrivi carico × ripetizioni, per esempio 60×8.", "One column for each workout. Write weight × reps, for example 60×8."), M, y + 70, { font: "body", size: 9.5, color: soft });
-        y += 84;
-        // A short day leaves room for twice the workouts on the same page.
-        const grids = part.length <= 6 ? 2 : 1;
-        for (let g = 0; g < grids; g++) {
-          const first = 150, cols = 6, col = (INNER - first) / cols, top = 26;
-          const row = Math.min(84, ((FOOT - y - (grids - 1 - g) * 18) / (grids - g) - top) / part.length);
-          const bottom = y + top + row * part.length;
-          pdf.rect([M, y, INNER, top], tint);
-          pdf.text(L("Data", "Date"), M + 8, y + 16.5, { font: "label", size: 10, color: ink });
-          for (let c = 0; c < cols; c++) pdf.text("/", M + first + c * col + col / 2, y + 17, { font: "body", size: 11, color: "#8f949c", align: "center" });
-          part.forEach((i, n) => {
-            const ry = y + top + n * row;
-            pdf.line(M, ry, W - M, ry, "#a9adb4");
-            const circuit = i.circuit ? day.circuits?.find((c) => c.id === i.circuit) : undefined;
-            const names = pdf.wrap(exercise(i.exId).name, { font: "label", size: 11.5 }, first - 14, row > 44 ? 2 : 1);
-            names.forEach((l, k) => pdf.text(l, M + 8, ry + 15 + k * 12.5, { font: "label", size: 11.5, color: ink }));
-            const each = eachOf(i, circuit);
-            const goal = each ? `${each.length} × ${[...new Set(each.map((s) => repsText(s.reps)))].join(" / ")}` : `${countOf(i, circuit)} × ${repsText(i.reps) || "–"}`;
-            pdf.text(pdf.wrap(`${goal}${!each && i.weight ? ` · ${fmtNum(i.weight)} kg` : ""}`, { font: "body", size: 8.5 }, first - 14, 1)[0] ?? "", M + 8, ry + 15 + names.length * 12.5, { font: "body", size: 8.5, color: soft });
-          });
-          for (let c = 0; c < cols; c++) pdf.line(M + first + c * col, y, M + first + c * col, bottom, "#a9adb4");
-          pdf.border([M, y, INNER, bottom - y], "#6d727a");
-          y = bottom + 18;
-        }
+    const head = 74, top = 22, gap = 12, least = 30;
+    const grids: { day: PlanDay; at: number; items: PlanItem[] }[] = [];
+    const most = Math.floor((FOOT - 50 - head - top) / least);
+    days.forEach((day, at) => { for (let i = 0; i < day.items.length; i += most) grids.push({ day, at, items: day.items.slice(i, i + most) }); });
+    const pages: (typeof grids)[] = [];
+    const used = (list: typeof grids, row: number) => list.reduce((t, g) => t + top + gap + g.items.length * row, -gap);
+    for (const g of grids) {
+      const last = pages.at(-1);
+      if (last && used([...last, g], least) <= FOOT - 50 - head) last.push(g);
+      else pages.push([g]);
+    }
+    // A short plan leaves room for twice the workouts.
+    if (pages.length === 1 && used([...pages[0], ...pages[0]], 36) <= FOOT - 50 - head) pages[0].push(...pages[0]);
+    const effort = plan.training?.effort?.toUpperCase();
+    pages.forEach((list, p) => {
+      let y = sheet();
+      if (!p) pdf.bookmark(L("Registro dei carichi", "Weight log"));
+      pdf.text(L("Registro dei carichi", "Weight log"), M - 1, y + 36, { font: "title", size: 25, color: ink });
+      pdf.text(effort ? L(`Una colonna per ogni allenamento. Scrivi carico × ripetizioni e ${effort}, per esempio 60×8 @${effort === "RIR" ? 2 : 8}.`, `One column for each workout. Write weight × reps and ${effort}, for example 60×8 @${effort === "RIR" ? 2 : 8}.`) : L("Una colonna per ogni allenamento. Scrivi carico × ripetizioni, per esempio 60×8.", "One column for each workout. Write weight × reps, for example 60×8."), M, y + 54, { font: "body", size: 9.5, color: soft });
+      y += head;
+      const count = list.reduce((t, g) => t + g.items.length, 0);
+      const row = Math.min(60, (FOOT - y - used(list, 0)) / count);
+      const first = 168, cols = 6, col = (INNER - first) / cols;
+      for (const { day, at, items } of list) {
+        const bottom = y + top + row * items.length;
+        pdf.rect([M, y, INNER, top], tint);
+        pdf.text(pdf.wrap(plan.routine ? dayTitle(day) : `${at + 1}. ${dayTitle(day)}`, { font: "title", size: 12 }, first - 14, 1)[0] ?? "", M + 8, y + 15.5, { font: "title", size: 12, color: ink });
+        for (let c = 0; c < cols; c++) pdf.text("/", M + first + c * col + col / 2, y + 15, { font: "body", size: 11, color: "#8f949c", align: "center" });
+        items.forEach((i, n) => {
+          const ry = y + top + n * row;
+          pdf.line(M, ry, W - M, ry, "#a9adb4");
+          const circuit = i.circuit ? day.circuits?.find((c) => c.id === i.circuit) : undefined;
+          const names = pdf.wrap(exercise(i.exId).name, { font: "label", size: 11 }, first - 14, row > 44 ? 2 : 1);
+          names.forEach((l, k) => pdf.text(l, M + 8, ry + 13.5 + k * 12, { font: "label", size: 11, color: ink }));
+          const each = eachOf(i, circuit);
+          const goal = each ? `${each.length} × ${[...new Set(each.map((s) => repsText(s.reps)))].join(" / ")}` : `${countOf(i, circuit)} × ${repsText(i.reps) || "–"}`;
+          pdf.text(pdf.wrap(`${goal}${!each && i.weight ? ` · ${fmtNum(i.weight)} kg` : ""}`, { font: "body", size: 8 }, first - 14, 1)[0] ?? "", M + 8, ry + 13.5 + names.length * 11, { font: "body", size: 8, color: soft });
+        });
+        for (let c = 0; c < cols; c++) pdf.line(M + first + c * col, y, M + first + c * col, bottom, "#a9adb4");
+        pdf.border([M, y, INNER, bottom - y], "#6d727a");
+        y = bottom + gap;
       }
     });
   }
-  function title(d: PlanDay) { return dayTitle(d); }
 
-  // The last page invites to open this same plan in Forge.
-  sheet();
-  pdf.bookmark(L("Questa scheda in Forge", "This plan in Forge"));
-  invite();
-
-  if (overview > 0) {
-    pdf.goTo(overview);
-    brandHead();
-    pdf.bookmark(L("In breve", "At a glance"));
-    pdf.text(L("In breve", "At a glance"), M - 1, 100, { font: "title", size: 32, color: ink });
-    const noteBox = (lines: string[], y: number) => {
-      pdf.rect([M, y, INNER, lines.length * 15 + 34], tint, { radius: 5 });
-      label(trainer ? L(`Da ${trainer}`, `From ${trainer}`) : L("Note", "Notes"), M + 16, y + 19, ember, 8.5);
-      lines.forEach((l, i) => pdf.text(l, M + 16, y + 35 + i * 15, { font: "body", size: 10.5, color: ink }));
-      return y + lines.length * 15 + 48;
-    };
-    if (noteLines.length) noteBox(noteLines.slice(0, noteRoom), 118);
-    let y = contentsAt;
-    const contents: [string, string, string, number][] = days.map((d, i) => [plan.routine ? "" : String(i + 1), dayTitle(d), [facts(d), musclesOf(d, 3)].filter(Boolean).join(" · "), starts[i]]);
-    if (logs >= 0) contents.push(["", L("Registro dei carichi", "Weight log"), L("Per segnare a mano i tuoi progressi", "To write down your progress by hand"), logs]);
-    contents.push(["", L("Questa scheda in Forge", "This plan in Forge"), L("Gratis, sul telefono", "Free, on your phone"), pdf.pageCount - 1]);
-    const row = Math.max(Math.min(25, (FOOT - y) / entries), Math.min(44, (FOOT - y - (further ? 0 : need)) / entries));
-    for (const [n, t, d, page] of contents) {
-      const mid = y + row / 2;
-      if (n) pdf.text(n, M, mid + Math.min(8, row / 3), { font: "title", size: Math.min(24, row * 0.9), color: ember });
-      const two = row >= 36;
-      const tx = M + (plan.routine ? 0 : 30);
-      const head = pdf.wrap(t, { font: "title", size: 15 }, two ? INNER - 70 : 190, 1)[0] ?? "";
-      pdf.text(head, tx, two ? mid - 1 : mid + 5, { font: "title", size: 15, color: ink });
-      pdf.text(pdf.wrap(d, { font: "body", size: 9.5 }, two ? INNER - 70 : INNER - 260, 1)[0] ?? "", two ? tx : tx + 200, two ? mid + 12 : mid + 4.5, { font: "body", size: 9.5, color: soft });
-      pdf.text(String(page + 1), W - M, mid + 5, { font: "title", size: 15, color: ink, align: "right" });
-      pdf.line(M, y + row, W - M, y + row, rule);
-      pdf.link([M, y, INNER, row], page);
-      y += row;
-    }
-    if (further) {
-      pdf.goTo(overview + 1);
-      brandHead();
-      y = 62;
-      if (noteLines.length > noteRoom) y = noteBox(noteLines.slice(noteRoom), 68) - 14;
-    }
-    if (terms.length) {
-      y += 30;
-      pdf.text(L("Come si legge", "How to read it"), M, y, { font: "title", size: 18, color: ink });
-      y += 8;
-      terms.forEach(([t, m], i) => {
-        pdf.text(t, M, y + 16, { font: "title", size: 13, color: ember });
-        para(m, M + 110, y + 15, INNER - 110);
-        y += sizes[i];
-      });
-    }
+  // The first page is written last, when the pages of the days are known.
+  pdf.goTo(0);
+  cover();
+  for (const [page, y, p] of further) {
+    pdf.goTo(page);
+    p.draw(y);
   }
+
+  function cover() {
+    const edge = band;
+    pdf.rect([0, 0, W, edge], night);
+    // The slanted bar is the arm of the F in the icon.
+    pdf.poly([[0, edge - 5], [W * 0.62, edge - 5], [W * 0.62 - 3, edge + 7], [0, edge + 7]], fire([0, 0], [W * 0.62, 0]));
+    brand(M, 56, 18, "#ffffff");
+    const tall = Math.min(300, edge - 66);
+    const wide = (tall * FIGURE_BOX.width * 2.06) / FIGURE_BOX.height;
+    figures(W - M - wide + 8, edge - 26 - tall, tall, loadOf(days), true);
+    label(plan.routine ? "Routine" : L("Scheda di allenamento", "Workout plan"), M, 98, flame[0], 10);
+    const title = name.toUpperCase(), width = INNER - wide - 8, height = edge - 62 - 106;
+    let size = 58;
+    let lines = pdf.wrap(title, { font: "title", size }, width);
+    while (size > 20 && (lines.length * size > height || title.split(" ").some((w) => pdf.measure(w, { font: "title", size }) > width))) {
+      size -= 1;
+      lines = pdf.wrap(title, { font: "title", size }, width);
+    }
+    lines = pdf.wrap(title, { font: "title", size }, width, Math.max(1, Math.floor(height / size)));
+    lines.forEach((l, i) => pdf.text(l, M - 1, 106 + size * (0.9 + i), { font: "title", size, color: "#ffffff" }));
+    let x = M;
+    for (const r of [
+      plan.routine ? "" : some(days.length, L("giorno", "day"), L("giorni", "days")),
+      some(new Set(days.flatMap((d) => d.items.map((i) => i.exId))).size, L("esercizio", "exercise"), L("esercizi", "exercises")),
+    ]) {
+      if (!r) continue;
+      const [num, ...word] = r.split(" ");
+      x += pdf.text(num, x, edge - 26, { font: "title", size: 28, color: "#ffffff" }) + 5;
+      x += pdf.text(word.join(" "), x, edge - 26, { font: "label", size: 14, color: "#c9ccd2" }) + 18;
+    }
+    const cells = [[L("Per", "For"), client], [L("Preparata da", "Prepared by"), trainer], [L("Data", "Date"), date]].filter(([, v]) => v);
+    const cell = INNER / cells.length;
+    cells.forEach(([k, v], i) => {
+      const cx = M + i * cell;
+      if (i) pdf.line(cx - 12, edge + 22, cx - 12, edge + 62, rule);
+      label(k, cx, edge + 30, ember, 8.5);
+      let s = 17;
+      while (s > 12 && pdf.measure(v, { font: "title", size: s }) > cell - 24) s -= 1;
+      pdf.wrap(v, { font: "title", size: s }, cell - 24, s > 12 ? 1 : 2).forEach((l, n) => pdf.text(l, cx, edge + 49 + n * 13, { font: "title", size: s, color: ink }));
+    });
+    let y = edge + cellsTall;
+    for (const p of here) {
+      p.draw(y);
+      y += p.height;
+    }
+    writeHere(y - 14, end - strip);
+    invite(end - strip + 16);
+  }
+
   function brandHead() {
     brand(M, 40, 11, ink);
     pdf.text(pdf.wrap([name, client].filter(Boolean).join(" · "), { font: "body", size: 8.5 }, INNER - 90, 1)[0], W - M, 40, { font: "body", size: 8.5, color: soft, align: "right" });
     pdf.line(M, 50, W - M, 50, rule);
   }
 
-  function invite() {
+  /** The code on white: the plan itself, or the app alone when the plan would make dots too small for paper. */
+  function code(x: number, y: number, box: number, quiet: number): boolean {
     const own = doc.link.length <= MAX_QR;
-    const target = own ? doc.link : doc.site;
-    let y = 106;
-    label(L("Un invito", "An invitation"), M, y - 24, ember, 10);
-    const head = own ? L("Questa scheda sta anche in tasca", "This plan fits in your pocket too") : L("Allenati con Forge", "Train with Forge");
-    let size = 52;
-    while (pdf.measure(head, { font: "title", size }) > INNER) size -= 1;
-    y += 22;
-    pdf.text(head, M - 2, y, { font: "title", size, color: ink });
-    y += 30;
-    y += para(L("Forge è l'app con cui è stata fatta. Apri la tua scheda sul telefono e lascia la penna a casa.", "Forge is the app it was made with. Open your plan on your phone and leave the pen at home."), M, y + 4, 400, { size: 12.5, color: soft }) + 26;
-    const side = 232;
-    pdf.rect([M, y, INNER, side + 44], night, { radius: 12 });
-    const cells = toQR(target, 1);
-    const n = Math.sqrt(cells.length);
-    const box = side, qx = M + 22, qy = y + 22;
-    pdf.rect([qx, qy, box, box], "#ffffff", { radius: 8 });
+    const cells = toQR(own ? doc.link : doc.site, 1);
+    const n = Math.sqrt(cells.length), k = (box - quiet * 2) / n;
+    pdf.rect([x, y, box, box], "#ffffff", { radius: 7 });
     // Whole rows in one go keep the file small and leave no thin gaps between the dots.
-    const quiet = 14, k = (box - quiet * 2) / n;
     for (let r = 0; r < n; r++) for (let c = 0; c < n; ) {
       if (!cells[r * n + c]) { c++; continue; }
       let e = c;
       while (e < n && cells[r * n + e]) e++;
-      pdf.rect([qx + quiet + c * k, qy + quiet + r * k, (e - c) * k, k + 0.05], "#000000");
+      pdf.rect([x + quiet + c * k, y + quiet + r * k, (e - c) * k, k + 0.05], "#000000");
       c = e;
     }
-    pdf.link([qx, qy, box, box], target);
-    const tx = qx + box + 24, tw = M + INNER - 20 - tx;
-    let ty = qy + 30;
-    for (const l of pdf.wrap(own ? L("Inquadra o tocca il codice", "Scan or tap the code") : L("Inquadra e prova", "Scan and try"), { font: "title", size: 27 }, tw)) { pdf.text(l, tx, ty, { font: "title", size: 27, color: "#ffffff" }); ty += 28; }
-    ty += para(own ? L("Si apre Forge con questa scheda già pronta: esercizi, serie, carichi e pause. La salvi con un tocco.", "Forge opens with this plan ready: exercises, sets, weights and rests. One tap saves it.") : L("Si apre Forge, pronta da usare.", "Forge opens, ready to use."), tx, ty + 2, tw, { size: 11.5, color: "#d8dade", lead: 1.45 }) + 18;
-    pdf.rect([tx, ty - 4, tw, 26], fire([tx, 0], [tx + tw, 0]), { radius: 6 });
-    pdf.text(L("Gratis. Senza account.", "Free. No account."), tx + tw / 2, ty + 13.5, { font: "title", size: 15, color: onFlame, align: "center" });
-    const address = doc.site.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    label(L("Oppure vai su", "Or go to"), tx, qy + box - 26, "#9a9fa8", 8);
-    let as = 11;
-    while (as > 6.5 && pdf.measure(address, { font: "strong", size: as }) > tw) as -= 0.25;
-    const aw = pdf.text(address, tx, qy + box - 10, { font: "strong", size: as, color: "#ffffff" });
-    pdf.link([tx, qy + box - 22, aw, 16], doc.site);
-    y += side + 44 + 52;
-    const points: [string, string][] = [
-      [L("Segni le serie con un tocco", "Tick sets with one tap"), L("Ritrovi da solo i carichi dell'ultima volta.", "Last time's weights are already there.")],
-      [L("Il recupero parte da sé", "The rest starts by itself"), L("E il telefono ti avvisa quando è finito.", "And your phone tells you when it's over.")],
-      [L("Vedi i progressi", "See your progress"), L("Grafici, record e muscoli allenati.", "Charts, records and trained muscles.")],
-      trainer
-        ? [L(`Resti in contatto con ${trainer}`, `Stay in touch with ${trainer}`), L("Mandi gli allenamenti fatti con un messaggio.", "Send the workouts you've done in a message.")]
-        : [L("I dati restano tuoi", "Your data stays yours"), L("Sono solo sul tuo telefono.", "It is only on your phone.")],
-    ];
-    points.forEach(([t, d], i) => {
-      const px = M + (i % 2) * (INNER / 2 + 8), py = y + Math.floor(i / 2) * 74, pw = INNER / 2 - 24;
-      pdf.poly([[px + 2.5, py - 11], [px + 7, py - 11], [px + 4.5, py + 1], [px, py + 1]], flame[2]);
-      const lines = pdf.wrap(t, { font: "title", size: 16 }, pw, 2);
-      lines.forEach((l, k2) => pdf.text(l, px + 15, py + k2 * 17, { font: "title", size: 16, color: ink }));
-      para(d, px + 15, py + 15 + (lines.length - 1) * 17, pw, { size: 10.5, color: soft });
-    });
+    pdf.link([x, y, box, box], own ? doc.link : doc.site);
+    return own;
+  }
+  function address(x: number, y: number, width: number, max: number) {
+    const t = doc.site.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    let size = max;
+    while (size > 6.5 && pdf.measure(t, { font: "strong", size }) > width) size -= 0.25;
+    const w = pdf.text(t, x, y, { font: "strong", size, color: "#ffffff" });
+    pdf.link([x, y - 12, w, 16], doc.site);
+  }
+
+  function invite(top: number) {
+    const tall = strip - 16, box = tall - 16;
+    pdf.rect([M, top, INNER, tall], night, { radius: 10 });
+    const own = code(M + 8, top + 8, box, 6);
+    const x = M + box + 30, width = W - M - 18 - x;
+    const icon = 58, tx = doc.icon ? x + icon + 14 : x;
+    if (doc.icon) {
+      const at: [number, number, number, number] = [x, top + 15, icon, icon];
+      pdf.clip(at, 13, () => pdf.image("icon", doc.icon!, at));
+      pdf.border(at, "#4a505c", { radius: 13 });
+    }
+    [L("Prova Forge", "Try Forge"), L("e lascia la penna a casa", "and leave the pen at home")].forEach((l, i) => pdf.text(l, tx, top + 39 + i * 26, { font: "title", size: 25, color: "#ffffff" }));
+    para(own
+      ? L("Inquadra il codice e apri questa scheda in Forge, l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code to open this plan in Forge, the app that guides you set by set, times your rests and remembers your weights.")
+      : L("Inquadra il codice e scopri l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code and discover the app that guides you set by set, times your rests and remembers your weights."), x, top + 93, width, { size: 10, color: "#d8dade" });
+    const t = L("Gratuita, senza registrazione", "Free, no sign-up");
+    const w = pdf.measure(t, { font: "title", size: 12 }) + 20;
+    pdf.rect([x, top + tall - 47, w, 19], fire([x, 0], [x + w, 0]), { radius: 4 });
+    pdf.text(t, x + w / 2, top + tall - 33.5, { font: "title", size: 12, color: onFlame, align: "center" });
+    address(x, top + tall - 13, width, 9);
   }
 
   for (let p = 1; p < pdf.pageCount; p++) {
@@ -533,7 +588,7 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     pdf.line(M, H - 42, W - M, H - 42, rule);
     if (trainer) pdf.text(pdf.wrap(L(`Preparata da ${trainer}`, `Prepared by ${trainer}`), { font: "body", size: 8 }, 190, 1)[0], M, H - 28, { font: "body", size: 8, color: soft });
     // The pictures' licence asks for this credit wherever they are shown.
-    if (pictures && p >= starts[0] && p < (logs >= 0 ? logs : pdf.pageCount - 1)) {
+    if (pictures && p >= daysAt && p < daysEnd) {
       const w = pdf.text("Exercise data by RepDB (repdb.co)", W / 2, H - 28, { font: "body", size: 7.5, color: soft, align: "center" });
       pdf.link([W / 2 - w / 2, H - 38, w, 14], "https://repdb.co");
     }
