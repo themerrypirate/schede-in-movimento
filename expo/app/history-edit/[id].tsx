@@ -6,7 +6,7 @@ import { Pressable, Text as RNText, View } from "react-native";
 import { EffortLine } from "@/components/app/EffortLine";
 import { NumField } from "@/components/app/NumField";
 import { SetFields } from "@/components/app/SetFields";
-import { markPatch, SetMark } from "@/components/app/SetMark";
+import { markNow, markPatch, SetMark } from "@/components/app/SetMark";
 import { BigButton, Page, Panel } from "@/components/app/ui";
 import { DateField, EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
@@ -15,6 +15,7 @@ import { useToast } from "@/components/ui/Toast";
 import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { useL } from "@/lib/i18n";
+import { kindsFor } from "@/lib/set-targets";
 import { sessionMinutes } from "@/lib/stats";
 import { restoreSession, updateSession, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
@@ -31,6 +32,7 @@ export default function EditWorkoutScreen() {
   const session = useStore((s) => s.sessions.find((x) => x.id === id));
   const [before] = useState(session);
   const scale = useStore((s) => session?.training?.effort ?? s.settings.effort);
+  const own = useStore((s) => s.settings);
   const [asked, setAsked] = useState<string | null>(null);
 
   if (!session) {
@@ -42,6 +44,8 @@ export default function EditWorkoutScreen() {
     );
   }
 
+  // Those this workout was done with too, whatever Options say now.
+  const kinds = kindsFor(own, [...(before?.kinds ?? []), ...(before?.entries.flatMap((e) => e.sets.map(markNow)) ?? [])]);
   const close = () => (router.canGoBack() ? router.back() : router.replace(`/history/${session.id}`));
   const setEntry = (i: number, fn: (e: SessionEntry) => SessionEntry) =>
     updateSession(session.id, (s) => ({ ...s, entries: s.entries.map((e, n) => (n === i ? fn(e) : e)) }));
@@ -92,7 +96,7 @@ export default function EditWorkoutScreen() {
               {entry.sets.map((set, j) => (
                 <View key={j}>
                 <View className="mb-stack flex-row items-center gap-stack">
-                  <SetMark sets={entry.sets} at={j} onMark={entry.circuit ? undefined : (m) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, ...markPatch(m) } : x)) }))} />
+                  <SetMark marks={entry.sets.map(markNow)} at={j} kinds={kinds} onMark={entry.circuit ? undefined : (m) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, ...markPatch(m) } : x)) }))} />
                   <SetFields set={set} n={j + 1} onChange={(patch) => setEntry(i, (e) => ({ ...e, sets: e.sets.map((x, n) => (n === j ? { ...x, ...patch } : x)) }))} />
                   <View className="flex-1" />
                   {entry.sets.length > 1 ? (

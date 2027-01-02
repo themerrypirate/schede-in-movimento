@@ -30,7 +30,7 @@ function SettingsScreen() {
 
       <Group className="mb-group">
         <Row title={L("Generale", "General")} detail={L("Lingua, aspetto e pass palestra", "Language, appearance and gym pass")} onPress={() => go("/general-options")} chevron />
-        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron />
+        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi, serie e sforzo", "Rests, sets and effort")} onPress={() => go("/workout-options")} chevron />
         <Row title={L("Dati e backup", "Data and backup")} detail={s.autoBackup?.on && s.autoBackup.failed ? L("Backup automatico fermo", "Automatic backup stopped") : s.lastBackupAt ? L(`Ultimo backup: ${fmtDate(s.lastBackupAt, lang)}`, `Last backup: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva, ripristina, importa", "Save, restore, import")} onPress={() => go("/backup")} chevron />
         <Row title={L("Supporto", "Support")} detail={L("Segnala un problema o proponi un'idea", "Report a problem or suggest an idea")} onPress={() => go("/support")} chevron last />
       </Group>
