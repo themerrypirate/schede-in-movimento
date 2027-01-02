@@ -84,7 +84,9 @@ export function trainingOf(day: PlanDay): { item: PlanItem; sets: number; rest?:
   return blocksOf(day).flatMap((b) =>
     b.items.map((item, n) => {
       const sets = b.circuit ? Math.max(1, b.circuit.rounds) : item.sets;
-      const each = targetsOf(item, sets);
+      const own = targetsOf(item, sets);
+      // The rounds of a circuit are all plain: a mark left from before it was one says nothing.
+      const each = b.circuit ? own?.map(({ mark: _, ...t }) => t) : own;
       return b.circuit
         ? { item, sets, rest: n === b.items.length - 1 ? b.circuit.rest ?? 0 : 0, circuit: b.circuit.id, each }
         : { item, sets, rest: item.rest, each };

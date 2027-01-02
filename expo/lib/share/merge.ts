@@ -27,7 +27,7 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
       d: plan.days.map((d) => ({
         id: d.id,
         n: d.name,
-        i: trainingOf(d).map(({ item: i, each }) => [i.exId, i.sets, i.reps, i.weight ?? 0, i.rest ?? 0, i.note ?? "", ...(each || i.side ? [i.circuit ?? "", (each ?? []).map((t) => [t.reps, t.weight ?? 0]), ...(i.side ? [1] : [])] : i.circuit ? [i.circuit] : [])] as PlanPayload["p"]["d"][number]["i"][number]),
+        i: trainingOf(d).map(({ item: i, each }) => [i.exId, i.sets, i.reps, i.weight ?? 0, i.rest ?? 0, i.note ?? "", ...(each || i.side ? [i.circuit ?? "", (each ?? []).map((t) => [t.reps, t.weight ?? 0]), ...(each?.some((t) => t.mark) ? [i.side ? 1 : 0, each.map((t) => (t.mark === "warm" ? "w" : t.mark === "rp" ? "r" : ".")).join("")] : i.side ? [1] : [])] : i.circuit ? [i.circuit] : [])] as PlanPayload["p"]["d"][number]["i"][number]),
         ...(d.circuits?.length ? { c: d.circuits.map((c): [string, number, number] => [c.id, c.rounds, c.rest ?? 0]) } : {}),
       })),
     },
@@ -76,13 +76,13 @@ export function importPlan(state: AppState, payload: PlanPayload, now = Date.now
       id: d.id,
       name: d.n,
       ...(d.c?.length ? { circuits: d.c.map(([id, rounds, rest]) => ({ id, rounds, ...(rest ? { rest } : {}) })) } : {}),
-      items: d.i.map(([exId, sets, reps, weight, rest, note, circuit, each, side]) => ({
+      items: d.i.map(([exId, sets, reps, weight, rest, note, circuit, each, side, marks]) => ({
         id: newId(),
         exId,
         sets,
         reps: tidyReps(reps),
         ...(weight ? { weight } : {}),
-        ...(each?.length ? { each: each.map(([r, w]) => ({ reps: tidyReps(r), ...(w ? { weight: w } : {}) })) } : {}),
+        ...(each?.length ? { each: each.map(([r, w], n) => ({ reps: tidyReps(r), ...(w ? { weight: w } : {}), ...(marks?.[n] === "w" ? { mark: "warm" as const } : marks?.[n] === "r" ? { mark: "rp" as const } : {}) })) } : {}),
         ...(side ? { side: true } : {}),
         ...(rest ? { rest } : {}),
         ...(note ? { note } : {}),

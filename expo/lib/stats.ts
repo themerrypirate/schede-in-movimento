@@ -169,6 +169,10 @@ let comma = false;
 export function setDecimalComma(on: boolean) {
   comma = on;
 }
+/** The letter of a warm-up. */
+export function warmSign(): string {
+  return comma ? "R" : "W";
+}
 /** The unit of a set without weight; `lib/i18n` has just said which language it is. */
 export function repsUnit(n: number): string {
   return comma ? "rip" : n === 1 ? "rep" : "reps";
