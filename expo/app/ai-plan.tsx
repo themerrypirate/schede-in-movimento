@@ -78,7 +78,7 @@ export default function AiPlanScreen() {
       >
         <View className="mb-group gap-inline px-margin">
           <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 34, lineHeight: 40 }}>{draft.name || L("Scheda con l'IA", "AI plan")}</RNText>
-          <Text variant="caption">{L("L'IA può sbagliare: controlla la scheda. Tocca un esercizio per cambiarlo.", "AI can be wrong: check the plan. Tap an exercise to change it.")}</Text>
+          <Text variant="caption">{L("Tocca un esercizio per cambiarlo.", "Tap an exercise to change it.")}</Text>
           {unknown ? (
             <Text className="text-destructive">
               {L(`${some(unknown, "esercizio non riconosciuto", "esercizi non riconosciuti")}: se non lo scegli, resta fuori.`, `${some(unknown, "exercise", "exercises")} not recognised: left out unless you pick one.`)}
@@ -109,6 +109,11 @@ export default function AiPlanScreen() {
 
   return (
     <Page key="form">
+      <Text variant="caption" className="mb-item px-margin">
+        {canPaste
+          ? L("In Forge non c'è nessuna IA: copi la richiesta in un'IA esterna e incolli qui la risposta.", "There is no AI in Forge: you copy the request into an outside AI and paste its answer here.")
+          : L("In Forge non c'è nessuna IA: mandi la richiesta a un'IA esterna e incolli qui la risposta.", "There is no AI in Forge: you send the request to an outside AI and paste its answer here.")}
+      </Text>
       <SectionTitle className="mb-stack">{L("1. Cosa vuoi", "1. What you want")}</SectionTitle>
       <Panel className="gap-item">
         <View className="gap-inline">
@@ -128,12 +133,6 @@ export default function AiPlanScreen() {
         <Input value={wish.more} onChangeText={(more) => set({ more })} accessibilityLabel={L("Altro", "Anything else")} placeholder={L("Altro: tempo, esercizi preferiti", "Else: time, favourite exercises")} multiline />
         {loads ? <Toggle label={L("Aggiungi i miei carichi", "Add my loads")} detail={L("Gli ultimi pesi che hai usato", "The last weights you used")} value={wish.loads} onChange={(v) => set({ loads: v })} /> : null}
         <BigButton label={canPaste ? L("Copia la richiesta", "Copy the request") : L("Manda la richiesta", "Send the request")} onPress={send} />
-        <Text variant="caption">
-          {canPaste ? L("Incollala nell'IA che preferisci.", "Paste it in the AI you prefer.") : L("Mandala all'IA che preferisci.", "Send it to the AI you prefer.")}
-        </Text>
-        <Text variant="caption">
-          {L("Forge non invia nulla da solo. Quello che mandi lo riceve l'IA che scegli, con le sue regole: non scrivere dati personali o di salute.", "Forge sends nothing by itself. What you send goes to the AI you choose, under its own rules: don't write personal or health details.")}
-        </Text>
       </Panel>
 
       <SectionTitle className="mb-stack mt-group">{L("2. La risposta", "2. The answer")}</SectionTitle>
