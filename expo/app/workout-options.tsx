@@ -24,7 +24,7 @@ export default function WorkoutOptionsScreen() {
         {s.restOn ? (
           <>
           <Stepper label={L("Tra le serie", "Between sets")} detail={L("Se non indicato", "Unless set")} value={s.restSec} min={15} max={600} step={15} onChange={(restSec) => updateSettings({ restSec })} format={(v) => `${v} s`} />
-          <Stepper label={L("Rest-pause e cluster", "Rest-pause and cluster")} detail={L("2 tocchi sul numero", "Tap the number twice")} value={s.restPauseSec ?? DEFAULT_PAUSE} min={5} max={120} step={5} onChange={(restPauseSec) => updateSettings({ restPauseSec })} format={(v) => `${v} s`} />
+          <Stepper label={L("Rest-pause e cluster", "Rest-pause and cluster")} detail={L("Serie segnate RP", "Sets marked RP")} value={s.restPauseSec ?? DEFAULT_PAUSE} min={5} max={120} step={5} onChange={(restPauseSec) => updateSettings({ restPauseSec })} format={(v) => `${v} s`} />
           <Stepper label={L("Tra gli esercizi", "Between exercises")} detail={L("Dopo l'ultima serie", "After the last set")} value={s.restNextSec ?? 0} min={0} max={600} step={15} onChange={(restNextSec) => updateSettings({ restNextSec })} format={(v) => (v ? `${v} s` : L("Spento", "Off"))} />
           <Toggle
             label={L("Suono", "Sound")}
