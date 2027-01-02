@@ -28,7 +28,7 @@ export function EffortLine({ set, n, scale, open, onOpen, onChange }: { set: Set
   }
   return (
     <View className="mb-item gap-inline">
-      <Text variant="caption">{scale === "rpe" ? L("Quanto è stata dura? 10 = non ne facevi un'altra, 8 = te ne restavano due", "How hard was it? 10 = not one more rep, 8 = two left") : L("Quante altre ripetizioni potevi fare?", "How many more reps could you have done?")}</Text>
+      <Text variant="caption">{scale === "rpe" ? L("Sforzo: 10 = al limite, 8 = ne avevi ancora 2", "Effort: 10 = all out, 8 = 2 more in you") : L("Quante ripetizioni avevi ancora?", "How many reps had you left?")}</Text>
       <View className="flex-row" style={{ gap: 4 }}>
         {EFFORTS[scale].map((v) => (
           <Pressable

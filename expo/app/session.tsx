@@ -104,8 +104,8 @@ export default function SessionScreen() {
     // The explanation of the mark just passed over goes away.
     if (told.current) toast.dismiss(told.current);
     told.current = null;
-    if (first && m === "rp") told.current = toast.show({ message: restOn ? L(`Rest-pause o cluster: prima di questa serie recuperi ${opts.restPauseSec ?? DEFAULT_PAUSE} s`, `Rest-pause or cluster: ${opts.restPauseSec ?? DEFAULT_PAUSE} s of rest before this set`) : L("Serie in rest-pause o cluster", "Rest-pause or cluster set") });
-    else if (first) told.current = toast.show({ message: L("Riscaldamento: non conta in volume, record e grafici", "Warm-up: left out of volume, records and charts") });
+    if (first && m === "rp") told.current = toast.show({ message: restOn ? L(`Rest-pause: recupero di ${opts.restPauseSec ?? DEFAULT_PAUSE} s`, `Rest-pause: ${opts.restPauseSec ?? DEFAULT_PAUSE} s of rest`) : "Rest-pause" });
+    else if (first) told.current = toast.show({ message: L("Riscaldamento: non conta nei totali", "Warm-up: left out of totals") });
   };
 
   const finish = () => {

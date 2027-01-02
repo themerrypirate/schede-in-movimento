@@ -29,9 +29,9 @@ export default function PlanOptionsScreen() {
   return (
     <Page>
       <View className="mb-inset px-margin">
-        <Text variant="caption">{L("Valgono solo negli allenamenti di questa scheda, anche se chi la riceve le ha spente nelle sue Opzioni, che non cambiano. Dove lasci «Libero» decide chi si allena.", "They apply only to this plan's workouts, even when they are off in the other person's Options, which don't change. Where you leave “Free”, they decide.")}</Text>
+        <Text variant="caption">{L("Valgono solo per questa scheda", "They apply only to this plan")}</Text>
       </View>
-      <SectionTitle className="mb-stack">{L("Sforzo dopo ogni serie", "Effort after each set")}</SectionTitle>
+      <SectionTitle className="mb-stack">{L("Sforzo", "Effort")}</SectionTitle>
       <Panel className="mb-group">
         <SegmentedControl
           options={[{ label: L("Libero", "Free"), value: "free" }, { label: "RPE", value: "rpe" }, { label: "RIR", value: "rir" }]}
@@ -41,12 +41,9 @@ export default function PlanOptionsScreen() {
       </Panel>
       <SectionTitle className="mb-stack">{L("Recuperi", "Rests")}</SectionTitle>
       <Panel className="gap-item">
-        <Stepper label={L("Rest-pause e cluster", "Rest-pause and cluster")} detail={L("Prima delle serie segnate RP", "Before sets marked RP")} value={t.rp ?? 0} min={0} max={120} step={5} onChange={(rp) => set({ rp })} format={secs} />
+        <Stepper label={L("Rest-pause e cluster", "Rest-pause and cluster")} detail={L("Serie segnate RP", "Sets marked RP")} value={t.rp ?? 0} min={0} max={120} step={5} onChange={(rp) => set({ rp })} format={secs} />
         <Stepper label={L("Tra gli esercizi", "Between exercises")} detail={L("Dopo l'ultima serie", "After the last set")} value={t.next ?? 0} min={0} max={600} step={15} onChange={(next) => set({ next })} format={secs} />
       </Panel>
-      <View className="mt-stack px-margin">
-        <Text variant="caption">{L("I recuperi di questa scheda partono anche se chi la riceve ha il timer spento nelle sue Opzioni.", "The rests of this plan start even if the other person's timer is off in their Options.")}</Text>
-      </View>
     </Page>
   );
 }

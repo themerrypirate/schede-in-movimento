@@ -403,7 +403,7 @@ export default function PlanScreen() {
             </View>
             {(ptOn || plan.training) && !plan.from ? (
               <Group className="mt-inset">
-                <Row title={L("Richieste per l'allenamento", "Requests for the workout")} detail={trainingText(plan.training, L) || L("Sforzo e recuperi: nessuna", "Effort and rests: none")} onPress={() => go(`/plan-options/${plan.id}`)} chevron last />
+                <Row title={L("Sforzo e recuperi", "Effort and rests")} detail={trainingText(plan.training, L) || undefined} onPress={() => go(`/plan-options/${plan.id}`)} chevron last />
               </Group>
             ) : null}
             </View>

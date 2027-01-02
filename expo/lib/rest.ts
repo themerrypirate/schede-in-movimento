@@ -35,10 +35,9 @@ export function trainingToSend(plan: Plan, trainer: boolean): Training | undefin
 /** What a plan asks for, in a few words; empty when nothing. */
 export function trainingText(t: Training | undefined, L: (it: string, en: string) => string): string {
   return [
-    t?.effort ? L(`sforzo ${t.effort.toUpperCase()}`, `effort ${t.effort.toUpperCase()}`) : "",
-    t?.timer ? L("timer di recupero", "rest timer") : "",
-    t?.rp ? L(`rest-pause ${t.rp} s`, `rest-pause ${t.rp} s`) : "",
-    t?.next ? L(`tra gli esercizi ${t.next} s`, `between exercises ${t.next} s`) : "",
+    t?.effort ? L(`Sforzo ${t.effort.toUpperCase()}`, `Effort ${t.effort.toUpperCase()}`) : "",
+    t?.rp ? `Rest-pause ${t.rp} s` : "",
+    t?.next ? L(`Tra gli esercizi ${t.next} s`, `Between exercises ${t.next} s`) : "",
   ].filter(Boolean).join(" · ");
 }
 

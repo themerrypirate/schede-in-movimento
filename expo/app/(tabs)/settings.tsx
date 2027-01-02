@@ -49,7 +49,7 @@ function SettingsScreen() {
       </Panel>
 
       <Group className="mb-group">
-        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi, suono e sforzo", "Rests, sound and effort")} onPress={() => go("/workout-options")} chevron last />
+        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron last />
       </Group>
 
       <SectionTitle className="mb-stack">Home</SectionTitle>

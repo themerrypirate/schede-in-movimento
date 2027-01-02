@@ -150,7 +150,7 @@ export default function ImportScreen() {
           <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{payload.p.n.trim() || L("Scheda senza nome", "Untitled plan")}</RNText>
           <Text>{L(`${some(payload.p.d.length, "giorno", "giorni")} · ${some(n, "esercizio", "esercizi")}`, `${some(payload.p.d.length, "day", "days")} · ${some(n, "exercise", "exercises")}`)}</Text>
           {payload.p.no ? <Text variant="caption">{payload.p.no}</Text> : null}
-          {payload.p.w ? <Text variant="caption">{`${L("In allenamento", "While training")}: ${trainingText(payload.p.w, L)}`}</Text> : null}
+          {trainingText(payload.p.w, L) ? <Text variant="caption">{trainingText(payload.p.w, L)}</Text> : null}
           <Text variant="caption">
             {status === "new"
               ? L("Verrà aggiunta alle tue schede.", "It will be added to your plans.")
