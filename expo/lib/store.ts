@@ -4,6 +4,7 @@ import { AppState as Phase } from "react-native";
 import { circuitsOf, trainingOf, withoutEntry } from "./circuits";
 import { findExercise, startOf } from "./exercises";
 import { getLang, GONE, pick } from "./i18n";
+import { freeName } from "./follow-up";
 import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
@@ -234,11 +235,11 @@ export function useStore<T>(selector: (s: AppState) => T): T {
 }
 let ownFrom: Plan[] | null = null;
 let own: Plan[] = [];
-/** The plans and routines the person trains with: those written for a client are left out. Same array until the plans change. */
+/** The plans and routines the person trains with: those written for a client and the templates are left out. Same array until the plans change. */
 export function myPlans(s: AppState): Plan[] {
   if (s.plans !== ownFrom) {
     ownFrom = s.plans;
-    own = s.plans.some((p) => p.clientId) ? s.plans.filter((p) => !p.clientId) : s.plans;
+    own = s.plans.some((p) => p.clientId || p.model) ? s.plans.filter((p) => !p.clientId && !p.model) : s.plans;
   }
   return own;
 }
@@ -280,8 +281,8 @@ export const isBlank = (id: string): boolean => blank.has(id);
 /** They were saved, or their screen was closed: from now on they stay. */
 export const keepBlank = (id: string): boolean => blank.delete(id);
 
-export function addPlan(name: string, routine = false, clientId?: string): Plan {
-  const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now(), ...(routine ? { routine: true } : {}), ...(clientId ? { clientId } : {}) };
+export function addPlan(name: string, routine = false, clientId?: string, model = false): Plan {
+  const plan: Plan = { id: newId(), shareId: newId(), name, days: [{ id: newId(), name: "A", items: [] }], updatedAt: Date.now(), ...(routine ? { routine: true } : {}), ...(clientId ? { clientId, sent: 0 } : {}), ...(model ? { model } : {}) };
   blank.add(plan.id);
   setState((s) => ({ ...s, plans: [plan, ...s.plans] }));
   return plan;
@@ -291,6 +292,34 @@ export function updatePlan(id: string, fn: (p: Plan) => Plan) {
 }
 export function updateDay(planId: string, dayId: string, fn: (d: PlanDay) => PlanDay) {
   updatePlan(planId, (p) => ({ ...p, days: p.days.map((d) => (d.id === dayId ? fn(d) : d)) }));
+}
+/** Its length is the trainer's own note: it does not travel, so the plan does not count as changed. */
+export function setPlanWeeks(id: string, weeks: number) {
+  setState((s) => ({ ...s, plans: s.plans.map((p) => (p.id === id ? { ...p, weeks: weeks || undefined } : p)) }));
+}
+/** The client now has this version of the plan. */
+export function markSent(id: string, version: number, now = Date.now()) {
+  setState((s) => ({ ...s, plans: s.plans.map((p) => (p.id === id && p.clientId ? { ...p, sent: version, begun: p.begun ?? now } : p)) }));
+}
+/** The plans a new one can start from: every client's and the person's own, not the examples nor empty ones. */
+export function plansToCopy(plans: Plan[]): Plan[] {
+  return plans.filter((p) => !p.sample && !p.routine && p.days.some((d) => d.items.length > 0));
+}
+/** A new plan with the same content, for a client or, without one, as a template; on the client's phone it is a plan of its own. */
+export function copyPlan(from: Plan, clientId?: string): Plan {
+  const plan: Plan = {
+    id: newId(),
+    shareId: newId(),
+    name: freeName(from.name, state.plans.filter((p) => (clientId ? p.clientId === clientId : p.model)).map((p) => p.name)),
+    ...(from.note ? { note: from.note } : {}),
+    ...(from.training ? { training: from.training } : {}),
+    ...(from.weeks ? { weeks: from.weeks } : {}),
+    days: from.days.map((d) => ({ ...d, id: newId(), items: d.items.map((i) => ({ ...i, id: newId() })) })),
+    updatedAt: Date.now(),
+    ...(clientId ? { clientId, sent: 0 } : { model: true }),
+  };
+  setState((s) => ({ ...s, plans: [plan, ...s.plans] }));
+  return plan;
 }
 export function removePlan(id: string) {
   setState((s) => ({ ...s, plans: s.plans.filter((p) => p.id !== id) }));
@@ -466,11 +495,13 @@ export function finishActive(): Session | null {
   // Left open and closed much later: it ended with its last set, not hours after.
   const { lastSetAt, ...rest } = a;
   const forgotten = lastSetAt !== undefined && now - lastSetAt > FORGOTTEN;
+  const skipped = a.entries.filter((e) => e.target && !e.free && !e.sets.some((x) => x.done)).map(({ exId, exName, target, side }) => ({ exId, exName, target, ...(side ? { side } : {}) }));
   const done: Session = {
     ...rest,
     end: forgotten ? Math.max(a.start, lastSetAt) : now,
     // Its end may come before the last send: marked as changed now, the next one still carries it.
     ...(forgotten ? { editedAt: now } : {}),
+    ...(skipped.length ? { skipped } : {}),
     // From the last one back: a skipped exercise that closed a circuit's round leaves its pause to the one before.
     entries: a.entries.reduceRight((list, e, i) => (e.sets.some((x) => x.done) ? list : withoutEntry(list, i)), a.entries).map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) })),
   };

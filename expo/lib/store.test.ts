@@ -7,7 +7,7 @@ mock.module("@react-native-async-storage/async-storage", () => ({
 }));
 mock.module("./photos", () => ({ sweepPhotos: async () => {} }));
 
-const { addEntryToSession, finishActive, getState, restoreBackup, saveAsRoutine, setState, startSession, updateActive, updateCustomExercise, withoutSample } = await import("./store");
+const { addEntryToSession, addPlan, copyPlan, finishActive, getState, markSent, myPlans, restoreBackup, saveAsRoutine, setPlanWeeks, setState, startSession, updateActive, updateCustomExercise, updatePlan, withoutSample } = await import("./store");
 import type { Plan, PlanDay, PlanItem, Session, SetLog } from "./types";
 
 // Warm-ups and rest-pause switched on in Options; the tests at the end switch them off.
@@ -218,4 +218,44 @@ test("the plan's marks count even when switched off, with its numbers and then t
   const c = planOf([bench({ each, circuit: "c" })], { circuits: [{ id: "c", rounds: 4, rest: 60 }] });
   expect(starts(c).sets.some((x) => x.warm || x.rp)).toBe(false);
   expect(getState().active!.kinds).toBeUndefined();
+});
+
+test("a copied plan is a new one: the first keeps its own, and its links do not touch the other", () => {
+  const from: Plan = { ...planOf([bench({ circuit: "x", note: "lento" })], { circuits: [{ id: "x", rounds: 3 }] }), clientId: "a", sent: 1, begun: 1, weeks: 6, from: { id: "t", name: "T" }, received: 1 };
+  setState((s) => ({ ...s, plans: [from] }));
+  const [b, again] = [copyPlan(from, "b"), copyPlan(from, "a")];
+  expect([b.name, again.name, b.sent, b.begun, b.weeks, b.from, b.received, b.clientId]).toEqual(["P", "P 2", 0, undefined, 6, undefined, undefined, "b"]);
+  expect(new Set([from, b, again].flatMap((p) => [p.id, p.shareId, p.days[0].id, p.days[0].items[0].id])).size).toBe(3 * 4 - 1);
+  expect(b.days[0].items[0]).toMatchObject({ exId: "bench", circuit: "x", note: "lento" });
+  expect(getState().plans.find((p) => p.id === "p")).toEqual(from);
+  // As a template it is nobody's, and never one of the trainer's own plans.
+  const model = copyPlan(from);
+  expect([model.model, model.clientId, model.sent, model.name, myPlans(getState()).length]).toEqual([true, undefined, undefined, "P", 0]);
+});
+
+test("a client's plan remembers the version sent and when it first was; its length is no change", () => {
+  const at = () => getState().plans[0];
+  const p = addPlan("P", false, "a");
+  expect(at().sent).toBe(0);
+  markSent(p.id, p.updatedAt, 100);
+  setPlanWeeks(p.id, 6);
+  expect([at().sent === at().updatedAt, at().weeks, at().begun]).toEqual([true, 6, 100]);
+  updatePlan(p.id, (x) => ({ ...x, updatedAt: 0, name: "Q" }));
+  markSent(p.id, 7, 200);
+  expect([at().sent, at().begun]).toEqual([7, 100]);
+});
+
+test("an exercise of the plan left undone is remembered for the trainer, not in the workout", () => {
+  const plan = planOf([bench(), bench({ id: "j", exId: "squat", side: true })]);
+  startSession("it", plan, plan.days[0]);
+  updateActive((a) => ({ ...a, entries: a.entries.map((e, i) => (i ? e : { ...e, sets: e.sets.map((x) => ({ ...x, done: true })) })) }));
+  const done = finishActive()!;
+  expect([done.entries.map((e) => e.exId), done.skipped?.map((e) => [e.exId, e.target, e.side])]).toEqual([["bench"], [["squat", "3 × 8 · 60 kg", true]]]);
+});
+
+test("an exercise the person added and left undone is not one the plan asked for", () => {
+  const plan = planOf([bench(), bench({ id: "i2", exId: "squat" })]);
+  startSession("it", plan, plan.days[0]);
+  updateActive((a) => ({ ...a, entries: [...a.entries.map((e, n) => (n ? e : { ...e, sets: e.sets.map((x) => ({ ...x, done: true })) })), { ...a.entries[1], exId: "plank", free: true }] }));
+  expect(finishActive()!.skipped?.map((e) => e.exId)).toEqual(["squat"]);
 });

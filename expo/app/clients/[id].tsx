@@ -2,20 +2,23 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BodyTrend } from "@/components/app/BodyTrend";
 import { ProgressBlocks, WorkFigure } from "@/components/app/ProgressBlocks";
-import { BigButton, Group, melt, Row, SectionTitle, strip } from "@/components/app/ui";
+import { BigButton, Group, melt, Panel, Row, SectionTitle, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { go } from "@/lib/go";
 import { daysAgo, fmtDate, useL, useLang } from "@/lib/i18n";
+import { planWeek, toSend } from "@/lib/follow-up";
 import { readable } from "@/lib/layout";
 import { useOnLeave } from "@/lib/leave";
 import { sessionMinutes, sessionSets, some } from "@/lib/stats";
 import { undoReport } from "@/lib/share/merge";
-import { addPlan, getState, isBlank, keepBlank, removeClient, setState, updateClient, useStore } from "@/lib/store";
+import { addPlan, getState, isBlank, keepBlank, plansToCopy, removeClient, setState, updateClient, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
+import type { Plan } from "@/lib/types";
 
 export default function ClientScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,7 +36,7 @@ export default function ClientScreen() {
     const x = s.clients.find((y) => y.id === id);
     const untouched = isBlank(id);
     keepBlank(id);
-    if (untouched && x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !s.plans.some((p) => p.clientId === id)) removeClient(id);
+    if (untouched && x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !x.measures?.length && !s.plans.some((p) => p.clientId === id)) removeClient(id);
   });
   if (!client) {
     return (
@@ -43,6 +46,14 @@ export default function ClientScreen() {
       </View>
     );
   }
+  const about = (p: Plan): string | undefined => {
+    const w = planWeek(p, client, Date.now());
+    if (w && w.left <= 0) return L("finita", "over");
+    if (w) return L(`settimana ${w.week} di ${p.weeks}`, `week ${w.week} of ${p.weeks}`);
+    return p.weeks ? L(some(p.weeks, "settimana", "settimane"), some(p.weeks, "week", "weeks")) : undefined;
+  };
+  const canCopy = plansToCopy(all).length > 0;
+  const create = () => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan"), false, client.id).id}`);
   const undoLast = () => {
     const before = getState().clients;
     setState((s) => undoReport(s, client.id));
@@ -59,7 +70,7 @@ export default function ClientScreen() {
         actions={[{
           icon: "ellipsis.circle",
           label: L("Altro", "More"),
-          menu: [{
+          menu: [...(client.lastReport ? [{ label: L("Annulla ultimo invio", "Undo the last send"), icon: "arrow.uturn.backward" as const, onPress: undoLast }] : []), {
             label: L("Elimina cliente", "Delete client"),
             icon: "trash",
             destructive: true,
@@ -97,17 +108,6 @@ export default function ClientScreen() {
               </Text>
             </View>
 
-            {client.lastReport ? (
-              <Group className="mb-group">
-                <Row
-                  title={L("Annulla ultimo invio", "Undo the last send")}
-                  detail={L(`Toglie ${some(client.lastReport.ids.length, "allenamento arrivato", "allenamenti arrivati")} con quel link`, `Removes ${some(client.lastReport.ids.length, "workout", "workouts")} that came with that link`)}
-                  onPress={undoLast}
-                  last
-                />
-              </Group>
-            ) : null}
-
             <SectionTitle className="mb-stack">{L("Note", "Notes")}</SectionTitle>
             <View className="mb-group px-margin">
               <Input
@@ -129,7 +129,7 @@ export default function ClientScreen() {
                     <Row
                       key={p.id}
                       title={p.name || L("Scheda senza nome", "Untitled plan")}
-                      detail={L(`${some(p.days.length, "giorno", "giorni")} · ${some(n, "esercizio", "esercizi")} · modificata ${fmtDate(p.updatedAt, lang)}`, `${some(p.days.length, "day", "days")} · ${some(n, "exercise", "exercises")} · edited ${fmtDate(p.updatedAt, lang)}`)}
+                      detail={[L(some(p.days.length, "giorno", "giorni"), some(p.days.length, "day", "days")), about(p) ?? L(some(n, "esercizio", "esercizi"), some(n, "exercise", "exercises")), ...(toSend(p) && n ? [toSend(p) === "send" ? L("da mandare", "to send") : L("da rimandare", "to send again")] : [])].join(" · ")}
                       onPress={() => go(`/plan/${p.id}`)}
                       chevron
                       last={i === plans.length - 1}
@@ -143,23 +143,38 @@ export default function ClientScreen() {
               </View>
             )}
             <View className="mb-group px-margin">
-              <BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={client.name ? L(`Nuova scheda per ${client.name}`, `New plan for ${client.name}`) : L("Nuova scheda", "New plan")} onPress={() => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan"), false, client.id).id}`)} />
+              {canCopy ? (
+                <View className="flex-row gap-item">
+                  <View className="flex-1"><BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={L("Nuova", "New")} onPress={create} /></View>
+                  <View className="flex-1"><BigButton tone="quiet" label={L("Copia", "Copy")} onPress={() => go(`/plan-copy?client=${client.id}`)} /></View>
+                </View>
+              ) : (
+                <BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={client.name ? L(`Nuova scheda per ${client.name}`, `New plan for ${client.name}`) : L("Nuova scheda", "New plan")} onPress={create} />
+              )}
             </View>
 
             {client.sessions.length > 0 ? (
               <>
                 <SectionTitle className="mb-stack">{L("Progressi", "Progress")}</SectionTitle>
                 <ProgressBlocks sessions={client.sessions} client={client.id} boxed />
-                <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
               </>
             ) : null}
+            {client.measures?.length ? (
+              <>
+                <SectionTitle className={client.sessions.length > 0 ? "mt-group mb-stack" : "mb-stack"}>{L("Peso e misure", "Weight and measurements")}</SectionTitle>
+                <Panel className="px-0">
+                  <BodyTrend measures={client.measures} />
+                </Panel>
+              </>
+            ) : null}
+            {client.sessions.length > 0 ? <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle> : null}
           </View>
         }
         renderItem={({ item, index }) => (
           <View className={strip(index === 0, index === client.sessions.length - 1)}>
           <Row
             title={item.title || L("Allenamento libero", "Free workout")}
-            detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${some(sessionSets(item), L("serie", "set"), L("serie", "sets"))}`}
+            detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${some(sessionSets(item), L("serie", "set"), L("serie", "sets"))}${item.note?.trim() ? `\n“${item.note.trim().replace(/\s+/g, " ")}”` : ""}`}
             right={<WorkFigure session={item} />}
             onPress={() => go(`/history/${item.id}?client=${client.id}`)}
             last={index === client.sessions.length - 1}

@@ -1,18 +1,18 @@
 import { Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { LineChart } from "@/components/app/LineChart";
+import { MeasureChips, MeasureTrend } from "@/components/app/BodyTrend";
 import { NumField } from "@/components/app/NumField";
-import { BigButton, Chip, Figure, melt, Panel, SectionTitle, strip } from "@/components/app/ui";
+import { BigButton, melt, Panel, SectionTitle, strip } from "@/components/app/ui";
 import { DateField, Toggle } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { fmtDate, MEASURE_NAMES, pick, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { fmtDelta, fmtNum } from "@/lib/stats";
+import { fmtNum } from "@/lib/stats";
 import { removeMeasure, saveMeasure, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { space, useThemeColors } from "@/lib/theme";
@@ -35,9 +35,6 @@ export default function MeasuresScreen() {
   const [draft, setDraft] = useState<Partial<Record<MeasureKey, number>>>({});
   const [formKey, setFormKey] = useState(0);
 
-  const series = measures.filter((m) => m[key] != null).map((m) => ({ x: m.date, y: m[key] as number })).reverse();
-  const latest = series[series.length - 1];
-  const delta = series.length > 1 ? Math.round((latest.y - series[0].y) * 10) / 10 : 0;
   const rows = all ? measures : measures.filter((m) => m.weight != null);
   const filled = keys.some((k) => draft[k]);
 
@@ -62,29 +59,10 @@ export default function MeasuresScreen() {
         ListHeaderComponent={
           <View>
             {all ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-stack px-margin pb-inset">
-                {keys.map((k) => (
-                  <Chip key={k} label={pick(MEASURE_NAMES[k], lang)} selected={key === k} onPress={() => setKey(k)} />
-                ))}
-              </ScrollView>
+              <MeasureChips keys={keys} value={key} onChange={setKey} className="gap-stack px-margin pb-inset" />
             ) : null}
             <Panel>
-              {latest ? (
-                <>
-                  <Figure value={fmtNum(latest.y)} unit={MEASURE_NAMES[key][2]} size={56} />
-                  <Text variant="caption">
-                    {fmtDate(latest.x, lang)}
-                    {delta ? ` · ${fmtDelta(delta)} ${MEASURE_NAMES[key][2]} ${L("dall'inizio", "since the start")}` : ""}
-                  </Text>
-                  {series.length > 1 ? (
-                    <View className="mt-item">
-                      <LineChart data={series} format={(y) => `${fmtNum(y)} ${MEASURE_NAMES[key][2]}`} label={pick(MEASURE_NAMES[key], lang)} />
-                    </View>
-                  ) : null}
-                </>
-              ) : (
-                <Text variant="caption">{L("Ancora nessun valore per questa misura.", "No value for this measurement yet.")}</Text>
-              )}
+              <MeasureTrend measures={measures} kind={key} size={56} height={140} />
             </Panel>
             <SectionTitle className="mt-group mb-stack">{L("Nuova misura", "New measurement")}</SectionTitle>
             <Panel>
