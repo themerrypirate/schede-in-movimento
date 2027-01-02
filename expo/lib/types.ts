@@ -169,8 +169,6 @@ export interface Settings {
   restNotify?: boolean;
   name: string;
   userId: string;
-  remindOn: boolean;
-  remindDays: number;
   lastSentAt: number;
   /** The mark before the last send: what was sent then can be sent again, if the link got lost. */
   prevSentAt?: number;

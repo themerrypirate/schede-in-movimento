@@ -2,13 +2,12 @@ import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react
 
 import { onTabGround } from "@/components/app/Backdrop";
 import { BigButton, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
-import { Stepper, Toggle } from "@/components/native";
+import { Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { go } from "@/lib/go";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
-import { askNotificationPermission } from "@/lib/os/notifications";
 import { pendingReportCount } from "@/lib/share/actions";
 import { some } from "@/lib/stats";
 import { clearSample, updateSettings, useStore } from "@/lib/store";
@@ -31,26 +30,15 @@ function SettingsScreen() {
 
       <Group className="mb-group">
         <Row title={L("Generale", "General")} detail={L("Lingua, aspetto e pass palestra", "Language, appearance and gym pass")} onPress={() => go("/general-options")} chevron />
-        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron last />
+        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron />
+        <Row title="Backup" detail={s.lastBackupAt ? L(`Ultimo: ${fmtDate(s.lastBackupAt, lang)}`, `Last: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva e ripristina i tuoi dati", "Save and restore your data")} onPress={() => go("/backup")} chevron last />
       </Group>
 
       <SectionTitle className="mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
-      <Group className="mb-item">
+      <Group className="mb-group">
         <Row title={L("Invia al trainer", "Send to trainer")} detail={toSend ? L(`${some(toSend, "allenamento", "allenamenti")} da inviare`, `${some(toSend, "workout", "workouts")} to send`) : !s.lastSentAt ? L("Gli allenamenti fatti qui, con un link", "The workouts done here, in a link") : L("Niente di nuovo; puoi rimandare quelli già inviati", "Nothing new; you can resend earlier ones")} onPress={() => go("/send")} chevron />
         <Row title={L("Importa da link o file", "Import from a link or file")} onPress={() => go("/import")} chevron last />
       </Group>
-      <Panel className="mb-group gap-item">
-        <Toggle
-          label={L("Promemoria di invio", "Send reminder")}
-          detail={L(`«Non mandi i tuoi allenamenti da ${some(s.remindDays, "giorno", "giorni")}»`, `“You haven't sent your workouts for ${some(s.remindDays, "day", "days")}”`)}
-          value={s.remindOn}
-          onChange={(remindOn) => {
-            updateSettings({ remindOn });
-            if (remindOn) askNotificationPermission();
-          }}
-        />
-        {s.remindOn ? <Stepper label={L("Dopo quanti giorni", "After how many days")} value={s.remindDays} min={1} max={30} onChange={(remindDays) => updateSettings({ remindDays })} format={(v) => L(some(v, "giorno", "giorni"), some(v, "day", "days"))} /> : null}
-      </Panel>
 
       <SectionTitle className="mb-stack">{L("Se segui altre persone", "If you coach others")}</SectionTitle>
       <Panel className="mb-group">
@@ -70,12 +58,6 @@ function SettingsScreen() {
 
       <SectionTitle className="mb-stack">{L("I tuoi dati", "Your data")}</SectionTitle>
       <Group className="mb-group">
-        <Row
-          title="Backup"
-          detail={s.lastBackupAt ? L(`Ultimo: ${fmtDate(s.lastBackupAt, lang)}`, `Last: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva tutto in un file, o ripristina da un file", "Save everything to a file, or restore from one")}
-          onPress={() => go("/backup")}
-          chevron
-        />
         <Row
           title={L("Importa da un'altra app", "Import from another app")}
           detail={L("Hevy, Strong, FitNotes e altre", "Hevy, Strong, FitNotes and others")}
