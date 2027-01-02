@@ -64,7 +64,7 @@ export default function PlanPdfScreen() {
         canSharePdf() ? (
           <View className="flex-row gap-item">
             <View className="flex-1"><BigButton tone="quiet" label={L("Salva", "Save")} onPress={() => out(saveFile)} disabled={!ready} /></View>
-            <View className="flex-1"><BigButton label={ready ? L("Condividi", "Share") : wait} onPress={() => out(shareFile)} disabled={!ready} /></View>
+            <View className="flex-1"><BigButton label={ready ? L("Condividi", "Share") : file === "failed" ? L("Non riuscito", "Failed") : L("Preparo…", "Wait…")} onPress={() => out(shareFile)} disabled={!ready} /></View>
           </View>
         ) : (
           <BigButton label={ready ? L("Scarica il PDF", "Download the PDF") : wait} onPress={() => out(saveFile)} disabled={!ready} />

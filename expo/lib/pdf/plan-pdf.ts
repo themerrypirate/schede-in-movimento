@@ -37,7 +37,9 @@ function jpegOf(module: number): Promise<Uint8Array> {
   let p = made.get(module);
   if (!p) {
     p = (async () => {
-      const asset = Asset.fromModule(module);
+      let asset = Asset.fromModule(module);
+      // In the Android build a picture is a resource known by its bare name, which only <Image> can open: it is copied to a file first.
+      if (Platform.OS === "android" && !asset.uri.includes(":")) asset = new Asset({ name: asset.name, type: asset.type, hash: asset.hash, uri: `file:///android_res/drawable/${asset.uri}.${asset.type}` });
       if (Platform.OS !== "web") await asset.downloadAsync();
       const image = await ImageManipulator.manipulate(asset.localUri ?? asset.uri).resize({ width: 320 }).renderAsync();
       const { base64 } = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
