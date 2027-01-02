@@ -21,7 +21,7 @@ import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
 import { readable, useNarrow } from "@/lib/layout";
 import { changeSets, nextSet, withEntry, withoutEntry } from "@/lib/circuits";
-import { DEFAULT_PAUSE, restAfter, trainingFor } from "@/lib/rest";
+import { restAfter, trainingFor } from "@/lib/rest";
 import { setsAs, showTarget } from "@/lib/set-targets";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText, some } from "@/lib/stats";
 import { discardActive, finishActive, getState, resumeActive, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
@@ -47,8 +47,6 @@ export default function SessionScreen() {
   const [shown, setShown] = useState<string | null>(null);
   // The done set whose effort is being asked.
   const [asked, setAsked] = useState<string | null>(null);
-  // The message that explains a mark.
-  const told = useRef<number | null>(null);
   // The set whose tick started the rest, and when.
   const restFrom = useRef<{ key: string; at: number } | null>(null);
 
@@ -88,8 +86,6 @@ export default function SessionScreen() {
   };
 
   const mark = (i: number, j: number, m: Mark) => {
-    // Each is explained once per workout, at the first one.
-    const first = m && !active.entries.some((e) => e.sets.some((x) => x[m]));
     const opts = trainingFor(getState().settings, active.training);
     const before = j > 0 ? restAfter(active.entries, i, j - 1, opts) : 0;
     setSet(i, j, markPatch(m));
@@ -101,11 +97,6 @@ export default function SessionScreen() {
       const rest = restAfter(now.active.entries, i, j - 1, opts);
       if (rest !== before) setRest(from.at + rest * 1000);
     }
-    // The explanation of the mark just passed over goes away.
-    if (told.current) toast.dismiss(told.current);
-    told.current = null;
-    if (first && m === "rp") told.current = toast.show({ message: restOn ? L(`Rest-pause: recupero di ${opts.restPauseSec ?? DEFAULT_PAUSE} s`, `Rest-pause: ${opts.restPauseSec ?? DEFAULT_PAUSE} s of rest`) : "Rest-pause" });
-    else if (first) told.current = toast.show({ message: L("Riscaldamento: non conta nei totali", "Warm-up: left out of totals") });
   };
 
   const finish = () => {
