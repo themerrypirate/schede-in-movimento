@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Platform, View } from "react-native";
 
-import { BigButton, Page, Panel, SectionTitle } from "@/components/app/ui";
+import { BigButton, Group, Page, Panel, Row, SectionTitle } from "@/components/app/ui";
 import { SegmentedControl, Toggle } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { backupText, runAutoBackup, saveInFolder } from "@/lib/auto-backup";
 import { type Backup, backupName, folderName, KEEP, parseBackup, REMIND_DAYS } from "@/lib/backup";
 import { foldersAvailable, pickFolder } from "@/lib/folder";
+import { go } from "@/lib/go";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { writePhoto } from "@/lib/photos";
 import { filesAvailable, pickTextFile, shareFile } from "@/lib/share/send";
@@ -166,8 +167,12 @@ export default function BackupScreen() {
           </>
         )}
       </Panel>
+      <SectionTitle className="mb-stack mt-group">{L("Importa", "Import")}</SectionTitle>
+      <Group>
+        <Row title={L("Da un'altra app", "From another app")} detail={L("Hevy, Strong, FitNotes e altre", "Hevy, Strong, FitNotes and others")} onPress={() => go("/other-app")} chevron last />
+      </Group>
       <View className="mt-item px-margin">
-        <Text variant="caption">{L("Il file non passa da nessun server: resta dove lo metti tu.", "The file goes through no server: it stays where you put it.")}</Text>
+        <Text variant="caption">{L("Nessun server: i file restano dove li metti tu.", "No server: files stay where you put them.")}</Text>
       </View>
     </Page>
   );

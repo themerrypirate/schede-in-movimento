@@ -136,7 +136,7 @@ export default function RootLayout() {
                     <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />
                     <Stack.Screen name="send" options={{ title: L("Invia al trainer", "Send to trainer") }} />
                     <Stack.Screen name="pass" options={{ title: L("Pass palestra", "Gym pass") }} />
-                    <Stack.Screen name="backup" options={{ title: "Backup" }} />
+                    <Stack.Screen name="backup" options={{ title: L("Dati e backup", "Data and backup") }} />
                     <Stack.Screen name="other-app" options={{ title: L("Da un'altra app", "From another app") }} />
                     <Stack.Screen name="photos" options={{ title: L("Foto", "Photos") }} />
                     <Stack.Screen name="photo/[id]" options={{ title: L("Foto", "Photo") }} />

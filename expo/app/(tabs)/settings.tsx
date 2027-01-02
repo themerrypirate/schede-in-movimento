@@ -50,7 +50,7 @@ function SettingsScreen() {
 
       <Group className="mb-group">
         <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron />
-        <Row title="Backup" detail={s.autoBackup?.on && s.autoBackup.failed ? L("Quello automatico non riesce", "The automatic one is failing") : s.lastBackupAt ? L(`Ultimo: ${fmtDate(s.lastBackupAt, lang)}`, `Last: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva e ripristina i tuoi dati", "Save and restore your data")} onPress={() => go("/backup")} chevron last />
+        <Row title={L("Dati e backup", "Data and backup")} detail={s.autoBackup?.on && s.autoBackup.failed ? L("Backup automatico fermo", "Automatic backup stopped") : s.lastBackupAt ? L(`Ultimo backup: ${fmtDate(s.lastBackupAt, lang)}`, `Last backup: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva, ripristina, importa", "Save, restore, import")} onPress={() => go("/backup")} chevron last />
       </Group>
 
       <SectionTitle className="mb-stack">Home</SectionTitle>
@@ -96,17 +96,6 @@ function SettingsScreen() {
           </View>
         ) : null}
       </Panel>
-
-      <SectionTitle className="mb-stack">{L("I tuoi dati", "Your data")}</SectionTitle>
-      <Group className="mb-group">
-        <Row
-          title={L("Importa da un'altra app", "Import from another app")}
-          detail={L("Hevy, Strong, FitNotes e altre", "Hevy, Strong, FitNotes and others")}
-          onPress={() => go("/other-app")}
-          chevron
-          last
-        />
-      </Group>
 
       {hasSample ? (
         <Panel className="mb-group gap-stack">
