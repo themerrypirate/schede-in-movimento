@@ -18,6 +18,12 @@ const skip = (f) =>
 const files = all.filter((f) => !skip(f)).sort();
 if (!files.includes("index.html")) throw new Error(`No index.html in ${dist}: run the web export first.`);
 
+// Options says from when the version on screen is.
+const page = join(dist, "index.html");
+const html = readFileSync(page, "utf8");
+if (!html.includes("</head>")) throw new Error("No </head> in index.html.");
+writeFileSync(page, html.replace("</head>", `<meta name="built" content="${new Date().toISOString()}"></head>`));
+
 const hash = createHash("sha256");
 for (const f of files) hash.update(f).update(readFileSync(join(dist, f)));
 const version = hash.digest("hex").slice(0, 12);
@@ -60,7 +66,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith((async () => {
     if (req.mode === "navigate") {
       const page = await (await caches.open(CACHE)).match(at("index.html"), same);
-      return page ?? fetch(req);
+      if (!page) return fetch(req);
+      // The host lets pages be reused for ten minutes, and Safari then shows the old one without asking here.
+      const headers = new Headers(page.headers);
+      headers.set("cache-control", "no-store");
+      return new Response(page.body, { status: page.status, statusText: page.statusText, headers });
     }
     const kept = (await (await caches.open(CACHE)).match(req, same)) ?? (await caches.match(req, same));
     if (kept) return kept;
