@@ -10,7 +10,8 @@ mock.module("./photos", () => ({ sweepPhotos: async () => {} }));
 const { addEntryToSession, finishActive, getState, restoreBackup, saveAsRoutine, setState, startSession, updateActive, updateCustomExercise, withoutSample } = await import("./store");
 import type { Plan, PlanDay, PlanItem, Session, SetLog } from "./types";
 
-const empty = getState();
+// Warm-ups and rest-pause switched on in Options; the tests at the end switch them off.
+const empty = { ...getState(), settings: { ...getState().settings, warmOn: true, rpOn: true } };
 beforeEach(() => setState({ ...empty }));
 
 const planOf = (items: PlanItem[], day: Partial<PlanDay> = {}): Plan => ({ id: "p", shareId: "p", name: "P", updatedAt: 1, days: [{ id: "d", name: "A", items, ...day }] });
@@ -93,6 +94,13 @@ test("a restored backup keeps the person's id, so their trainer's app still know
   expect(getState().settings.userId).toBe("u-old");
 });
 
+test("a restored backup keeps this phone's own folder for automatic copies", async () => {
+  const auto = (folder: string) => ({ on: true, every: "day" as const, folder, at: 1, files: [] });
+  setState({ ...empty, settings: { ...empty.settings, autoBackup: auto("here") } });
+  await restoreBackup({ ...empty, settings: { ...empty.settings, autoBackup: auto("there") } });
+  expect(getState().settings.autoBackup?.folder).toBe("here");
+});
+
 test("the examples go with their days on the calendar, and nothing else does", () => {
   const mine = planOf([bench()]);
   const s = withoutSample({ ...empty, hasSample: true, plans: [{ ...mine, id: "ex", sample: true }, mine], schedule: { "2027-01-02": { planId: "ex" }, "2027-01-03": { planId: "p", dayId: "d" }, "2027-01-04": {} } });
@@ -167,4 +175,32 @@ test("rest-pause sets come back the next time, not in a circuit, and effort neve
   setState((s) => ({ ...s, sessions: s.sessions.map((x) => ({ ...x, entries: x.entries.map((e) => ({ ...e, sets: e.sets.map((y, n) => ({ ...y, effort: "RPE 9", ...(n > 2 ? { rp: true } : {}) })) })) })) }));
   expect(mark(plan)).toEqual(["8", "8", "8", "RP3", "RP2"]);
   expect(mark(planOf([bench({ circuit: "c" })], { circuits: [{ id: "c", rounds: 3, rest: 60 }] }))).toEqual(["8", "8", "8"]);
+});
+
+const off = () => setState((s) => ({ ...s, settings: { ...s.settings, warmOn: false, rpOn: false } }));
+test("with the kinds switched off a marked workout stays as it is, and the next one starts plain", () => {
+  trainSets(planOf([bench()]), ["R40x10", "70x8", "70x8", "70x8"]);
+  const before = JSON.stringify(getState().sessions);
+  off();
+  expect(shown(planOf([bench()]))).toEqual(["70x8", "70x8", "70x8"]);
+  expect(JSON.stringify(getState().sessions)).toBe(before);
+  expect(getState().active!.kinds).toBeUndefined();
+});
+test("the plan's marks count even when switched off, with its numbers and then the last ones", () => {
+  off();
+  const each = [{ reps: "10", mark: "warm" as const }, { reps: "8", weight: 70 }, { reps: "8", weight: 70 }, { reps: "3", weight: 70, mark: "rp" as const }];
+  const plan = planOf([bench({ sets: 4, each, reps: "10", weight: undefined })]);
+  trainSets(planOf([bench()]), ["80x8", "80x8", "80x8"], 2);
+  const e = starts(plan);
+  // The warm-up's open weight does not become the working one.
+  expect(e.sets.map((x) => [x.w, x.r, x.warm ?? false, x.rp ?? false])).toEqual([[0, 10, true, false], [70, 8, false, false], [70, 8, false, false], [70, 3, false, true]]);
+  expect(e.target).toBe("R 0×10  70×8  70×8  RP 70×3");
+  expect(getState().active!.kinds).toEqual(["warm", "rp"]);
+  setState((s) => ({ ...s, active: { ...s.active!, entries: s.active!.entries.map((x) => ({ ...x, sets: x.sets.map((y, n) => ({ ...y, w: n ? 75 : 40, done: true })) })) } }));
+  finishActive();
+  expect(starts(plan).sets.map((x) => [x.w, x.warm ?? false, x.rp ?? false])).toEqual([[40, true, false], [75, false, false], [75, false, false], [75, false, true]]);
+  // In a circuit marks say nothing.
+  const c = planOf([bench({ each, circuit: "c" })], { circuits: [{ id: "c", rounds: 4, rest: 60 }] });
+  expect(starts(c).sets.some((x) => x.warm || x.rp)).toBe(false);
+  expect(getState().active!.kinds).toBeUndefined();
 });

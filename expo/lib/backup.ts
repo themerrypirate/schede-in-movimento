@@ -1,4 +1,5 @@
-import type { AppState } from "./types";
+import { DAY, startOfDay } from "./stats";
+import type { AppState, AutoBackup } from "./types";
 
 // A backup is one file the person keeps wherever they like: everything this device holds, pictures included.
 const MARK = "allenamenti-backup";
@@ -20,6 +21,55 @@ export function backupName(at: number): string {
   const d = new Date(at);
   const two = (n: number) => String(n).padStart(2, "0");
   return `backup-allenamenti-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`;
+}
+
+/** Automatic copies kept in the folder; older ones are deleted. */
+export const KEEP = 5;
+/** Days without a backup before Home says so. */
+export const REMIND_DAYS = 14;
+
+/** Automatic copies can be several in a day, so the name holds the time too. */
+export function autoName(at: number): string {
+  const d = new Date(at);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `forge-auto-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
+}
+
+/** Whether an automatic copy should be saved now. After a failure every occasion is good to try again. */
+export function autoDue(auto: AutoBackup, state: Pick<AppState, "sessions">, now: number): boolean {
+  if (!auto.on) return false;
+  if (auto.failed || !auto.at) return true;
+  if (auto.every === "day") return startOfDay(now) !== startOfDay(auto.at);
+  if (auto.every === "week") return now - auto.at >= 7 * DAY;
+  return state.sessions.some((s) => Math.max(s.end ?? 0, s.editedAt ?? 0) > auto.at);
+}
+
+/** A short print of the person's data, to tell whether anything changed since the last copy. */
+export function stateMark(state: AppState): string {
+  const { lastBackupAt: _, autoBackup: __, ...settings } = state.settings;
+  const text = JSON.stringify({ ...state, settings, restUntil: null });
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) | 0;
+  return `${text.length}.${h >>> 0}`;
+}
+
+/** Whether Home should say that a backup is missing: asked for in Options, with something of one's own to lose. */
+export function backupLate(state: AppState, now: number): boolean {
+  const { backupRemind, autoBackup, lastBackupAt } = state.settings;
+  if (!backupRemind || autoBackup?.on || (state.hasSample && !lastBackupAt)) return false;
+  return now - (lastBackupAt ?? 0) >= REMIND_DAYS * DAY;
+}
+
+/** A folder's name out of the address Android gives ("…/tree/primary%3ADocuments%2FForge"); empty when it holds none. */
+export function folderName(uri: string): string {
+  try {
+    const tree = decodeURIComponent(/\/tree\/([^/]+)/.exec(uri)?.[1] ?? "");
+    const last = tree.split(/[:/]/).filter(Boolean).pop() ?? "";
+    // Some clouds give only a code.
+    return !tree.includes(":") || /^\d+$/.test(last) || last === "primary" || last.length > 40 ? "" : last;
+  } catch {
+    return "";
+  }
 }
 
 /** The text of the backup file. A running rest timer is not worth keeping. */

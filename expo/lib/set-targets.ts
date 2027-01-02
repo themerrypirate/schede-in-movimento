@@ -1,6 +1,6 @@
 import { isTimed, minutesOf, repsText, switchKind } from "./reps";
-import { fmtNum } from "./stats";
-import type { PlanItem, SetLog, SetTarget } from "./types";
+import { fmtNum, warmSign } from "./stats";
+import type { Mark, PlanDay, PlanItem, SetLog, SetTarget, Settings } from "./types";
 
 // An exercise asks the same of every set (`reps`, `weight`), or has one target per set in `each`.
 // The number of sets lives elsewhere (`sets`, or the rounds of its circuit), so `each` is always read through `targetsOf`.
@@ -12,7 +12,22 @@ const MAX_SETS = 99;
 export function targetsOf(item: PlanItem, count: number): SetTarget[] | undefined {
   const each = item.each;
   if (!each?.length) return undefined;
-  return Array.from({ length: Math.min(MAX_SETS, Math.max(1, count)) }, (_, i) => each[Math.min(i, each.length - 1)]);
+  return Array.from({ length: Math.min(MAX_SETS, Math.max(1, count)) }, (_, i) => {
+    if (i < each.length) return each[i];
+    // A set added later is like the last one, but a plain one.
+    const { mark: _m, ...last } = each[each.length - 1];
+    return last;
+  });
+}
+
+/** The kinds of set a day of a plan uses. */
+export function kindsIn(day: PlanDay): Mark[] {
+  const used = day.items.flatMap((i) => (i.circuit ? [] : (targetsOf(i, i.sets) ?? []).map((t) => t.mark)));
+  return (["warm", "rp"] as const).filter((k) => used.includes(k));
+}
+/** The kinds of set on offer: those switched on in Options, and those the plan (or the workout) uses anyway. */
+export function kindsFor(own: Pick<Settings, "warmOn" | "rpOn">, used: (Mark | undefined)[] = []): Mark[] {
+  return (["warm", "rp"] as const).filter((k) => (k === "warm" ? own.warmOn : own.rpOn) || used.includes(k));
 }
 
 /** `reps` and `weight` follow the first set: what an older copy of the app, which ignores `each`, will show. */
@@ -46,10 +61,11 @@ export function setTarget(item: PlanItem, count: number, index: number, patch: P
 /** Kept in saved workouts and compared with them, so it is the same in every language; `showTarget` is for reading. */
 const plain = (n: number) => String(Math.round(n * 100) / 100);
 
-/** One line for all the sets: "12 / 10 / 8", or "60×12  65×10  70×8" as finished sets are written. */
+/** One line for all the sets: "12 / 10 / 8", or "60×12  65×10  70×8" as finished sets are written; "R " goes before a warm-up, "RP " before a rest-pause set. */
 export function targetText(each: SetTarget[]): string {
-  if (!each.some((t) => t.weight)) return each.map((t) => repsText(t.reps) || "–").join(" / ");
-  return each.map((t) => (isTimed(t.reps) ? `${t.weight ? `${plain(t.weight)} kg · ` : ""}${repsText(t.reps)}` : `${plain(t.weight ?? 0)}×${t.reps || "–"}`)).join("  ");
+  const sign = (t: SetTarget) => (t.mark === "warm" ? "R " : t.mark === "rp" ? "RP " : "");
+  if (!each.some((t) => t.weight)) return each.map((t) => sign(t) + (repsText(t.reps) || "–")).join(" / ");
+  return each.map((t) => sign(t) + (isTimed(t.reps) ? `${t.weight ? `${plain(t.weight)} kg · ` : ""}${repsText(t.reps)}` : `${plain(t.weight ?? 0)}×${t.reps || "–"}`)).join("  ");
 }
 
 /** The target of a workout's exercise whose sets are all the same: "3 × 8 · 60 kg". */
@@ -63,26 +79,35 @@ export function asksSame(before: string, now: string): boolean {
   return set(before) === set(now) || set(before) === set(now).replace(/ · [\d.]+ kg$/, "");
 }
 
-/** A saved target as it is read: "62,5×12" in Italian. */
+/** A saved target as it is read: "62,5×12" in Italian, and a warm-up's letter in the language. */
 export function showTarget(target: string): string {
-  return target.replace(/\d+\.\d+/g, (t) => fmtNum(Number(t)));
+  return target.replace(/\d+\.\d+/g, (t) => fmtNum(Number(t))).replace(/(^| )R /g, `$1${warmSign()} `);
 }
 
 /**
  * The sets a workout starts with when each has its own target. What the plan asks comes first, so a change made by
  * the trainer shows at once; `last` fills what the plan leaves open. `again`: last time followed these same targets,
- * set by set, so its numbers win.
+ * set by set, so its numbers win. When the plan marks some sets, its marks are the ones that count,
+ * and what it leaves open comes from sets of the same kind: a warm-up must not start from the working weight.
  */
 export function startingSets(each: SetTarget[], last: SetLog[], again: boolean): SetLog[] {
   const repeat = again && last.length === each.length;
+  const marked = each.some((t) => t.mark);
   return each.map((t, i) => {
-    const p = last[Math.min(i, last.length - 1)];
+    const like = repeat || !marked ? last : last.filter((x) => Boolean(x.warm) === (t.mark === "warm"));
+    const at = repeat || !marked ? i : each.slice(0, i).filter((x) => (x.mark === "warm") === (t.mark === "warm")).length;
+    const p = like[Math.min(at, like.length - 1)];
     const w = (repeat ? p?.w : t.weight ?? p?.w) ?? 0;
-    const mark = repeat ? markOf(p) : {};
+    const mark = marked ? (t.mark === "warm" ? { warm: true } : t.mark === "rp" ? { rp: true } : {}) : repeat ? markOf(p) : {};
     if (isTimed(t.reps)) return { w, r: 0, m: (repeat ? p?.m : undefined) ?? minutesOf(t.reps) ?? p?.m ?? 0, ...mark, done: false };
     const r = parseInt(t.reps, 10) || 0;
     return { w, r: (repeat && p?.m == null ? p?.r : undefined) ?? (r || (p?.r ?? 0)), ...mark, done: false };
   });
+}
+
+/** Finished sets as they come back when only these kinds are in use: other warm-ups are left out, and other rest-pause sets are plain ones. */
+export function onlyKinds(sets: SetLog[], kinds: Mark[]): SetLog[] {
+  return sets.filter((x) => x.done && (!x.warm || kinds.includes("warm"))).map((x) => (x.rp && !kinds.includes("rp") ? { ...x, rp: undefined } : x));
 }
 
 /** What a set is marked as: a warm-up, or a rest-pause or cluster set. */

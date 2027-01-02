@@ -29,7 +29,9 @@ export interface Exercise {
 }
 
 /** What one set asks for: "12", "8-10", "max" or a time (see `lib/reps`), with its kilos. */
-export interface SetTarget { reps: string; weight?: number }
+export interface SetTarget { reps: string; weight?: number; /** Never in a circuit. */ mark?: Mark }
+/** The kinds of set that are not plain: a warm-up, or a rest-pause or cluster set. */
+export type Mark = "warm" | "rp";
 
 export interface PlanItem {
   id: string;
@@ -105,6 +107,8 @@ export interface Session {
   training?: Training;
   /** The rest timer of this workout alone, when its plan asks for it; missing: the one in Options. */
   timer?: boolean;
+  /** The kinds of set its plan uses: offered in this workout even when they are off in Options. */
+  kinds?: Mark[];
   entries: SessionEntry[];
   /** While training: when the last set was ticked, epoch ms. */
   lastSetAt?: number;
@@ -157,6 +161,9 @@ export interface Settings {
   lang: "auto" | "it" | "en";
   restOn: boolean;
   restSec: number;
+  /** Warm-up sets (R) and rest-pause or cluster sets (RP) can be marked while training. Off unless switched on; read through `kindsFor` in `lib/set-targets`. */
+  warmOn?: boolean;
+  rpOn?: boolean;
   /** Seconds before a rest-pause or cluster set; missing means the default of `lib/rest`. */
   restPauseSec?: number;
   /** Seconds between one exercise and the next; 0 or missing: the same rest as between sets. */
@@ -184,6 +191,25 @@ export interface Settings {
   compactPlans?: boolean;
   /** When the last backup file was saved, epoch ms. */
   lastBackupAt?: number;
+  /** Home says when no backup was saved for a while. */
+  backupRemind?: boolean;
+  /** Copies saved by the app in a folder of this phone; Android only, and never taken from a backup file. */
+  autoBackup?: AutoBackup;
+}
+
+export interface AutoBackup {
+  on: boolean;
+  every: "workout" | "day" | "week";
+  /** The address Android gave for the picked folder. */
+  folder: string;
+  /** When the last copy was checked or saved, epoch ms; 0 before the first. */
+  at: number;
+  /** What the last copy held, to skip one that would be the same. */
+  mark?: string;
+  /** The last try did not work: the folder is gone, or full. */
+  failed?: boolean;
+  /** The copies this device wrote, newest first: only these are ever deleted. */
+  files: string[];
 }
 
 export interface AppState {

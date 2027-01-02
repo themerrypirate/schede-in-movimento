@@ -8,7 +8,7 @@ import { EffortLine } from "@/components/app/EffortLine";
 import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { FlameFill } from "@/components/app/Flame";
 import { SetFields } from "@/components/app/SetFields";
-import { type Mark, markPatch, SetMark } from "@/components/app/SetMark";
+import { markNow, markPatch, SetMark } from "@/components/app/SetMark";
 import { BigButton, glass, meltFoot, Panel, strip } from "@/components/app/ui";
 import { go } from "@/lib/go";
 import { cn } from "@/lib/utils";
@@ -22,12 +22,12 @@ import { useL } from "@/lib/i18n";
 import { readable, useNarrow } from "@/lib/layout";
 import { changeSets, nextSet, withEntry, withoutEntry } from "@/lib/circuits";
 import { restAfter, trainingFor } from "@/lib/rest";
-import { setsAs, showTarget } from "@/lib/set-targets";
+import { kindsFor, setsAs, showTarget } from "@/lib/set-targets";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText, some } from "@/lib/stats";
 import { discardActive, finishActive, getState, resumeActive, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, onFlame, space, useThemeColors } from "@/lib/theme";
-import type { SessionEntry, SetLog } from "@/lib/types";
+import type { Mark, SessionEntry, SetLog } from "@/lib/types";
 
 export default function SessionScreen() {
   const L = useL();
@@ -41,6 +41,8 @@ export default function SessionScreen() {
   const restOn = useStore((s) => s.active?.timer ?? s.settings.restOn);
   const restSec = useStore((s) => s.settings.restSec);
   const scale = useStore((s) => trainingFor(s.settings, s.active?.training).effort);
+  const warmOn = useStore((s) => s.settings.warmOn);
+  const rpOn = useStore((s) => s.settings.rpOn);
   const sessions = useStore((s) => s.sessions);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   // The one exercise whose picture is open.
@@ -85,7 +87,7 @@ export default function SessionScreen() {
     }
   };
 
-  const mark = (i: number, j: number, m: Mark) => {
+  const mark = (i: number, j: number, m: Mark | undefined) => {
     const opts = trainingFor(getState().settings, active.training);
     const before = j > 0 ? restAfter(active.entries, i, j - 1, opts) : 0;
     setSet(i, j, markPatch(m));
@@ -219,7 +221,7 @@ export default function SessionScreen() {
                   {up?.entry === i && up.set === j ? (
                     <View pointerEvents="none" className="flame-ring border-primary bg-primary/10" style={{ position: "absolute", top: -3, bottom: -3, left: -7, right: -5, borderWidth: 1.5, borderRadius: 15 }} />
                   ) : null}
-                  <SetMark sets={entry.sets} at={j} onMark={inCircuit ? undefined : (m) => mark(i, j, m)} />
+                  <SetMark marks={entry.sets.map(markNow)} at={j} kinds={kindsFor({ warmOn, rpOn }, active.kinds)} onMark={inCircuit ? undefined : (m) => mark(i, j, m)} />
                   <SetFields set={set} n={j + 1} onChange={(patch) => setSet(i, j, patch)} dim={set.done} />
                   <View className="flex-1" />
                   <Pressable

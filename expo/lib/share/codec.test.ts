@@ -47,6 +47,13 @@ describe("share links", () => {
     expect(got(got(day(90), pt), base("c1", "")).training).toEqual({ timer: true });
   });
 
+  test("warm-ups and rest-pause sets marked in a plan travel with it", () => {
+    const each = [{ reps: "10", weight: 40, mark: "warm" as const }, { reps: "8", weight: 60 }, { reps: "3", weight: 60, mark: "rp" as const }];
+    const item = { id: "i", exId: "bench", sets: 3, reps: "10", weight: 40, each };
+    const got = (side?: true) => { const x = decodePayload(encodePayload(planToPayload({ ...plan, days: [{ id: "d", name: "A", items: [{ ...item, ...(side ? { side } : {}) }] }] }, base("t1", "Luca")))); if (x.t !== "p") throw new Error("wrong type"); return importPlan(base("c1", ""), x).plans[0].days[0].items[0]; };
+    expect([got().each, got().side, got(true).each, got(true).side]).toEqual([each, undefined, each, true]);
+  });
+
   test("a plan survives the trip through a link", () => {
     const trainer = { ...base("t1", "Luca"), plans: [plan], customExercises: [{ id: "cx1", name: "Tirate elastico", muscle: "back" as const, equip: "band" as const, tools: ["band", "Fitball"], second: ["biceps" as const, "shoulders" as const], custom: true }] };
     const link = buildLink("https://x.github.io/app/", encodePayload(planToPayload(plan, trainer)));

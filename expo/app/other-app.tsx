@@ -110,7 +110,7 @@ export default function OtherAppScreen() {
         <Row title="Hevy" detail={L("Settings → Export & Import Data → Export", "Settings → Export & Import Data → Export")} />
         <Row title="Strong" detail={L("Settings → Export Strong Data", "Settings → Export Strong Data")} />
         <Row title="FitNotes" detail={L("Settings → Spreadsheet Export", "Settings → Spreadsheet Export")} />
-        <Row title={L("Altre app", "Other apps")} detail={L("Un file CSV con data, esercizio, peso e ripetizioni", "A CSV file with date, exercise, weight and reps")} last />
+        <Row title={L("Altre app", "Other apps")} detail={L("Fitbod, Lyfta, Liftosaur, StrongLifts, o un CSV con data, esercizio, peso e ripetizioni", "Fitbod, Lyfta, Liftosaur, StrongLifts, or a CSV with date, exercise, weight and reps")} last />
       </Group>
       <View className="gap-item px-margin">
         {bad ? <Text className="text-destructive">{L("In questo file non ci sono allenamenti leggibili. Serve il file CSV esportato dall'altra app.", "No readable workouts in this file. It must be the CSV file exported by the other app.")}</Text> : null}

@@ -8,11 +8,11 @@ import { newId } from "./id";
 import { sweepPhotos } from "./photos";
 import { circuitSamples, sampleData } from "./sample";
 import { isTimed, minutesLogged, minutesOf, repsText, tidyReps, timeText } from "./reps";
-import { asksSame, markOf, sameTarget, setsAs, startingSets, targetText, warmUps } from "./set-targets";
+import { asksSame, kindsFor, kindsIn, markOf, onlyKinds, sameTarget, setsAs, startingSets, targetText, warmUps } from "./set-targets";
 import { counts, lastDone, lastEntry, lastSets } from "./stats";
 import { asksTimer } from "./rest";
 import { allKeys, readText, watchText, writeText } from "./storage";
-import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetLog, SetTarget, Settings, Slot } from "./types";
+import type { AppState, Client, Exercise, Mark, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetLog, SetTarget, Settings, Slot } from "./types";
 
 const KEY = "allenamenti:v1";
 /** Copies of saved data that could not be read are kept under this, never deleted by the app. */
@@ -140,6 +140,8 @@ function adopt(saved: AppState): AppState {
 export async function restoreBackup(saved: AppState): Promise<AppState | null> {
   const before = state;
   const next = adopt(saved);
+  // The folder belongs to this phone, not to the one the file comes from.
+  next.settings.autoBackup = before.settings.autoBackup;
   // The examples are not added again on top of a backup.
   const ok = await commit(() => ({ ...next, restUntil: null, rescued: undefined, seeded: [...new Set([...(next.seeded ?? []), "circuits"])] }));
   return ok ? before : null;
@@ -367,15 +369,15 @@ function nameOf(exId: string, lang: "it" | "en"): string {
   return e?.name ?? (lang === "it" ? e?.it : e?.en) ?? pick(GONE, lang);
 }
 
-/** `target` is what a plan asks, when the exercise comes from one. The rounds of a circuit (`round`) have no warm-ups and no rest-pause. */
-function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string, target?: string, round = false): SessionEntry {
+/** `target` is what a plan asks, when the exercise comes from one. Only these `kinds` of set come back from the last time: none in the rounds of a circuit. */
+function entryFor(exId: string, lang: "it" | "en", count: number, weight?: number, reps?: string, target?: string, kinds: Mark[] = kindsFor(state.settings)): SessionEntry {
   // Start from last time's numbers, so most sets need one tap.
   const latest = lastEntry(state.sessions, exId);
   let last = latest;
   // Last time the plan asked something else (the trainer changed it, or another day trains it differently):
   // the last time it asked this, else the plan's own numbers.
   if (target && last?.target && !asksSame(last.target, target)) last = lastEntry(state.sessions, exId, (e) => e.target !== undefined && asksSame(e.target, target));
-  const { lead, sets: prev, tail } = warmUps(last?.sets.filter((x) => (round ? counts(x) : x.done)) ?? [], count);
+  const { lead, sets: prev, tail } = warmUps(onlyKinds(last?.sets ?? [], kinds), count);
   // What the plan leaves open ("max", no kilos) still comes from the last time.
   const before = latest?.sets.filter(counts) ?? [];
   // A timed set ("5 min") has no repetitions to count.
@@ -385,22 +387,26 @@ function entryFor(exId: string, lang: "it" | "en", count: number, weight?: numbe
     const p = prev[Math.min(i, prev.length - 1)];
     const old = before[Math.min(i, before.length - 1)];
     const w = p?.w ?? weight ?? old?.w ?? 0;
-    const mark = i < prev.length && !round ? markOf(p) : {};
+    const mark = i < prev.length ? markOf(p) : {};
     if (minutes != null) return { w, r: 0, m: p?.m ?? (minutes || old?.m || 0), ...mark, done: false };
     return { w, r: p && p.m == null ? p.r : targetReps || (old?.r ?? 0), ...mark, done: false };
   });
-  return { exId, exName: nameOf(exId, lang), ...(target ? { target } : {}), sets: [...lead, ...sets, ...(round ? [] : tail)].filter((x) => (x.m != null) === (minutes != null)) };
+  return { exId, exName: nameOf(exId, lang), ...(target ? { target } : {}), sets: [...lead, ...sets, ...tail].filter((x) => (x.m != null) === (minutes != null)) };
 }
 
 /** An exercise whose sets differ from one another. */
-function variedEntry(exId: string, lang: "it" | "en", each: SetTarget[], round: boolean): SessionEntry {
+function variedEntry(exId: string, lang: "it" | "en", each: SetTarget[], kinds: Mark[]): SessionEntry {
   const target = targetText(each);
-  const { lead, sets: same, tail } = warmUps((round ? lastSets : lastDone)(state.sessions, exId, target), each.length);
-  const sets = startingSets(each, same.length ? same : lastSets(state.sessions, exId), same.length > 0);
-  return { exId, exName: nameOf(exId, lang), target, sets: round ? sets.map((x) => ({ ...x, rp: undefined })) : [...lead, ...sets, ...tail] };
+  const done = onlyKinds(lastDone(state.sessions, exId, target), kinds);
+  // The plan says which sets are warm-ups and rest-pause: those of the last time are not added on top.
+  const { lead, sets: same, tail } = each.some((t) => t.mark) ? { lead: [], sets: done, tail: [] } : warmUps(done, each.length);
+  const before = same.length ? same : onlyKinds(lastDone(state.sessions, exId), each.some((t) => t.mark) ? kinds : []);
+  return { exId, exName: nameOf(exId, lang), target, sets: [...lead, ...startingSets(each, before, same.length > 0), ...tail] };
 }
 
 export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, title?: string) {
+  const asked = day ? kindsIn(day) : [];
+  const kinds = kindsFor(state.settings, asked);
   const session: Session = {
     id: newId(),
     title: day ? (plan && plan.days.length > 1 ? `${plan.name} · ${day.name}` : plan?.name ?? day.name) : title ?? "",
@@ -409,9 +415,10 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
     dayId: day?.id,
     ...(plan?.training ? { training: plan.training } : {}),
     ...(asksTimer(plan?.training) ? { timer: true } : {}),
+    ...(asked.length ? { kinds: asked } : {}),
     start: Date.now(),
     entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit, each }) => ({
-      ...(each ? variedEntry(i.exId, lang, each, Boolean(circuit)) : entryFor(i.exId, lang, sets, i.weight, i.reps, sameTarget(sets, i), Boolean(circuit))),
+      ...(each ? variedEntry(i.exId, lang, each, circuit ? [] : kinds) : entryFor(i.exId, lang, sets, i.weight, i.reps, sameTarget(sets, i), circuit ? [] : kinds)),
       ...(i.side ? { side: true } : {}),
       rest,
       ...(circuit ? { circuit } : {}),

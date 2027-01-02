@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { Platform, Pressable, Text as RNText, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { AutoBackup } from "../components/app/AutoBackup";
 import { RestAlert } from "../components/app/RestAlert";
 import { Ground } from "../components/app/Backdrop";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
@@ -110,6 +111,7 @@ export default function RootLayout() {
                 <ReduceMotionSync />
                 <OSBridge />
                 <RestAlert />
+                <AutoBackup />
                 <StatusBar style="auto" />
                 <ExpandHost>
                   <Stack
@@ -136,7 +138,7 @@ export default function RootLayout() {
                     <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />
                     <Stack.Screen name="send" options={{ title: L("Invia al trainer", "Send to trainer") }} />
                     <Stack.Screen name="pass" options={{ title: L("Pass palestra", "Gym pass") }} />
-                    <Stack.Screen name="backup" options={{ title: "Backup" }} />
+                    <Stack.Screen name="backup" options={{ title: L("Dati e backup", "Data and backup") }} />
                     <Stack.Screen name="other-app" options={{ title: L("Da un'altra app", "From another app") }} />
                     <Stack.Screen name="ai-plan" options={{ title: L("Crea con l'IA", "Create with AI") }} />
                     <Stack.Screen name="photos" options={{ title: L("Foto", "Photos") }} />
