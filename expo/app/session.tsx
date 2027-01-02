@@ -19,7 +19,7 @@ import { useToast, useToastClearance } from "@/components/ui/Toast";
 import { readyChime } from "@/lib/chime";
 import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
-import { readable, useNarrow } from "@/lib/layout";
+import { readable } from "@/lib/layout";
 import { changeSets, nextSet, withEntry, withoutEntry } from "@/lib/circuits";
 import { restAfter, trainingFor } from "@/lib/rest";
 import { kindsFor, setsAs, showTarget } from "@/lib/set-targets";
@@ -33,8 +33,7 @@ export default function SessionScreen() {
   const L = useL();
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
-  const narrow = useNarrow();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const toast = useToast();
   const active = useStore((s) => s.active);
   const restUntil = useStore((s) => s.restUntil);
@@ -286,10 +285,10 @@ export default function SessionScreen() {
       <View className="border-t-hairline border-border pt-item web:border-t-0" style={{ paddingBottom: insets.bottom + space.item }}>
         <View style={readable} className="gap-item px-margin">
           {resting ? (
-            <View className={cn("flex-row flex-wrap items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56 }} accessibilityLiveRegion="polite">
-              {narrow || fontScale > 1.15 ? null : <Text variant="caption">{L("Recupero", "Rest")}</Text>}
+            <View className={cn("flex-row flex-wrap items-center gap-item rounded-control px-inset", glass)} style={{ minHeight: 56, alignContent: "center" }} accessibilityLiveRegion="polite">
+              {width < 375 || fontScale > 1.15 ? null : <Text variant="caption">{L("Recupero", "Rest")}</Text>}
               {/* Room for "0:00" at the phone's text size: with large text the buttons go below instead of squeezing it. */}
-              <View className="flex-1" style={{ minWidth: 60 * fontScale }}>
+              <View className="flex-1" style={{ minWidth: (restUntil - Date.now() > 599_000 ? 90 : 72) * fontScale }}>
                 <Countdown to={new Date(restUntil)} size={28} weight="bold" color={c.primary} onEnd={redraw} />
               </View>
               <Pressable accessibilityRole="button" onPress={() => setRest(restUntil + 30_000)} className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70">

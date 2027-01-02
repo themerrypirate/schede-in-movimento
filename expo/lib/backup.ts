@@ -35,13 +35,15 @@ export function autoName(at: number): string {
   return `forge-auto-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
 }
 
+/** A workout being corrected changes at every key: its copy waits until it has been left alone for this long. */
+const SETTLED = 10 * 60_000;
 /** Whether an automatic copy should be saved now. After a failure every occasion is good to try again. */
 export function autoDue(auto: AutoBackup, state: Pick<AppState, "sessions">, now: number): boolean {
   if (!auto.on) return false;
   if (auto.failed || !auto.at) return true;
   if (auto.every === "day") return startOfDay(now) !== startOfDay(auto.at);
   if (auto.every === "week") return now - auto.at >= 7 * DAY;
-  return state.sessions.some((s) => Math.max(s.end ?? 0, s.editedAt ?? 0) > auto.at);
+  return state.sessions.some((s) => (s.end ?? 0) > auto.at || ((s.editedAt ?? 0) > auto.at && now - (s.editedAt ?? 0) >= SETTLED));
 }
 
 /** A short print of the person's data, to tell whether anything changed since the last copy. */

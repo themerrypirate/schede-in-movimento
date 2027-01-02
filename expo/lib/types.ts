@@ -63,7 +63,7 @@ export interface Plan {
   updatedAt: number;
   /** The version (`updatedAt` on the sender's phone) this copy was received with: later own changes do not move it. */
   received?: number;
-  /** When it first arrived from someone else, on this phone's clock: Home offers it until another plan is trained. */
+  /** When it first arrived from someone else or from an AI, on this phone's clock: Home offers it until another plan is trained. */
   receivedAt?: number;
   /** Set on a plan received from a trainer. */
   from?: { id: string; name: string };

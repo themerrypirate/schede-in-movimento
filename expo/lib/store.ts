@@ -313,11 +313,16 @@ export function saveAsRoutine(session: Session, name: string): Plan {
       name: "A",
       ...(circuits.length ? { circuits } : {}),
       items: session.entries.map((e, n) => {
-        const done = e.sets.filter(counts);
-        const first = done[0] ?? e.sets[0];
-        const each = (done.length ? done : e.sets).map((x): SetTarget => ({ reps: x.m != null ? timeText(x.m) : String(x.r || 10), ...(x.w ? { weight: x.w } : {}) }));
-        const differ = each.some((t) => t.reps !== each[0].reps || t.weight !== each[0].weight);
-        return { id: newId(), exId: e.exId, sets: Math.max(1, done.length || e.sets.length), reps: first?.m != null ? timeText(first.m) : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.side ? { side: true } : {}), ...(e.rest && !marks[n] ? { rest: e.rest } : {}), ...(marks[n] ? { circuit: marks[n] } : {}), ...(e.planNote ? { note: e.planNote } : {}) };
+        // Warm-ups and rest-pause sets keep their mark, so the routine has them whatever Options say; not in a circuit, whose rounds are all plain.
+        const done = marks[n] ? e.sets.filter(counts) : e.sets.filter((x) => x.done);
+        const kept = done.length ? done : e.sets;
+        const first = kept[0];
+        const each = kept.map((x): SetTarget => {
+          const { warm, rp } = marks[n] ? {} : markOf(x);
+          return { reps: x.m != null ? timeText(x.m) : String(x.r || 10), ...(x.w ? { weight: x.w } : {}), ...(warm ? { mark: "warm" } : rp ? { mark: "rp" } : {}) };
+        });
+        const differ = each.some((t) => t.mark || t.reps !== each[0].reps || t.weight !== each[0].weight);
+        return { id: newId(), exId: e.exId, sets: Math.max(1, kept.length), reps: first?.m != null ? timeText(first.m) : String(first?.r || 10), ...(first?.w ? { weight: first.w } : {}), ...(differ ? { each } : {}), ...(e.side ? { side: true } : {}), ...(e.rest && !marks[n] ? { rest: e.rest } : {}), ...(marks[n] ? { circuit: marks[n] } : {}), ...(e.planNote ? { note: e.planNote } : {}) };
       }),
     }],
   };

@@ -12,7 +12,7 @@ import { BigButton, Chip, Group, meltFoot, Row, SectionTitle, strip } from "@/co
 import { EmptyState, HeaderActions, SegmentedControl } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
-import { useToast } from "@/components/ui/Toast";
+import { useToast, useToastClearance } from "@/components/ui/Toast";
 import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { blocksOf, dissolve, moveBlockUp, moveItemUp, putBack, tidy } from "@/lib/circuits";
@@ -41,6 +41,8 @@ export default function PlanScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const ex = useExercises();
+  // The buttons pinned at the foot.
+  useToastClearance(space.item * 2 + 52);
   const plan = useStore((s) => s.plans.find((p) => p.id === id));
   const owner = useStore((s) => (plan?.clientId ? s.clients.find((x) => x.id === plan.clientId) : undefined));
   const own = useStore((s) => s.settings);

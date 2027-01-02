@@ -74,3 +74,24 @@ describe("answer", () => {
     expect("said" in p.days[0].items[0]).toBe(false);
   });
 });
+
+const said = (answer: string) => {
+  const r = readAnswer(answer, []);
+  return "draft" in r ? r.draft.days.map((d) => d.items.map((i) => `${i.exId} ${i.sets}×${i.reps} ${i.rest ?? "-"}`)) : r.error;
+};
+const day = (items: string, name = "A") => `{"name":"X","days":[{"name":"${name}","exercises":[${items}]}]}`;
+const bench = (more: string) => `{"name":"Panca piana","sets":4,${more}}`;
+test("comments at the end of a line, broken lines and loose brackets do not hide the plan", () => {
+  expect(said(`Ecco:\n{"days":[ // tre giorni\n{"name":"A","exercises":[${bench('"reps":"6–8 ripetizioni","rest":90,"note":"vedi https://x.it, ]"')},/* fine */]}]}`)).toEqual([["bench 4×6-8 90"]]);
+  expect(said(day(bench('"reps":"8","note":"riga\nnuova"')))).toEqual([["bench 4×8 -"]]);
+  expect(said(`Usa [carichi leggeri\n${day(bench('"reps":"8"'))}`)).toEqual([["bench 4×8 -"]]);
+  expect(said(`${day(bench('"reps":"8"')).slice(0, -2)},{"name":"B","exerc`)).toBe("cut");
+});
+test("a rest in minutes, repetitions set by set, a block per day and a circuit are read for what they say", () => {
+  expect(said(day(bench('"reps":"fino a cedimento","rest":"2-3 min"')))).toEqual([["bench 4×max 120"]]);
+  expect(said(`${day(bench('"reps":"8"'))}\n${day(bench('"reps":"5"'), "B")}`)).toEqual([["bench 4×8 -"], ["bench 4×5 -"]]);
+  expect(said(day('{"name":"Circuito","rounds":3,"exercises":[{"name":"Burpee","reps":"10"},{"name":"Plank","reps":"30 sec"}]}'))).toEqual([["burpee 3×10 -", "plank 3×0.5 min -"]]);
+  const r = readAnswer(day(bench('"reps":[12,10,8,6],"kg":50')), []);
+  const item = "draft" in r ? draftPlan(r.draft, "").days[0].items[0] : undefined;
+  expect([item?.reps, item?.each?.map((t) => `${t.reps}@${t.weight}`)]).toEqual(["12", ["12@50", "10@50", "8@50", "6@50"]]);
+});

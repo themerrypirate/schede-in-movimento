@@ -8,6 +8,7 @@ import { useTabBarClearance } from "@/components/floating-tab-bar";
 import { SlantFill } from "@/components/app/Flame";
 import { Text } from "@/components/ui/Text";
 import { readable } from "@/lib/layout";
+import { useToastClearance } from "@/lib/toast-clearance";
 import { symbolProps } from "@/lib/symbols";
 import { display, onFlame, space, useThemeColors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -159,6 +160,9 @@ export function Panel({ children, className, ...rest }: ViewProps) {
 /** A pushed screen that scrolls and keeps its fields above the keyboard. */
 export function Page({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();
+  // Messages rise above the buttons pinned at the foot, however many there are.
+  const [foot, setFoot] = useState(0);
+  useToastClearance(footer ? foot - insets.bottom : 0);
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} >
       <ScrollView
@@ -170,7 +174,7 @@ export function Page({ children, footer }: { children: ReactNode; footer?: React
         {children}
       </ScrollView>
       {footer ? (
-        <View className="pt-item" style={{ paddingBottom: insets.bottom + space.item }}>
+        <View className="pt-item" style={{ paddingBottom: insets.bottom + space.item }} onLayout={(e) => setFoot(e.nativeEvent.layout.height)}>
           <View style={readable} className="px-margin">{footer}</View>
         </View>
       ) : null}

@@ -159,13 +159,28 @@ test("warm-ups with sets that differ, and in a circuit", () => {
   const c = { circuits: [{ id: "c", rounds: 3, rest: 60 }] };
   expect(shown(planOf([bench({ circuit: "c" })], c))).toEqual(["70x8", "70x8", "70x8"]);
 });
-test("a day of warm-ups only is not the last time, and a routine is made of the other sets", () => {
+test("a day of warm-ups only is not the last time, and a routine keeps the warm-ups as such", () => {
   const plan = planOf([bench()]);
   trainSets(plan, ["R40x10", "70x8", "70x8", "70x8"], 2);
   trainSets(plan, ["R20x10"], 1);
   expect(shown(plan)[1]).toBe("70x8");
   const kept = saveAsRoutine(getState().sessions.find((s) => s.entries[0].sets.length === 4)!, "X").days[0].items[0];
-  expect([kept.sets, kept.weight, kept.each]).toEqual([3, 70, undefined]);
+  const work = { reps: "8", weight: 70 };
+  expect([kept.sets, kept.weight, kept.each]).toEqual([4, 40, [{ reps: "10", weight: 40, mark: "warm" }, work, work, work]]);
+});
+
+test("a workout from a marked plan, saved as a routine, asks for the same sets even with the kinds switched off", () => {
+  off();
+  const each = [{ reps: "10", weight: 20, mark: "warm" as const }, { reps: "8", weight: 70 }, { reps: "3", weight: 70, mark: "rp" as const }];
+  startSession("it", planOf([bench({ each })]), planOf([bench({ each })]).days[0]);
+  tickAll();
+  const routine = saveAsRoutine(finishActive()!, "X");
+  const s = starts(routine);
+  expect(s.sets.map((x) => [x.w, x.r, x.warm ?? false, x.rp ?? false])).toEqual([[20, 10, true, false], [70, 8, false, false], [70, 3, false, true]]);
+  expect(getState().active!.kinds).toEqual(["warm", "rp"]);
+  // Without marks or differences there is still one target for all.
+  trainSets(planOf([bench()]), ["70x8", "70x8", "70x8"]);
+  expect(saveAsRoutine(getState().sessions[0], "Y").days[0].items[0].each).toBeUndefined();
 });
 
 test("rest-pause sets come back the next time, not in a circuit, and effort never does", () => {

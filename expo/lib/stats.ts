@@ -37,10 +37,10 @@ export function effortText(x: SetLog): string {
   return cleanEffort(x.effort)?.replace(/[\d.]+/, (n) => fmtNum(Number(n))) ?? "";
 }
 
-/** One set as short text: "60×8", "12 rip" with no weight, or "1 min" and "10 kg · 1 min" when it was done for a time; then its effort, when written. */
+/** One set as short text: "60×8", "12 rip" with no weight, or "1 min" and "10 kg · 1 min" when it was done for a time; "RP" goes before a rest-pause set, and its effort after, when written. */
 export function setText(x: SetLog): string {
   const effort = effortText(x);
-  return `${workText(x)}${effort ? ` ${effort}` : ""}`;
+  return `${x.rp ? "RP " : ""}${workText(x)}${effort ? ` ${effort}` : ""}`;
 }
 function workText(x: SetLog): string {
   if (x.m == null) return x.w ? `${fmtNum(x.w)}×${x.r}` : `${x.r} ${repsUnit(x.r)}`;
