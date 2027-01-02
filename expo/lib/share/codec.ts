@@ -1,6 +1,8 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 
-import type { Equip, MuscleId } from "../types";
+import { cleanEffort } from "../effort";
+import { cleanTraining } from "../rest";
+import type { Equip, MuscleId, Training } from "../types";
 
 const MUSCLE_IDS: Record<MuscleId, true> = { chest: true, back: true, shoulders: true, biceps: true, triceps: true, forearms: true, abs: true, glutes: true, quads: true, hamstrings: true, calves: true };
 const EQUIPS: Record<Equip, true> = { barbell: true, dumbbell: true, machine: true, cable: true, band: true, kettlebell: true, body: true, other: true };
@@ -16,6 +18,8 @@ export interface PlanPayload {
     no?: string;
     /** 1 for a routine (a single saved workout). */
     r?: 1;
+    /** What the trainer asks for in its workouts; an older app ignores it. */
+    w?: Training;
     u: number;
     /** `i[][6]` is the id of the exercise's circuit, when it has one; `i[][7]` the target of each set, when they differ; `i[][8]` is 1 when the numbers are for each side; `c` lists the day's circuits. */
     d: { id: string; n: string; i: [exId: string, sets: number, reps: string, weight: number, rest: number, note: string, circuit?: string, each?: [reps: string, weight: number][], side?: 1][]; c?: [id: string, rounds: number, rest: number][] }[];
@@ -25,14 +29,15 @@ export interface PlanPayload {
   cx: [id: string, name: string, muscle: MuscleId, equip: Equip, tools?: string[], second?: MuscleId[]][];
 }
 
-/** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets; `[4]`, on timed exercises, the minutes of each. */
+/** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets; `[4]`, on timed exercises, the minutes of each; `[5]` which of them, from 0, are warm-ups, `[6]` which are rest-pause or cluster sets; `[7]` the effort of each, "" when not written. Trailing empty lists are left out. */
 export interface ReportPayload {
   t: "r";
   v: 1;
   c: { id: string; n: string };
   at: number;
-  s: { id: string; t: string; ps?: string; st: number; en: number; /** When it was corrected. */ ed?: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[]][] }[];
+  s: { id: string; t: string; ps?: string; st: number; en: number; /** When it was corrected. */ ed?: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[], warm?: number[], pause?: number[], efforts?: string[]][] }[];
 }
+type Logged = ReportPayload["s"][number]["e"][number];
 
 export type Payload = PlanPayload | ReportPayload;
 
@@ -119,6 +124,7 @@ function cleanPlan(x: Record<string, unknown>): PlanPayload {
       n: str(p.n),
       ...(str(p.no) ? { no: str(p.no) } : {}),
       ...(p.r ? { r: 1 as const } : {}),
+      ...(cleanTraining(p.w) ? { w: cleanTraining(p.w) } : {}),
       u: num(p.u),
       d: list(p.d).map(obj).map((d) => ({
         id: id(d.id),
@@ -131,6 +137,13 @@ function cleanPlan(x: Record<string, unknown>): PlanPayload {
       .filter((e) => typeof e[0] === "string" && e[0] && Object.hasOwn(MUSCLE_IDS, str(e[2])))
       .map((e) => [e[0], str(e[1]), e[2], Object.hasOwn(EQUIPS, str(e[3])) ? e[3] : "other", ...(Array.isArray(e[4]) ? [e[4], ...(Array.isArray(e[5]) ? [e[5]] : [])] : [])] as PlanPayload["cx"][number]),
   };
+}
+
+/** The optional lists of an exercise in a report, without the empty ones at the end: an older app ignores those it does not know. */
+export function extras<T>(lists: T[][]): T[][] {
+  let n = lists.length;
+  while (n && !lists[n - 1].length) n--;
+  return lists.slice(0, n);
 }
 
 function cleanReport(x: Record<string, unknown>): ReportPayload {
@@ -148,7 +161,7 @@ function cleanReport(x: Record<string, unknown>): ReportPayload {
       en: num(s.en),
       ...(num(s.ed) ? { ed: num(s.ed) } : {}),
       ...(str(s.no) ? { no: str(s.no) } : {}),
-      e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...(Array.isArray(e[4]) ? [e[4].map((n) => num(n))] : [])] as ReportPayload["s"][number]["e"][number]),
+      e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...extras<number | string>([...[e[4], e[5], e[6]].map((l) => (Array.isArray(l) ? l.map((n) => num(n)) : [])), Array.isArray(e[7]) ? e[7].map((t) => cleanEffort(t) ?? "") : []])] as unknown as Logged),
     })),
   };
 }

@@ -49,6 +49,8 @@ export interface PlanItem {
 /** Exercises done one after the other without pause, repeated for `rounds`; `rest` is the pause between rounds, in seconds. */
 export interface Circuit { id: string; rounds: number; rest?: number }
 export interface PlanDay { id: string; name: string; items: PlanItem[]; circuits?: Circuit[] }
+/** What the trainer asks for in every workout of a plan: it wins over the person's Options, which stay as they are. What is missing is left to them. */
+export interface Training { effort?: "rpe" | "rir"; /** Seconds before a rest-pause or cluster set. */ rp?: number; /** Seconds between exercises. */ next?: number }
 export interface Plan {
   id: string;
   /** Stable across devices: the same shared plan keeps this id on every phone. */
@@ -67,11 +69,12 @@ export interface Plan {
   routine?: boolean;
   /** A plan the trainer writes for this client: kept out of the trainer's own Training, Home and calendar. */
   clientId?: string;
+  training?: Training;
   sample?: boolean;
 }
 
-/** `m` is set instead of `r` on an exercise done for a time: the minutes of that set. */
-export interface SetLog { w: number; r: number; m?: number; done: boolean }
+/** `m` is set instead of `r` on an exercise done for a time: the minutes of that set. `warm` marks a warm-up: kept and shown, never counted (`counts` in `lib/stats`). `rp` marks a rest-pause or cluster set: a short rest goes before it (`lib/rest`). `effort` is how hard it was, "RPE 8" or "RIR 2" (`lib/effort`). */
+export interface SetLog { w: number; r: number; m?: number; warm?: boolean; rp?: boolean; effort?: string; done: boolean }
 export interface SessionEntry {
   exId: string;
   exName: string;
@@ -98,6 +101,8 @@ export interface Session {
   start: number;
   end?: number;
   note?: string;
+  /** What the plan asked for when it was started (`trainingFor` in `lib/rest`). */
+  training?: Training;
   entries: SessionEntry[];
   /** While training: when the last set was ticked, epoch ms. */
   lastSetAt?: number;
@@ -150,6 +155,12 @@ export interface Settings {
   lang: "auto" | "it" | "en";
   restOn: boolean;
   restSec: number;
+  /** Seconds before a rest-pause or cluster set; missing means the default of `lib/rest`. */
+  restPauseSec?: number;
+  /** Seconds between one exercise and the next; 0 or missing: the same rest as between sets. */
+  restNextSec?: number;
+  /** The scale each done set's effort is written on; missing means it is not asked. */
+  effort?: "rpe" | "rir";
   /** Beeps when a rest ends. Off unless switched on, like the notification. */
   restSound?: boolean;
   /** Notifies the end of a rest outside the app; phones only. */

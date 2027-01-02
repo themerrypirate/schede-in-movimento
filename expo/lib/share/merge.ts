@@ -4,7 +4,7 @@ import { newId } from "../id";
 import { IMPORTED } from "../other-apps";
 import { tidyReps } from "../reps";
 import type { AppState, Client, Exercise, Plan, Session } from "../types";
-import type { PlanPayload, ReportPayload } from "./codec";
+import { extras, type PlanPayload, type ReportPayload } from "./codec";
 
 const builtinIds = new Set(BUILTIN.map((e) => e.id));
 
@@ -20,6 +20,7 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
       n: plan.name,
       ...(plan.note ? { no: plan.note } : {}),
       ...(plan.routine ? { r: 1 as const } : {}),
+      ...(plan.training ? { w: plan.training } : {}),
       u: plan.updatedAt,
       d: plan.days.map((d) => ({
         id: d.id,
@@ -67,6 +68,7 @@ export function importPlan(state: AppState, payload: PlanPayload, now = Date.now
     received: payload.p.u,
     ...(existing ? (existing.receivedAt ? { receivedAt: existing.receivedAt } : {}) : mine ? {} : { receivedAt: now }),
     ...(payload.p.r ? { routine: true } : {}),
+    ...(payload.p.w ? { training: payload.p.w } : {}),
     from: mine ? undefined : { id: payload.tr.id, name: payload.tr.n },
     days: payload.p.d.map((d) => ({
       id: d.id,
@@ -131,7 +133,11 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings">, sinc
             const done = e.sets.filter((x) => x.done);
             const flat = done.flatMap((x) => [x.w, x.r]);
             const note = e.note ?? "";
-            return done.some((x) => x.m != null) ? [e.exId, e.exName, note, flat, done.map((x) => x.m ?? 0)] : [e.exId, e.exName, note, flat];
+            const minutes = done.some((x) => x.m != null) ? done.map((x) => x.m ?? 0) : [];
+            const warm = done.flatMap((x, n) => (x.warm ? [n] : []));
+            const pause = done.flatMap((x, n) => (x.rp ? [n] : []));
+            const efforts = done.some((x) => x.effort) ? done.map((x) => x.effort ?? "") : [];
+            return [e.exId, e.exName, note, flat, ...extras<number | string>([minutes, warm, pause, efforts])] as unknown as ReportPayload["s"][number]["e"][number];
           })
           .filter((e) => e[3].length > 0 || e[2]),
       })),
@@ -190,11 +196,11 @@ export function mergeReport(state: AppState, payload: ReportPayload, clientId: s
       end: s.en,
       ...(s.ed ? { editedAt: s.ed } : {}),
       note: s.no,
-      entries: s.e.map(([exId, exName, note, flat, minutes]) => {
+      entries: s.e.map(([exId, exName, note, flat, minutes, warm, pause, efforts]) => {
         const sets = [];
         for (let i = 0; i + 1 < flat.length; i += 2) {
           const m = Array.isArray(minutes) ? minutes[i / 2] : undefined;
-          sets.push({ w: flat[i], r: flat[i + 1], ...(m ? { m } : {}), done: true });
+          sets.push({ w: flat[i], r: flat[i + 1], ...(m ? { m } : {}), ...(warm?.includes(i / 2) ? { warm: true } : {}), ...(pause?.includes(i / 2) ? { rp: true } : {}), ...(efforts?.[i / 2] ? { effort: efforts[i / 2] } : {}), done: true });
         }
         return { exId, exName, ...(note ? { note } : {}), sets };
       }),

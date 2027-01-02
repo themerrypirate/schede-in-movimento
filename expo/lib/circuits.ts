@@ -138,7 +138,7 @@ export function nextSet(entries: SessionEntry[]): { entry: number; set: number }
 }
 
 /** Where the circuit an exercise of a running workout belongs to starts and ends (`to` excluded); just itself outside a circuit. */
-function roundOf(entries: SessionEntry[], at: number): { from: number; to: number } {
+export function roundOf(entries: SessionEntry[], at: number): { from: number; to: number } {
   const id = entries[at].circuit;
   let from = at, to = at + 1;
   while (id && entries[from - 1]?.circuit === id) from--;
@@ -152,7 +152,7 @@ export function changeSets(entries: SessionEntry[], at: number, more: boolean): 
   return entries.map((e, n) => {
     if (n < from || n >= to) return e;
     const last = e.sets[e.sets.length - 1] ?? { w: 0, r: 0, done: false };
-    return { ...e, sets: Array.from({ length: count }, (_, i) => e.sets[i] ?? { ...last, done: false }) };
+    return { ...e, sets: Array.from({ length: count }, (_, i) => e.sets[i] ?? { ...last, warm: undefined, effort: undefined, done: false }) };
   });
 }
 /** Takes an exercise out; when it closed the round, the pause between rounds passes to the one that closes it now. */

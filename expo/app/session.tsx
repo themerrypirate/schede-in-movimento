@@ -4,10 +4,12 @@ import { SymbolView } from "expo-symbols";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text as RNText, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { EffortLine } from "@/components/app/EffortLine";
 import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { FlameFill } from "@/components/app/Flame";
 import { SetFields } from "@/components/app/SetFields";
-import { BigButton, Figure, glass, meltFoot, Panel, strip } from "@/components/app/ui";
+import { type Mark, markPatch, SetMark } from "@/components/app/SetMark";
+import { BigButton, glass, meltFoot, Panel, strip } from "@/components/app/ui";
 import { go } from "@/lib/go";
 import { cn } from "@/lib/utils";
 import { Countdown, EmptyState, HeaderActions, LiveTime, Toggle } from "@/components/native";
@@ -19,6 +21,7 @@ import { success, tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
 import { readable, useNarrow } from "@/lib/layout";
 import { changeSets, nextSet, withEntry, withoutEntry } from "@/lib/circuits";
+import { DEFAULT_PAUSE, restAfter, trainingFor } from "@/lib/rest";
 import { setsAs, showTarget } from "@/lib/set-targets";
 import { fmtNum, lastSets, sessionSets, sessionVolume, setText, some } from "@/lib/stats";
 import { discardActive, finishActive, getState, resumeActive, setRest, setState, updateActive, updateSettings, useStore } from "@/lib/store";
@@ -37,12 +40,17 @@ export default function SessionScreen() {
   const restUntil = useStore((s) => s.restUntil);
   const restOn = useStore((s) => s.settings.restOn);
   const restSec = useStore((s) => s.settings.restSec);
+  const scale = useStore((s) => trainingFor(s.settings, s.active?.training).effort);
   const sessions = useStore((s) => s.sessions);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   // The one exercise whose picture is open.
   const [shown, setShown] = useState<string | null>(null);
-  // The set whose tick started the rest.
-  const restFrom = useRef<string | null>(null);
+  // The done set whose effort is being asked.
+  const [asked, setAsked] = useState<string | null>(null);
+  // The message that explains a mark.
+  const told = useRef<number | null>(null);
+  // The set whose tick started the rest, and when.
+  const restFrom = useRef<{ key: string; at: number } | null>(null);
 
   // What is pinned at the foot: the finish button, with the rest box above it while there is one.
   useToastClearance(space.item * 2 + 52 + (restOn && restUntil !== null ? 56 + space.item : 0));
@@ -64,18 +72,40 @@ export default function SessionScreen() {
     const entry = active.entries[i];
     const done = !entry.sets[j].done;
     // Ticked by mistake and taken back: the pause it had started goes too.
-    if (!done && restFrom.current === `${entry.exId}-${i}-${j}`) setRest(null);
+    if (!done && restFrom.current?.key === `${entry.exId}-${i}-${j}`) setRest(null);
     setSet(i, j, { done });
+    setAsked(done && !entry.sets[j].warm && !entry.sets[j].effort ? `${i}-${j}` : null);
     if (done) updateActive((a) => ({ ...a, lastSetAt: Date.now() }));
     tick();
     // The rest timer is optional: it starts only while it is switched on.
     // Inside a circuit round there is no pause: only its last exercise carries the rest between rounds.
-    const rest = entry.rest ?? restSec;
+    const rest = restAfter(active.entries, i, j, trainingFor(getState().settings, active.training));
     if (done && restOn && rest > 0) {
       setRest(Date.now() + rest * 1000);
-      restFrom.current = `${entry.exId}-${i}-${j}`;
+      restFrom.current = { key: `${entry.exId}-${i}-${j}`, at: Date.now() };
       if (getState().settings.restSound) readyChime();
     }
+  };
+
+  const mark = (i: number, j: number, m: Mark) => {
+    // Each is explained once per workout, at the first one.
+    const first = m && !active.entries.some((e) => e.sets.some((x) => x[m]));
+    const opts = trainingFor(getState().settings, active.training);
+    const before = j > 0 ? restAfter(active.entries, i, j - 1, opts) : 0;
+    setSet(i, j, markPatch(m));
+    tick();
+    // The rest before this set is already running: it becomes the one this kind of set asks for.
+    const now = getState();
+    const from = restFrom.current;
+    if (j > 0 && now.active && now.restUntil && now.restUntil > Date.now() && from?.key === `${active.entries[i].exId}-${i}-${j - 1}`) {
+      const rest = restAfter(now.active.entries, i, j - 1, opts);
+      if (rest !== before) setRest(from.at + rest * 1000);
+    }
+    // The explanation of the mark just passed over goes away.
+    if (told.current) toast.dismiss(told.current);
+    told.current = null;
+    if (first && m === "rp") told.current = toast.show({ message: restOn ? L(`Rest-pause o cluster: prima di questa serie recuperi ${opts.restPauseSec ?? DEFAULT_PAUSE} s`, `Rest-pause or cluster: ${opts.restPauseSec ?? DEFAULT_PAUSE} s of rest before this set`) : L("Serie in rest-pause o cluster", "Rest-pause or cluster set") });
+    else if (first) told.current = toast.show({ message: L("Riscaldamento: non conta in volume, record e grafici", "Warm-up: left out of volume, records and charts") });
   };
 
   const finish = () => {
@@ -193,13 +223,12 @@ export default function SessionScreen() {
               {entry.planNote ? <Text className="mb-stack">{entry.planNote}</Text> : null}
               {shown === entry.exId ? <View className="mb-item"><ExerciseMotion key={entry.exId} id={entry.exId} name={entry.exName} size={260} /></View> : null}
               {entry.sets.map((set, j) => (
-                <View key={j} className="mb-stack flex-row items-center gap-stack">
+                <View key={j}>
+                <View className="mb-stack flex-row items-center gap-stack">
                   {up?.entry === i && up.set === j ? (
                     <View pointerEvents="none" className="flame-ring border-primary bg-primary/10" style={{ position: "absolute", top: -3, bottom: -3, left: -7, right: -5, borderWidth: 1.5, borderRadius: 15 }} />
                   ) : null}
-                  <View style={{ width: 20 }}>
-                    <Figure value={String(j + 1)} size={22} color={c.mutedForeground} />
-                  </View>
+                  <SetMark sets={entry.sets} at={j} onMark={inCircuit ? undefined : (m) => mark(i, j, m)} />
                   <SetFields set={set} n={j + 1} onChange={(patch) => setSet(i, j, patch)} dim={set.done} />
                   <View className="flex-1" />
                   <Pressable
@@ -213,6 +242,8 @@ export default function SessionScreen() {
                     {set.done ? <FlameFill radius={12} /> : null}
                     <SymbolView {...symbolProps("checkmark")} size={24} tintColor={set.done ? onFlame : c.mutedForeground} />
                   </Pressable>
+                </View>
+                {scale && set.done && !set.warm ? <EffortLine set={set} n={j + 1} scale={scale} open={asked === `${i}-${j}`} onOpen={(o) => setAsked(o ? `${i}-${j}` : null)} onChange={(effort) => setSet(i, j, { effort })} /> : null}
                 </View>
               ))}
               <View className="flex-row flex-wrap gap-stack">

@@ -78,17 +78,37 @@ export function startingSets(each: SetTarget[], last: SetLog[], again: boolean):
   return each.map((t, i) => {
     const p = last[Math.min(i, last.length - 1)];
     const w = (repeat ? p?.w : t.weight ?? p?.w) ?? 0;
-    if (isTimed(t.reps)) return { w, r: 0, m: (repeat ? p?.m : undefined) ?? minutesOf(t.reps) ?? p?.m ?? 0, done: false };
+    const mark = repeat ? markOf(p) : {};
+    if (isTimed(t.reps)) return { w, r: 0, m: (repeat ? p?.m : undefined) ?? minutesOf(t.reps) ?? p?.m ?? 0, ...mark, done: false };
     const r = parseInt(t.reps, 10) || 0;
-    return { w, r: (repeat && p?.m == null ? p?.r : undefined) ?? (r || (p?.r ?? 0)), done: false };
+    return { w, r: (repeat && p?.m == null ? p?.r : undefined) ?? (r || (p?.r ?? 0)), ...mark, done: false };
   });
+}
+
+/** What a set is marked as: a warm-up, or a rest-pause or cluster set. */
+export function markOf(x: SetLog | undefined): Pick<SetLog, "warm" | "rp"> {
+  return x?.warm ? { warm: true } : x?.rp ? { rp: true } : {};
+}
+
+/**
+ * Last time's warm-ups, to begin with them again. Done on top of the `count` sets asked for, they go before them (`lead`);
+ * done within them, they keep their place in `sets`. Rest-pause and cluster sets done past the last one asked for come back after it (`tail`).
+ */
+export function warmUps(last: SetLog[], count: number): { lead: SetLog[]; sets: SetLog[]; tail: SetLog[] } {
+  const extra = last.length > count && last.some((x) => x.warm);
+  const again = ({ effort: _, ...x }: SetLog): SetLog => ({ ...x, done: false });
+  const lead = extra ? last.filter((x) => x.warm) : [];
+  const own = extra ? last.filter((x) => !x.warm) : last;
+  const tail = own.filter((x, i) => i >= count && x.rp);
+  return { lead: lead.map(again), sets: tail.length ? own.filter((x) => !tail.includes(x)) : own, tail: tail.map(again) };
 }
 
 /** Sets not done yet, counted in time or in repetitions instead: last time's numbers when they were of that kind. */
 export function setsAs(sets: SetLog[], timed: boolean, last: SetLog[]): SetLog[] {
-  return sets.map(({ w, done }, i) => {
+  return sets.map((x, i) => {
+    const { w, done } = x;
     const p = last[Math.min(i, last.length - 1)];
     const same = p !== undefined && (p.m != null) === timed;
-    return timed ? { w, r: 0, m: same ? p.m : 1, done } : { w, r: same ? p.r : 10, done };
+    return { w, ...(timed ? { r: 0, m: same ? p.m : 1 } : { r: same ? p.r : 10 }), ...markOf(x), done };
   });
 }
