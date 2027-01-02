@@ -42,7 +42,7 @@ type Say = (it: string, en: string) => string;
 const W = 595.28, H = 841.89, M = 42, INNER = W - M * 2, FOOT = H - 54;
 const ink = "#17181b", soft = "#555a61", rule = "#d4d6da", tint = "#f4f4f5", ember = "#ad4500", night = "#14161b";
 const fire = (from: [number, number], to: [number, number]) => ({ stops: flame, from, to });
-/** Past this many characters the small code on the first page has dots under a third of a millimetre, too fine for paper. */
+/** Past this many characters the small code on the first page has dots under 0.4 millimetres, too fine for paper. */
 const MAX_QR = 1100;
 const FLAME = "M645 106C672 126 694 146 712 168C744 210 759 252 758 298C757 362 712 420 660 478C716 452 764 440 790 406C816 374 814 330 805 287C852 330 880 386 879 446C878 506 850 556 808 597C826 558 816 526 770 523C690 520 610 562 555 619C556 556 590 494 618 432C520 432 402 498 383 601C362 566 353 534 354 500C358 414 436 352 524 304C592 266 648 238 660 176C665 150 658 126 645 106Z";
 
@@ -157,7 +157,7 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
   // The first page says it all: cover, note, days, how to read it. Each piece is measured, goes there if there is room
   // and otherwise on a page after it. The dark band stays small: it costs ink.
   type Piece = { height: number; draw: (y: number) => void; /** Only worth having if it costs no sheet. */ extra?: boolean };
-  const strip = 156, band = 212, cellsTall = 78, end = H - 36;
+  const strip = 186, band = 208, cellsTall = 74, end = H - 36;
   const terms = termsOf({ ...plan, days }, lang, blanks);
   const pieces: Piece[] = [];
   const noteLines = plan.note ? pdf.wrap(plan.note, { font: "body", size: 10 }, INNER - 32, 88) : [];
@@ -174,7 +174,7 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
   }
   if (days.length > 1) {
     pieces.push({
-      height: days.length * 24 + 12,
+      height: days.length * 24 + 8,
       extra: true,
       draw: (top) => days.forEach((d, i) => {
         const y = top + i * 24;
@@ -560,14 +560,14 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
   }
 
   function invite(top: number) {
-    const tall = strip - 16, box = tall - 20;
+    const tall = strip - 16, box = tall - 16;
     pdf.rect([M, top, INNER, tall], night, { radius: 10 });
-    const own = code(M + 10, top + 10, box, 7);
+    const own = code(M + 8, top + 8, box, 6);
     const x = M + box + 30, width = W - M - 18 - x;
-    pdf.text(L("Lascia la penna a casa", "Leave the pen at home"), x, top + 32, { font: "title", size: 23, color: "#ffffff" });
+    pdf.text(L("Lascia la penna a casa", "Leave the pen at home"), x, top + 38, { font: "title", size: 28, color: "#ffffff" });
     para(own
       ? L("Inquadra il codice e apri questa scheda in Forge, l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code to open this plan in Forge, the app that guides you set by set, times your rests and remembers your weights.")
-      : L("Inquadra il codice e scopri l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code and discover the app that guides you set by set, times your rests and remembers your weights."), x, top + 50, width, { size: 10, color: "#d8dade" });
+      : L("Inquadra il codice e scopri l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code and discover the app that guides you set by set, times your rests and remembers your weights."), x, top + 60, width, { size: 10.5, color: "#d8dade" });
     const t = L("Gratuita, senza registrazione", "Free, no sign-up");
     const w = pdf.measure(t, { font: "title", size: 12 }) + 20;
     pdf.rect([x, top + tall - 48, w, 19], fire([x, 0], [x + w, 0]), { radius: 4 });
