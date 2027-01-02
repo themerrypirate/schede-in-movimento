@@ -50,7 +50,7 @@ export interface PlanItem {
 export interface Circuit { id: string; rounds: number; rest?: number }
 export interface PlanDay { id: string; name: string; items: PlanItem[]; circuits?: Circuit[] }
 /** What the trainer asks for in every workout of a plan: it wins over the person's Options, which stay as they are. What is missing is left to them. */
-export interface Training { effort?: "rpe" | "rir"; /** Seconds before a rest-pause or cluster set. */ rp?: number; /** Seconds between exercises. */ next?: number }
+export interface Training { effort?: "rpe" | "rir"; /** Seconds before a rest-pause or cluster set. */ rp?: number; /** Seconds between exercises. */ next?: number; /** The plan came from a trainer with rests in it: the timer runs even when it is off in Options. Set on sending, so older plans and links do not have it. */ timer?: boolean }
 export interface Plan {
   id: string;
   /** Stable across devices: the same shared plan keeps this id on every phone. */
@@ -103,6 +103,8 @@ export interface Session {
   note?: string;
   /** What the plan asked for when it was started (`trainingFor` in `lib/rest`). */
   training?: Training;
+  /** The rest timer of this workout alone, when its plan asks for it; missing: the one in Options. */
+  timer?: boolean;
   entries: SessionEntry[];
   /** While training: when the last set was ticked, epoch ms. */
   lastSetAt?: number;

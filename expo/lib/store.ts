@@ -10,6 +10,7 @@ import { circuitSamples, sampleData } from "./sample";
 import { isTimed, minutesLogged, minutesOf, repsText, tidyReps, timeText } from "./reps";
 import { asksSame, markOf, sameTarget, setsAs, startingSets, targetText, warmUps } from "./set-targets";
 import { counts, lastDone, lastEntry, lastSets } from "./stats";
+import { asksTimer } from "./rest";
 import { allKeys, readText, watchText, writeText } from "./storage";
 import type { AppState, Client, Exercise, Measure, Photo, Plan, PlanDay, Session, SessionEntry, SetLog, SetTarget, Settings, Slot } from "./types";
 
@@ -409,6 +410,7 @@ export function startSession(lang: "it" | "en", plan?: Plan, day?: PlanDay, titl
     planShareId: plan?.shareId,
     dayId: day?.id,
     ...(plan?.training ? { training: plan.training } : {}),
+    ...(asksTimer(plan?.training) ? { timer: true } : {}),
     start: Date.now(),
     entries: (day ? trainingOf(day) : []).map(({ item: i, sets, rest, circuit, each }) => ({
       ...(each ? variedEntry(i.exId, lang, each, Boolean(circuit)) : entryFor(i.exId, lang, sets, i.weight, i.reps, sameTarget(sets, i), Boolean(circuit))),

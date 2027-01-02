@@ -1,5 +1,5 @@
 import { roundOf } from "./circuits";
-import type { SessionEntry, Settings, Training } from "./types";
+import type { Plan, SessionEntry, Settings, Training } from "./types";
 
 export const DEFAULT_PAUSE = 20;
 
@@ -11,20 +11,32 @@ export function trainingFor(own: Settings, asked: Training | undefined): Pick<Se
 /** What a link or an edit asks for, without what is empty or makes no sense; nothing when that is all. */
 export function cleanTraining(x: unknown): Training | undefined {
   if (!x || typeof x !== "object") return undefined;
-  const { effort, rp, next } = x as Record<string, unknown>;
+  const { effort, rp, next, timer } = x as Record<string, unknown>;
   const secs = (n: unknown, max: number) => (typeof n === "number" && n >= 1 ? Math.min(max, Math.round(n)) : undefined);
   const out: Training = {};
   if (effort === "rpe" || effort === "rir") out.effort = effort;
   const a = secs(rp, 120), b = secs(next, 600);
   if (a) out.rp = a;
   if (b) out.next = b;
+  if (timer) out.timer = true;
   return Object.keys(out).length ? out : undefined;
+}
+
+/** Whether a plan wants the rest timer on in its workouts. */
+export const asksTimer = (t: Training | undefined): boolean => Boolean(t?.timer || t?.rp || t?.next);
+
+/** What goes with a plan's link: a trainer's own plan with rests in it asks for the timer too; one passed on goes as it came. */
+export function trainingToSend(plan: Plan, trainer: boolean): Training | undefined {
+  if (plan.from || !trainer) return plan.training;
+  const rests = asksTimer({ ...plan.training, timer: undefined }) || plan.days.some((d) => d.items.some((i) => i.rest) || d.circuits?.some((c) => c.rest));
+  return cleanTraining({ ...plan.training, timer: rests });
 }
 
 /** What a plan asks for, in a few words; empty when nothing. */
 export function trainingText(t: Training | undefined, L: (it: string, en: string) => string): string {
   return [
     t?.effort ? L(`sforzo ${t.effort.toUpperCase()}`, `effort ${t.effort.toUpperCase()}`) : "",
+    t?.timer ? L("timer di recupero", "rest timer") : "",
     t?.rp ? L(`rest-pause ${t.rp} s`, `rest-pause ${t.rp} s`) : "",
     t?.next ? L(`tra gli esercizi ${t.next} s`, `between exercises ${t.next} s`) : "",
   ].filter(Boolean).join(" · ");

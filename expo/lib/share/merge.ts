@@ -3,12 +3,14 @@ import { BUILTIN, MUSCLES } from "../exercises";
 import { newId } from "../id";
 import { IMPORTED } from "../other-apps";
 import { tidyReps } from "../reps";
+import { trainingToSend } from "../rest";
 import type { AppState, Client, Exercise, Plan, Session } from "../types";
 import { extras, type PlanPayload, type ReportPayload } from "./codec";
 
 const builtinIds = new Set(BUILTIN.map((e) => e.id));
 
 export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises" | "settings">): PlanPayload {
+  const asked = trainingToSend(plan, state.settings.ptOn);
   const used = new Set(plan.days.flatMap((d) => d.items.map((i) => i.exId)));
   return {
     t: "p",
@@ -20,7 +22,7 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
       n: plan.name,
       ...(plan.note ? { no: plan.note } : {}),
       ...(plan.routine ? { r: 1 as const } : {}),
-      ...(plan.training ? { w: plan.training } : {}),
+      ...(asked ? { w: asked } : {}),
       u: plan.updatedAt,
       d: plan.days.map((d) => ({
         id: d.id,

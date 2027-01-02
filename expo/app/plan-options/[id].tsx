@@ -44,6 +44,9 @@ export default function PlanOptionsScreen() {
         <Stepper label={L("Rest-pause e cluster", "Rest-pause and cluster")} detail={L("Prima delle serie segnate RP", "Before sets marked RP")} value={t.rp ?? 0} min={0} max={120} step={5} onChange={(rp) => set({ rp })} format={secs} />
         <Stepper label={L("Tra gli esercizi", "Between exercises")} detail={L("Dopo l'ultima serie", "After the last set")} value={t.next ?? 0} min={0} max={600} step={15} onChange={(next) => set({ next })} format={secs} />
       </Panel>
+      <View className="mt-stack px-margin">
+        <Text variant="caption">{L("I recuperi di questa scheda partono anche se chi la riceve ha il timer spento nelle sue Opzioni.", "The rests of this plan start even if the other person's timer is off in their Options.")}</Text>
+      </View>
     </Page>
   );
 }

@@ -38,7 +38,7 @@ export default function SessionScreen() {
   const toast = useToast();
   const active = useStore((s) => s.active);
   const restUntil = useStore((s) => s.restUntil);
-  const restOn = useStore((s) => s.settings.restOn);
+  const restOn = useStore((s) => s.active?.timer ?? s.settings.restOn);
   const restSec = useStore((s) => s.settings.restSec);
   const scale = useStore((s) => trainingFor(s.settings, s.active?.training).effort);
   const sessions = useStore((s) => s.sessions);
@@ -165,7 +165,7 @@ export default function SessionScreen() {
               label={L("Timer di recupero", "Rest timer")}
               detail={restOn ? L(`Parte dopo ogni serie · ${restSec}\u00a0s`, `Starts after each set · ${restSec}\u00a0s`) : L("Spento", "Off")}
               value={restOn}
-              onChange={(v) => { updateSettings({ restOn: v }); if (!v) setRest(null); }}
+              onChange={(v) => { if (active.timer === undefined) updateSettings({ restOn: v }); else updateActive((a) => ({ ...a, timer: v })); if (!v) setRest(null); }}
             />
             </Panel>
           </View>

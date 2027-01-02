@@ -38,6 +38,15 @@ describe("share links", () => {
     expect(send(asked).length - send(plan).length).toBeLessThan(60);
   });
 
+  test("a trainer's plan with rests asks for the timer; anyone else's, one without rests and older links do not", () => {
+    const pt = { ...base("t1", "Luca"), settings: { ...base("t1", "Luca").settings, ptOn: true } };
+    const day = (rest?: number) => ({ ...plan, days: [{ id: "d", name: "A", items: [{ id: "i", exId: "bench", sets: 3, reps: "8", ...(rest ? { rest } : {}) }] }] });
+    const got = (p: Plan, from: typeof pt) => { const x = decodePayload(encodePayload(planToPayload(p, from))); if (x.t !== "p") throw new Error("wrong type"); return importPlan(base("c1", ""), x).plans[0]; };
+    expect([got(day(90), pt).training, got(day(), pt).training, got(day(90), base("t1", "Luca")).training]).toEqual([{ timer: true }, undefined, undefined]);
+    // Passed on by a client, it goes as it came.
+    expect(got(got(day(90), pt), base("c1", "")).training).toEqual({ timer: true });
+  });
+
   test("a plan survives the trip through a link", () => {
     const trainer = { ...base("t1", "Luca"), plans: [plan], customExercises: [{ id: "cx1", name: "Tirate elastico", muscle: "back" as const, equip: "band" as const, tools: ["band", "Fitball"], second: ["biceps" as const, "shoulders" as const], custom: true }] };
     const link = buildLink("https://x.github.io/app/", encodePayload(planToPayload(plan, trainer)));
