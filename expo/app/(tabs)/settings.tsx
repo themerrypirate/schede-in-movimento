@@ -49,7 +49,8 @@ function SettingsScreen() {
       </Panel>
 
       <Group className="mb-group">
-        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron last />
+        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron />
+        <Row title={L("Supporto", "Support")} detail={L("Segnala un problema o proponi un'idea", "Report a problem or suggest an idea")} onPress={() => go("/support")} chevron last />
       </Group>
 
       <SectionTitle className="mb-stack">Home</SectionTitle>
@@ -119,10 +120,6 @@ function SettingsScreen() {
           <BigButton tone="quiet" label={L("Cancella esempi", "Clear examples")} onPress={clearSample} />
         </Panel>
       ) : null}
-
-      <Group className="mb-group">
-        <Row title={L("Supporto", "Support")} detail={L("Segnala un problema o proponi un'idea", "Report a problem or suggest an idea")} onPress={() => go("/support")} chevron last />
-      </Group>
 
       <View className="px-margin">
         <Text variant="caption">{L("Nessun account, nessun server: schede, allenamenti, misure e foto restano su questo dispositivo.", "No account, no server: plans, workouts, measurements and photos stay on this device.")}</Text>

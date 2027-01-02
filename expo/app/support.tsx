@@ -3,9 +3,9 @@ import { SymbolView } from "expo-symbols";
 import type { SFSymbol } from "expo-symbols";
 import { Linking, Platform, View } from "react-native";
 
+import { Campfire } from "@/components/app/Campfire";
 import { FlameFill } from "@/components/app/Flame";
 import { Group, Page, Row } from "@/components/app/ui";
-import { Sparky } from "@/components/app/Sparky";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { COFFEE, REPOSITORY } from "@/lib/config";
@@ -34,8 +34,8 @@ export default function SupportScreen() {
       </Group>
 
       <View className="items-center px-margin">
-        <Sparky size={220} coffee={!!COFFEE} />
-        <Text variant="title" className="mt-item text-center">{L("Tieni acceso il fuoco", "Keep the fire burning")}</Text>
+        <Campfire coffee={!!COFFEE} />
+        <Text variant="title" className="mt-inset text-center">{L("Tieni acceso il fuoco", "Keep the fire burning")}</Text>
         <Text variant="caption" className="mt-stack text-center" style={{ maxWidth: 300 }}>{L("Forge è gratis, senza pubblicità e senza account. Grazie di allenarti qui.", "Forge is free, with no ads and no account. Thank you for training here.")}</Text>
       </View>
     </Page>
