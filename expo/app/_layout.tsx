@@ -133,7 +133,9 @@ export default function RootLayout() {
                     <Stack.Screen name="session" options={{ title: L("Allenamento", "Workout"), gestureEnabled: true }} />
                     <Stack.Screen name="general-options" options={{ title: L("Generale", "General") }} />
                     <Stack.Screen name="workout-options" options={{ title: L("Allenamento", "Workout") }} />
-                    <Stack.Screen name="plan-options/[id]" options={{ title: L("Sforzo e recuperi", "Effort and rests") }} />
+                    <Stack.Screen name="plan-options/[id]" options={{ title: L("Opzioni della scheda", "Plan options") }} />
+                    <Stack.Screen name="plan-models" options={{ title: L("Modelli di scheda", "Plan templates") }} />
+                    <Stack.Screen name="plan-copy" options={{ title: L("Copia una scheda", "Copy a plan") }} />
                     <Stack.Screen name="support" options={{ title: L("Supporto", "Support") }} />
                     <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />
                     <Stack.Screen name="send" options={{ title: L("Invia al trainer", "Send to trainer") }} />
