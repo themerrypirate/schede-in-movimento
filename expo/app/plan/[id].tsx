@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text as RNText, TextInput, View } from "react-native";
+import { FlatList, Pressable, ScrollView, Text as RNText, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { ExerciseMotion, MotionButton } from "@/components/app/ExerciseMotion";
 import { NumField } from "@/components/app/NumField";
 import { RepsField } from "@/components/app/RepsField";
@@ -12,7 +13,7 @@ import { BigButton, Chip, Group, meltFoot, Row, SectionTitle, strip } from "@/co
 import { EmptyState, HeaderActions, SegmentedControl } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
-import { useToast } from "@/components/ui/Toast";
+import { useToast, useToastClearance } from "@/components/ui/Toast";
 import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { blocksOf, dissolve, moveBlockUp, moveItemUp, putBack, tidy } from "@/lib/circuits";
@@ -41,6 +42,8 @@ export default function PlanScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const ex = useExercises();
+  // The buttons pinned at the foot.
+  useToastClearance(space.item * 2 + 52);
   const plan = useStore((s) => s.plans.find((p) => p.id === id));
   const owner = useStore((s) => (plan?.clientId ? s.clients.find((x) => x.id === plan.clientId) : undefined));
   const own = useStore((s) => s.settings);
@@ -136,7 +139,7 @@ export default function PlanScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardRoom>
       <Stack.Screen options={{ title: model ? L("Modello", "Template") : routine ? "Routine" : owner ? L(`Scheda per ${owner.name || "il cliente"}`, `Plan for ${owner.name || "the client"}`) : L("Scheda", "Plan") }} />
       <HeaderActions
         actions={[
@@ -449,6 +452,6 @@ export default function PlanScreen() {
           )}
         </View>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }

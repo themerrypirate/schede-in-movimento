@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
+import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/ExerciseFilter";
 import { glass, melt, Row, strip } from "@/components/app/ui";
 import { Text } from "@/components/ui/Text";
@@ -48,7 +49,7 @@ export default function ExercisePicker() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardRoom>
       <FlatList
         className={melt}
         data={list}
@@ -87,6 +88,6 @@ export default function ExercisePicker() {
           </View>
         }
       />
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }

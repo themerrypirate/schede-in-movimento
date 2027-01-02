@@ -1,9 +1,10 @@
 import { Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { MeasureChips, MeasureTrend } from "@/components/app/BodyTrend";
 import { NumField } from "@/components/app/NumField";
 import { BigButton, melt, Panel, SectionTitle, strip } from "@/components/app/ui";
@@ -47,7 +48,7 @@ export default function MeasuresScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardRoom>
       <Stack.Screen options={{ title: all ? L("Misure corporee", "Body measurements") : L("Peso", "Weight") }} />
       <FlatList
         className={melt}
@@ -118,6 +119,6 @@ export default function MeasuresScreen() {
           </View>
         }
       />
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }

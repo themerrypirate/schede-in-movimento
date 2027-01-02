@@ -1,7 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
+import { FlatList, View } from "react-native";
 
+import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { onTabGround } from "@/components/app/Backdrop";
 import { ExerciseFilter, filterExercises, type Tool } from "@/components/app/ExerciseFilter";
 import { BigButton, glass, Group, IconButton, Panel, Row, ScreenTitle, strip, useTabInsets } from "@/components/app/ui";
@@ -61,7 +62,7 @@ function RoutineScreen() {
   const count = (n: number) => L(some(n, "esercizio", "esercizi"), some(n, "exercise", "exercises"));
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <KeyboardRoom>
       <FlatList
         data={items}
         keyExtractor={(i) => `${i.kind}-${i.id}`}
@@ -185,7 +186,7 @@ function RoutineScreen() {
           </View>
         }
       />
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }
 

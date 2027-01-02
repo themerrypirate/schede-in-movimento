@@ -2,9 +2,9 @@ import { BUILTIN, exerciseName } from "./exercises";
 import { searchExercises } from "./find-exercise";
 import { newId } from "./id";
 import { matchExercise, nameKey } from "./other-apps";
-import { tidyReps, timeOf } from "./reps";
+import { MAX, minutesOf, tidyReps } from "./reps";
 import { lastDone } from "./stats";
-import type { Equip, Exercise, Plan, PlanItem, Session } from "./types";
+import type { Equip, Exercise, Plan, PlanItem, Session, SetTarget } from "./types";
 
 // "Crea con l'IA": there is no AI in the app. We write a request that also says how to answer, the person takes it
 // to any AI they like, and the answer they paste back is read here, whatever else the AI wrote around it.
@@ -95,7 +95,7 @@ function number(x: unknown): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
-/** Every balanced {...} or [...] in the text, from the outermost; `open` when the last one never closes. */
+/** Every balanced {...} or [...] in the text, from the outermost; `open` when the last one never closes. A bracket left open in a sentence is not one. */
 function blocks(t: string): { found: string[]; open: boolean } {
   const found: string[] = [];
   let open = false;
@@ -109,17 +109,25 @@ function blocks(t: string): { found: string[]; open: boolean } {
       else if (c === "{" || c === "[") depth++;
       else if ((c === "}" || c === "]") && --depth === 0) { end = j; break; }
     }
-    if (end < 0) { open = true; break; }
+    if (end < 0) {
+      if (!/^[{[]\s*["{[]/.test(t.slice(i, i + 200))) continue;
+      open = true;
+      break;
+    }
     found.push(t.slice(i, end + 1));
     i = end;
   }
   return { found, open };
 }
 
-/** What AIs and keyboards get wrong most: comments, a comma too many. Only tried when the text is not valid as it is. */
+/** What AIs and phones get wrong most: comments, a comma too many, a line broken inside a text. Only tried when the text is not valid as it is. */
 function parse(t: string): unknown {
-  for (const s of [t, t.replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1")]) {
-    try { return JSON.parse(s); } catch { /* the next one */ }
+  // Texts are matched first, so what looks like a comment inside one stays.
+  const mended = () => t
+    .replace(/"(?:\\[^]|[^"\\])*"|\/\/.*|\/\*[^]*?\*\//g, (x) => (x[0] === '"' ? x.replace(/[\u0000-\u001f]+/g, " ") : ""))
+    .replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (x) => (x === "," ? "" : x));
+  for (const s of [() => t, mended]) {
+    try { return JSON.parse(s()); } catch { /* the next one */ }
   }
   return undefined;
 }
@@ -158,17 +166,22 @@ export function searchFor(said: string, all: Exercise[], lang: "it" | "en"): str
   return "";
 }
 
+/** "12/10/8": a number for each set. */
+const STEPS = /^\d+(?:\s*\/\s*\d+)+$/;
+const FAILURE = /cedimento|failure|amrap|esaurimento/i;
 const SIDE = /\s*(?:\(?\s*(?:per|each|\/)\s*(?:lato|gamba|braccio|side|leg|arm|lato)\s*\)?)/i;
 
 function readItem(x: unknown, custom: Exercise[]): DraftItem | undefined {
   const o: Obj = typeof x === "string" ? { name: x } : isObj(x) ? x : {};
   const said = text(field(o, "name", "exercise", "esercizio", "nome"), 80);
   if (!said) return undefined;
-  const asked = text(field(o, "reps", "repetitions", "ripetizioni", "rep", "time", "duration", "tempo", "durata"), 30);
-  const range = asked.replace(SIDE, "").replace(/\s*(?:reps?|ripetizioni|rip\.?)$/i, "").replace(/(\d)\s*(?:[-–—]|to|a)\s*(\d)/, "$1-$2").trim();
+  const wanted = field(o, "reps", "repetitions", "ripetizioni", "rep", "time", "duration", "tempo", "durata");
+  const asked = text(Array.isArray(wanted) ? wanted.join("/") : wanted, 60);
+  const plain = asked.replace(SIDE, "").replace(/\s*(?:reps?|ripetizioni|rip\.?)$/i, "").replace(/(\d)\s*(?:[-–—]|to|a)\s*(\d)/, "$1-$2").trim();
+  const range = FAILURE.test(plain) && !/\d/.test(plain) ? MAX : plain;
   const ex = findByName(said, custom);
   const rest = field(o, "rest", "restseconds", "restsec", "recupero", "pausa");
-  const time = typeof rest === "string" ? timeOf(rest) : undefined;
+  const time = typeof rest === "string" ? minutesOf(rest) : undefined;
   const pause = time !== undefined ? time * 60 : number(rest);
   const weight = number(field(o, "kg", "weight", "weightkg", "peso"));
   const side = field(o, "perside", "side", "perlato");
@@ -177,7 +190,7 @@ function readItem(x: unknown, custom: Exercise[]): DraftItem | undefined {
   return {
     said,
     ...(ex ? { exId: ex.id } : {}),
-    sets: Math.min(MAX_SETS, Math.max(1, Math.round(sets ?? ex?.sets ?? 3))),
+    sets: Math.min(MAX_SETS, Math.max(1, Math.round(sets ?? (STEPS.test(range) ? range.split("/").length : ex?.sets ?? 3)))),
     reps: range ? tidyReps(range) : ex?.minutes ? tidyReps(`${ex.minutes} min`) : "10",
     ...(weight ? { weight: Math.min(999, Math.round(weight * 100) / 100) } : {}),
     ...(pause ? { rest: Math.min(900, Math.round(pause)) } : {}),
@@ -190,7 +203,13 @@ const listOf = (o: Obj, ...names: string[]): unknown[] | undefined => {
   const x = field(o, ...names);
   return Array.isArray(x) ? x : undefined;
 };
-const exercisesOf = (o: Obj) => listOf(o, "exercises", "esercizi", "items");
+/** A circuit or a superset written as one more list gives its exercises, with its rounds as their sets. */
+const exercisesOf = (o: Obj): unknown[] | undefined =>
+  listOf(o, "exercises", "esercizi", "items")?.flatMap((x) => {
+    const inner = isObj(x) ? listOf(x, "exercises", "esercizi", "items") : undefined;
+    const rounds = inner && field(x as Obj, "rounds", "giri", "sets", "serie");
+    return inner ? inner.map((y) => (isObj(y) && rounds != null && field(y, "sets", "serie", "set") == null ? { ...y, sets: rounds } : y)) : [x];
+  });
 
 function readDraft(data: unknown, custom: Exercise[]): Draft | undefined {
   let top = isObj(data) ? data : {};
@@ -211,13 +230,21 @@ export function readAnswer(answer: string, custom: Exercise[]): Answer {
   let cut = false;
   for (const t of answer === straight ? [answer] : [answer, straight]) {
     const { found, open } = blocks(t);
-    for (const b of found) {
-      const draft = readDraft(parse(b), custom);
-      if (draft) return { draft };
-    }
+    const drafts = found.flatMap((b) => readDraft(parse(b), custom) ?? []);
+    const [first] = drafts;
+    // One block per day, instead of one with all of them; two whole plans are a choice, and the first one is taken.
+    const split = drafts.length > 1 && drafts.every((d) => d.days.length === 1) && new Set(drafts.map((d) => d.days[0].name)).size === drafts.length;
+    if (first) return { draft: split ? { ...first, days: drafts.flatMap((d) => d.days).slice(0, MAX_DAYS) } : first };
     if (open && /"(?:days|giorni|exercises|esercizi)"/i.test(t)) cut = true;
   }
   return { error: cut ? "cut" : "none" };
+}
+
+/** One target per set when the repetitions go "12/10/8" and there are as many sets. */
+function stepped(item: Omit<DraftItem, "said" | "exId">): Omit<DraftItem, "said" | "exId"> & { each?: SetTarget[] } {
+  const steps = STEPS.test(item.reps) ? item.reps.split("/").map((x) => x.trim()) : [];
+  if (steps.length !== item.sets) return item;
+  return { ...item, reps: steps[0], each: steps.map((reps) => ({ reps, ...(item.weight ? { weight: item.weight } : {}) })) };
 }
 
 /** The plan to save: exercises nobody recognised are left out, and so are days left empty by that. */
@@ -227,10 +254,11 @@ export function draftPlan(draft: Draft, fallback: string, now = Date.now()): Pla
     shareId: newId(),
     name: draft.name || fallback,
     updatedAt: now,
+    receivedAt: now,
     days: draft.days.map((d) => ({
       id: newId(),
       name: d.name,
-      items: d.items.flatMap(({ said: _, exId, ...rest }): PlanItem[] => (exId ? [{ id: newId(), exId, ...rest }] : [])),
+      items: d.items.flatMap(({ said: _, exId, ...rest }): PlanItem[] => (exId ? [{ id: newId(), exId, ...stepped(rest) }] : [])),
     })).filter((d) => d.items.length),
   };
 }

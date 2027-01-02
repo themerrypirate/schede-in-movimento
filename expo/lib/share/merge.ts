@@ -142,7 +142,7 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings" | "mea
             const warm = done.flatMap((x, n) => (x.warm ? [n] : []));
             const pause = done.flatMap((x, n) => (x.rp ? [n] : []));
             const efforts = done.some((x) => x.effort) ? done.map((x) => x.effort ?? "") : [];
-            return [e.exId, e.exName, note, flat, ...extras<number | string>([minutes, warm, pause, efforts, e.target ? [e.target, ...(e.side ? ["side"] : [])] : []])] as unknown as ReportPayload["s"][number]["e"][number];
+            return [e.exId, e.exName, note, flat, ...extras<number | string>([minutes, warm, pause, efforts, e.target && !e.free ? [e.target, ...(e.side ? ["side"] : [])] : []])] as unknown as ReportPayload["s"][number]["e"][number];
           })
           // What the plan asked and was not done goes too: the trainer must see it was left out.
           .filter((e) => e[3].length > 0 || e[2] || e[8]),

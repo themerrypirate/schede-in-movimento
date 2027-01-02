@@ -38,6 +38,7 @@ test("effort is read on both scales, and anything else is dropped", () => {
   expect([effortOn("rpe", set({ effort: "RIR 2" })), effortOn("rir", set({ effort: "RIR 2" })), effortOn("rir", set({ effort: "RPE 8.5" }))]).toEqual([8, 2, 1.5]);
   expect([cleanEffort("RPE 11"), cleanEffort("<b>"), cleanEffort(8), cleanEffort("RIR 0")]).toEqual([undefined, undefined, undefined, "RIR 0"]);
   expect(setText(set({ effort: "RPE 8.5" }))).toBe("60×8 RPE 8,5");
+  expect(setText(set({ rp: true, effort: "RIR 0" }))).toBe("RP 60×8 RIR 0");
 });
 
 test("rest-pause sets added past the plan come back after its sets, without their effort", () => {

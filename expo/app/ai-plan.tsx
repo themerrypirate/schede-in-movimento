@@ -15,7 +15,7 @@ import { useL, useLang } from "@/lib/i18n";
 import { canPaste, copyText, pasteText, shareText } from "@/lib/share/send";
 import { repsText } from "@/lib/reps";
 import { fmtNum, some } from "@/lib/stats";
-import { commit, getState, removePlan, useStore } from "@/lib/store";
+import { commit, getState, removePlan, useStore, withoutSample } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, useThemeColors } from "@/lib/theme";
 
@@ -58,8 +58,9 @@ export default function AiPlanScreen() {
     const save = async () => {
       setBusy(true);
       try {
+        // The same as with a trainer's plan: Home offers it, and the examples have done their job.
         const plan = draftPlan(draft, L("Scheda con l'IA", "AI plan"));
-        if (!(await commit((s) => ({ ...s, plans: [plan, ...s.plans] })))) return toast.show({ message: L("Non c'è abbastanza spazio: non è cambiato nulla", "Not enough room: nothing was changed") });
+        if (!(await commit((s) => { const own = withoutSample(s); return { ...own, plans: [plan, ...own.plans] }; }))) return toast.show({ message: L("Non c'è abbastanza spazio: non è cambiato nulla", "Not enough room: nothing was changed") });
         toast.show({ message: L("Salvata tra le tue schede", "Saved to your plans"), action: { label: L("Annulla", "Undo"), onPress: () => removePlan(plan.id) } });
         router.dismissTo({ pathname: "/routine", params: { part: "plans", at: String(Date.now()) } });
       } finally {
