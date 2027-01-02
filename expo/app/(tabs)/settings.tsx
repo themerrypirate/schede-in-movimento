@@ -49,7 +49,8 @@ function SettingsScreen() {
       </Panel>
 
       <Group className="mb-group">
-        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron last />
+        <Row title={L("Allenamento", "Workout")} detail={L("Recuperi e sforzo", "Rests and effort")} onPress={() => go("/workout-options")} chevron />
+        <Row title={L("Supporto", "Support")} detail={L("Segnala un problema o proponi un'idea", "Report a problem or suggest an idea")} onPress={() => go("/support")} chevron last />
       </Group>
 
       <SectionTitle className="mb-stack">Home</SectionTitle>
