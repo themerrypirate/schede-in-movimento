@@ -79,7 +79,7 @@ export default function SendScreen() {
           <Panel>
             <Toggle
               label={kinds.length > 1 || kinds[0] !== "weight" ? L("Includi peso e misure", "Include weight and measurements") : L("Includi il peso", "Include weight")}
-              detail={kinds.length > 1 ? kinds.map((k) => pick(MEASURE_NAMES[k], lang)).join(", ") : L("Il trainer vede come cambia", "Your trainer sees how it changes")}
+              detail={kinds.length > 1 ? kinds.map((k, i) => (i ? pick(MEASURE_NAMES[k], lang).toLowerCase() : pick(MEASURE_NAMES[k], lang))).join(", ") : L("Il trainer vede come cambia", "Your trainer sees how it changes")}
               value={measures}
               onChange={(sendMeasures) => updateSettings({ sendMeasures })}
             />
