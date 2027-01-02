@@ -22,7 +22,7 @@ Your data lives only on your device. Shared plans and workout reports travel ins
 
 ## How it is built
 
-One [Expo](https://expo.dev) app in `expo/` is both the Android app and the browser version. The browser version is a static site, published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`. On iPhone, open the site in Safari and add it to the Home Screen.
+One [Expo](https://expo.dev) app in `expo/` is both the Android app and the browser version. The browser version is a static site, published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`. Options > Install Forge puts it on the phone as an app: one tap in Chrome and similar browsers, a few guided steps in Safari on iPhone.
 
 ## Development
 

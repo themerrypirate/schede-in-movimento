@@ -31,7 +31,7 @@ export function installHomeScreenTags(): void {
   add("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
   add("meta", { name: "mobile-web-app-capable", content: "yes" });
   add("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
-  add("meta", { name: "apple-mobile-web-app-title", content: "Schede" });
+  add("meta", { name: "apple-mobile-web-app-title", content: "Forge" });
   add("meta", { name: "theme-color", content: "#121416" });
 }
 

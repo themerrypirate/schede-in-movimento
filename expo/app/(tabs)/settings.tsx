@@ -9,6 +9,7 @@ import { go } from "@/lib/go";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { pendingReportCount } from "@/lib/share/actions";
+import { askInstall, useInstallWay } from "@/lib/share/install";
 import { some } from "@/lib/stats";
 import { clearSample, updateSettings, useStore } from "@/lib/store";
 
@@ -20,6 +21,7 @@ function SettingsScreen() {
   const hasSample = useStore((x) => x.hasSample);
   useStore((x) => x.sessions);
   const toSend = pendingReportCount();
+  const install = useInstallWay();
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -27,6 +29,20 @@ function SettingsScreen() {
       <View className="mb-item">
         <ScreenTitle>{L("Opzioni", "Options")}</ScreenTitle>
       </View>
+
+      {install ? (
+        <Group className="mb-item">
+          <Row
+            title={L("Installa Forge", "Install Forge")}
+            detail={L("Con la sua icona, a schermo intero", "With its own icon, full screen")}
+            onPress={async () => {
+              if (install !== "ask" || !(await askInstall())) go("/install");
+            }}
+            chevron
+            last
+          />
+        </Group>
+      ) : null}
 
       <Group className="mb-group">
         <Row title={L("Generale", "General")} detail={L("Lingua, aspetto e pass palestra", "Language, appearance and gym pass")} onPress={() => go("/general-options")} chevron />

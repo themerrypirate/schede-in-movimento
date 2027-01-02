@@ -269,6 +269,11 @@ export function withoutSample(s: AppState): AppState {
     hasSample: false,
   };
 }
+/** Something of the person's own is here, beyond the examples. */
+export function hasOwnData(s: AppState): boolean {
+  const own = s.hasSample ? withoutSample(s) : s;
+  return Boolean(own.plans.length || own.sessions.length || own.clients.length || own.measures.length || own.photos.length);
+}
 export function clearSample() {
   setState(withoutSample);
 }
