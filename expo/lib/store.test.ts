@@ -93,6 +93,13 @@ test("a restored backup keeps the person's id, so their trainer's app still know
   expect(getState().settings.userId).toBe("u-old");
 });
 
+test("a restored backup keeps this phone's own folder for automatic copies", async () => {
+  const auto = (folder: string) => ({ on: true, every: "day" as const, folder, at: 1, files: [] });
+  setState({ ...empty, settings: { ...empty.settings, autoBackup: auto("here") } });
+  await restoreBackup({ ...empty, settings: { ...empty.settings, autoBackup: auto("there") } });
+  expect(getState().settings.autoBackup?.folder).toBe("here");
+});
+
 test("the examples go with their days on the calendar, and nothing else does", () => {
   const mine = planOf([bench()]);
   const s = withoutSample({ ...empty, hasSample: true, plans: [{ ...mine, id: "ex", sample: true }, mine], schedule: { "2027-01-02": { planId: "ex" }, "2027-01-03": { planId: "p", dayId: "d" }, "2027-01-04": {} } });

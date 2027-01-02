@@ -186,6 +186,25 @@ export interface Settings {
   compactPlans?: boolean;
   /** When the last backup file was saved, epoch ms. */
   lastBackupAt?: number;
+  /** Home says when no backup was saved for a while. */
+  backupRemind?: boolean;
+  /** Copies saved by the app in a folder of this phone; Android only, and never taken from a backup file. */
+  autoBackup?: AutoBackup;
+}
+
+export interface AutoBackup {
+  on: boolean;
+  every: "workout" | "day" | "week";
+  /** The address Android gave for the picked folder. */
+  folder: string;
+  /** When the last copy was checked or saved, epoch ms; 0 before the first. */
+  at: number;
+  /** What the last copy held, to skip one that would be the same. */
+  mark?: string;
+  /** The last try did not work: the folder is gone, or full. */
+  failed?: boolean;
+  /** The copies this device wrote, newest first: only these are ever deleted. */
+  files: string[];
 }
 
 export interface AppState {

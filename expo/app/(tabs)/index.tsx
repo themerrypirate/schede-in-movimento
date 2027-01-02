@@ -10,6 +10,7 @@ import { BigButton, Group, IconButton, Panel, Row, ScreenTitle, SectionTitle, us
 import { useNow } from "@/components/native/useNow";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
+import { backupLate } from "@/lib/backup";
 import { go } from "@/lib/go";
 import { fmtDate, fmtDayShort, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
@@ -56,6 +57,8 @@ function HomeScreen() {
   const unsaved = useUnsaved();
   const rescued = useStore((s) => s.rescued);
   const pass = useStore((s) => s.pass);
+  const autoFailed = Boolean(settings.autoBackup?.on && settings.autoBackup.failed);
+  const noBackup = useStore((s) => backupLate(s, Date.now()));
   const now = Date.now();
 
   // What is up today: the routine put on today in the calendar, else the next day of the plan used last.
@@ -258,6 +261,17 @@ function HomeScreen() {
         </>
       ) : null}
 
+      {autoFailed || noBackup ? (
+        <Group className="mt-group">
+          <Row
+            title={autoFailed ? L("Backup automatico fermo", "Automatic backup stopped") : L("Salva un backup", "Save a backup")}
+            detail={autoFailed ? L("Scegli di nuovo la cartella", "Pick the folder again") : settings.lastBackupAt ? L(`L'ultimo è del ${fmtDate(settings.lastBackupAt, lang)}`, `The last one is from ${fmtDate(settings.lastBackupAt, lang)}`) : L("Non ne hai ancora uno", "You don't have one yet")}
+            onPress={() => go("/backup")}
+            chevron
+            last
+          />
+        </Group>
+      ) : null}
 
       {hasSample ? (
         <Panel className="mt-group flex-row items-center gap-item">
