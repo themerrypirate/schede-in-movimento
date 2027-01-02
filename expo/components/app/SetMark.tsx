@@ -1,9 +1,17 @@
-import { Pressable, View } from "react-native";
+import { SymbolView } from "expo-symbols";
+import { useState } from "react";
+import { Modal, Pressable, StyleSheet, Text as RNText, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Figure } from "@/components/app/ui";
+import { Text } from "@/components/ui/Text";
+import { tick } from "@/lib/haptics";
 import { useL } from "@/lib/i18n";
-import { useThemeColors } from "@/lib/theme";
+import { readable } from "@/lib/layout";
+import { symbolProps } from "@/lib/symbols";
+import { display, space, useThemeColors } from "@/lib/theme";
 import type { SetLog } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export type Mark = "warm" | "rp" | undefined;
 /** The fields of a set marked so: one mark at a time, and a warm-up has no effort. */
@@ -11,28 +19,79 @@ export const markPatch = (mark: Mark): Partial<SetLog> => ({ warm: mark === "war
 
 /**
  * The place of a set in front of its numbers; warm-ups have a letter and the others are counted without them.
- * With `onMark`, each tap goes on: number, warm-up, rest-pause or cluster (never the first set: nothing comes before it), number.
+ * With `onMark`, a tap opens the three kinds of set, written out.
  */
 export function SetMark({ sets, at, onMark }: { sets: SetLog[]; at: number; onMark?: (mark: Mark) => void }) {
   const L = useL();
   const c = useThemeColors();
+  const [open, setOpen] = useState(false);
   const now: Mark = sets[at].warm ? "warm" : sets[at].rp ? "rp" : undefined;
-  const next: Mark = !now ? "warm" : now === "warm" && at > 0 ? "rp" : undefined;
-  const n = sets.slice(0, at + 1).filter((x) => !x.warm).length;
-  const mark = <Figure value={now === "warm" ? L("R", "W") : now === "rp" ? "RP" : String(n)} size={now === "rp" ? 19 : 22} color={now ? c.primary : c.mutedForeground} />;
-  if (!onMark) return <View style={{ width: 20 }}>{mark}</View>;
-  const said = (m: Mark) => (m === "warm" ? L("riscaldamento", "warm-up") : m === "rp" ? L("rest-pause o cluster", "rest-pause or cluster") : L("normale", "normal"));
+  // Its number when it is not a warm-up.
+  const n = String(sets.slice(0, at).filter((x) => !x.warm).length + 1);
+  const sign = (m: Mark) => (m === "warm" ? L("R", "W") : m === "rp" ? "RP" : n);
+  const color = now ? c.primary : c.mutedForeground;
+  if (!onMark) return <View style={{ width: 20 }}><Figure value={sign(now)} size={22} color={color} /></View>;
+  const name = now === "warm" ? L("riscaldamento", "warm-up") : now === "rp" ? "rest-pause" : L("normale", "normal");
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={L(`Serie ${at + 1}: ${said(now)}`, `Set ${at + 1}: ${said(now)}`)}
-      accessibilityHint={L(`La segna come ${said(next)}`, `Marks it as ${said(next)}`)}
-      onPress={() => onMark(next)}
-      hitSlop={{ left: 12, right: 2 }}
-      className={now ? "items-center justify-center rounded-control border border-primary bg-primary/10 active:opacity-70" : "items-center justify-center rounded-control border border-border active:opacity-70"}
-      style={{ width: 32, height: 44 }}
-    >
-      {mark}
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={L(`Serie ${at + 1}: ${name}`, `Set ${at + 1}: ${name}`)}
+        accessibilityHint={L("Cambia il tipo di serie", "Changes the kind of set")}
+        onPress={() => { tick(); setOpen(true); }}
+        hitSlop={{ left: 12, right: 2 }}
+        className={cn("items-center justify-center rounded-control border active:opacity-70", now ? "border-primary bg-primary/10" : "border-border")}
+        style={{ width: 32, height: 44 }}
+      >
+        {/* react-native-web ignores hitSlop: this widens the press area to 45 px. */}
+        <View style={{ position: "absolute", top: 0, bottom: 0, left: -10, right: -3 }} />
+        <RNText style={{ fontFamily: display.bold, fontSize: 19, lineHeight: 21, color }}>{sign(now)}</RNText>
+        <SymbolView {...symbolProps("chevron.down")} size={13} tintColor={color} />
+      </Pressable>
+      {open ? <KindSheet title={L("Tipo di serie", "Kind of set")} now={now} first={at === 0} sign={sign} onClose={() => setOpen(false)} onPick={(m) => { setOpen(false); if (m !== now) onMark(m); }} /> : null}
+    </>
+  );
+}
+
+/** The kinds of set, at the foot of the screen where the thumb is. */
+function KindSheet({ title, now, first, sign, onClose, onPick }: { title: string; now: Mark; first: boolean; sign: (m: Mark) => string; onClose: () => void; onPick: (m: Mark) => void }) {
+  const L = useL();
+  const c = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const kinds: { mark: Mark; name: string; detail?: string; off?: boolean }[] = [
+    { mark: undefined, name: L("Normale", "Normal") },
+    { mark: "warm", name: L("Riscaldamento", "Warm-up"), detail: L("Non conta nei totali", "Left out of totals") },
+    // Nothing comes before the first set.
+    { mark: "rp", name: L("Rest-pause o cluster", "Rest-pause or cluster"), detail: first ? L("Dalla seconda serie", "From the second set") : L("Pausa breve prima", "Short rest before"), off: first },
+  ];
+  return (
+    <Modal transparent visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <Pressable accessibilityLabel={L("Chiudi", "Close")} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.4)" }]} />
+      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: "flex-end" }}>
+        <View style={[readable, { width: "100%", backgroundColor: c.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: space.inset, paddingBottom: insets.bottom + space.inset }]}>
+          <RNText accessibilityRole="header" className="px-margin text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 30, marginBottom: 4 }}>{title}</RNText>
+          {kinds.map(({ mark, name, detail, off }) => (
+            <Pressable
+              key={name}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: now === mark, disabled: off }}
+              disabled={off}
+              onPress={() => onPick(mark)}
+              className={cn("flex-row items-center gap-item px-margin active:bg-secondary", off && "opacity-40")}
+              style={{ minHeight: 64 }}
+            >
+              <View className={cn("items-center justify-center rounded-control border", mark ? "border-primary bg-primary/10" : "border-border")} style={{ width: 40, height: 40 }}>
+                <Figure value={sign(mark)} size={20} color={mark ? c.primary : c.mutedForeground} />
+              </View>
+              <View className="flex-1">
+                <Text className="font-medium">{name}</Text>
+                {detail ? <Text variant="caption">{detail}</Text> : null}
+              </View>
+              {now === mark ? <SymbolView {...symbolProps("checkmark")} size={24} tintColor={c.primary} /> : null}
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    </Modal>
   );
 }
