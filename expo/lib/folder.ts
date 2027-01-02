@@ -15,13 +15,13 @@ export async function pickFolder(): Promise<string | null | "failed"> {
 }
 
 /** Writes a new file in the folder and returns its address; null when it could not, leaving no half file behind. */
-export async function writeInFolder(folder: string, name: string, text: string): Promise<string | null> {
+export async function writeInFolder(folder: string, name: string, content: string | Uint8Array, mimeType = "application/json"): Promise<string | null> {
   let file: File | undefined;
   try {
-    file = new Directory(folder).createFile(name, "application/json");
-    await file.write(text);
+    file = new Directory(folder).createFile(name, mimeType);
+    await file.write(content);
     // UTF-8 is never shorter than the text: a smaller file was cut short.
-    if (file.size < text.length) throw new Error("cut short");
+    if (file.size < content.length) throw new Error("cut short");
     return file.uri;
   } catch {
     if (file) await deleteFile(file.uri);

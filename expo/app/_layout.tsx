@@ -134,6 +134,7 @@ export default function RootLayout() {
                     <Stack.Screen name="general-options" options={{ title: L("Generale", "General") }} />
                     <Stack.Screen name="workout-options" options={{ title: L("Allenamento", "Workout") }} />
                     <Stack.Screen name="plan-options/[id]" options={{ title: L("Sforzo e recuperi", "Effort and rests") }} />
+                    <Stack.Screen name="plan-pdf/[id]" options={{ title: L("Scheda in PDF", "Plan as PDF") }} />
                     <Stack.Screen name="support" options={{ title: L("Supporto", "Support") }} />
                     <Stack.Screen name="import" options={{ title: L("Importa", "Import"), presentation: "modal" }} />
                     <Stack.Screen name="send" options={{ title: L("Invia al trainer", "Send to trainer") }} />

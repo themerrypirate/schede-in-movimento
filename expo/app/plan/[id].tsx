@@ -136,7 +136,7 @@ export default function PlanScreen() {
       <HeaderActions
         actions={[
           { icon: "square.and.arrow.up", label: L("Condividi", "Share"), onPress: share },
-          { icon: "ellipsis.circle", label: L("Altro", "More"), menu: [{ label: routine ? L("Elimina routine", "Delete routine") : L("Elimina scheda", "Delete plan"), icon: "trash", destructive: true, onPress: remove }] },
+          { icon: "ellipsis.circle", label: L("Altro", "More"), menu: [...(plan.days.some((d) => d.items.length) ? [{ label: L("Crea il PDF", "Make a PDF"), icon: "doc.text" as const, onPress: () => go(`/plan-pdf/${plan.id}`) }] : []), { label: routine ? L("Elimina routine", "Delete routine") : L("Elimina scheda", "Delete plan"), icon: "trash", destructive: true, onPress: remove }] },
         ]}
       />
       <FlatList
