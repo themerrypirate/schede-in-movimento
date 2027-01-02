@@ -26,13 +26,12 @@ export default function SupportScreen() {
 
   return (
     <Page>
-      <Group className="mb-stack">
+      <Group className="mb-group">
         <Row left={<Badge icon="ladybug" />} title={L("Segnala un problema", "Report a problem")} detail={L("Dimmi cosa non va", "Tell me what went wrong")} onPress={() => report(L("Cosa è successo, e cosa stavi facendo?", "What happened, and what were you doing?"))} chevron />
         <Row left={<Badge icon="lightbulb" />} title={L("Proponi un'idea", "Suggest an idea")} detail={L("Cosa manca a Forge?", "What is Forge missing?")} onPress={() => report(L("Cosa vorresti poter fare con Forge?", "What would you like to do with Forge?"))} chevron />
         <Row left={<Badge icon="star" />} title={L("Lascia una stella", "Leave a star")} detail={L("Aiuta altri a scoprire Forge", "Helps others discover Forge")} onPress={() => open(REPOSITORY)} chevron last={!COFFEE} />
         {COFFEE ? <Row left={<Badge icon="cup.and.saucer" />} title={L("Offrimi un caffè", "Buy me a coffee")} detail={L("Solo se ti va", "Only if you feel like it")} onPress={() => open(COFFEE)} chevron last /> : null}
       </Group>
-      <Text variant="caption" className="mb-group px-margin">{L("Si apre GitHub: per scrivere serve un account gratuito.", "This opens GitHub: writing there needs a free account.")}</Text>
 
       <View className="items-center px-margin">
         <Sparky size={220} coffee={!!COFFEE} />
