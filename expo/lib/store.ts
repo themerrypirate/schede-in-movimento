@@ -37,8 +37,6 @@ function fresh(): AppState {
       restSec: 90,
       name: "",
       userId: newId(),
-      remindOn: false,
-      remindDays: 7,
       lastSentAt: 0,
       allMeasures: false,
       ptOn: false,

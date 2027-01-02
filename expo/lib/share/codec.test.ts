@@ -6,7 +6,7 @@ import { buildReport, changedHere, importPlan, likelyClient, linkedClient, merge
 
 const base = (userId: string, name: string): AppState => ({
   v: 1, plans: [], sessions: [], active: null, restUntil: null, measures: [], customExercises: [], clients: [], schedule: {}, hasSample: false,
-  settings: { lang: "it", restOn: true, restSec: 90, name, userId, remindOn: false, remindDays: 7, lastSentAt: 0, allMeasures: false, ptOn: false },
+  settings: { lang: "it", restOn: true, restSec: 90, name, userId, lastSentAt: 0, allMeasures: false, ptOn: false },
 });
 
 const plan: Plan = {

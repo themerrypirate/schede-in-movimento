@@ -52,12 +52,6 @@ export function reportChoices(): { new: ReportCount; last?: ReportCount; all?: R
 }
 export interface ReportCount { own: number; imported: number }
 
-/** Since when nothing was sent: the last send, or the first workout done here (examples and other apps' workouts say nothing about it). */
-export function waitingSince(now: number): number {
-  const { settings, sessions } = getState();
-  return settings.lastSentAt || sessions.reduce((a, s) => (s.end && !s.sample && !s.id.startsWith(IMPORTED) ? Math.min(a, s.start) : a), now);
-}
-
 /** Sends the chosen workouts, then remembers when; `undo` puts the mark back. */
 export async function sendReport(L: (it: string, en: string) => string, scope: ReportScope, imported: boolean): Promise<SendResult & { undo?: () => void }> {
   const s = getState();

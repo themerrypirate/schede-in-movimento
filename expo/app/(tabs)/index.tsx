@@ -14,7 +14,7 @@ import { go } from "@/lib/go";
 import { fmtDate, fmtDayShort, fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
 import { reminders } from "@/lib/reminders";
-import { pendingReportCount, waitingSince } from "@/lib/share/actions";
+import { pendingReportCount } from "@/lib/share/actions";
 import { shareFile } from "@/lib/share/send";
 import { DAY, dayKey, dayTitle, fmtNum, keyToTime, plannedFor, resolveSlot, restDay, sessionMinutes, sessionSets, sessionVolume, some, startOfDay, startOfWeek, trainedDays } from "@/lib/stats";
 import { addPlan, clearSample, closeRescued, myPlans, rescuedText, setSchedule, startSession, useStore, useUnsaved } from "@/lib/store";
@@ -82,21 +82,10 @@ function HomeScreen() {
   const trained = trainedDays(sessions);
   const doneToday = sessions.find((s) => s.end && startOfDay(s.start) === today);
   const hasTrainer = plans.some((p) => p.from);
-  const toSend = hasTrainer || settings.remindOn ? pendingReportCount() : 0;
-  const lastMark = waitingSince(now);
-  const overdue = settings.remindOn && toSend > 0 && now - lastMark >= settings.remindDays * DAY;
+  const toSend = hasTrainer ? pendingReportCount() : 0;
 
-  reminders.useSchedule(
-    settings.remindOn && toSend > 0
-      ? [{
-          id: "send",
-          kind: "send" as const,
-          title: L(`Non mandi i tuoi allenamenti da ${some(settings.remindDays, "giorno", "giorni")}`, `You haven't sent your workouts for ${some(settings.remindDays, "day", "days")}`),
-          body: L("Apri l'app e tocca Invia al trainer.", "Open the app and tap Send to trainer."),
-          at: new Date(Math.max(lastMark + settings.remindDays * DAY, now + 60_000)),
-        }]
-      : [],
-  );
+  // There was a reminder to send workouts: an empty schedule takes back the ones still waiting on phones.
+  reminders.useSchedule([]);
 
   return (
     <ScrollView className="flex-1" contentContainerStyle={[readable, pad]}>
@@ -243,12 +232,12 @@ function HomeScreen() {
         </Group>
       ) : null}
 
-      {toSend > 0 && (hasTrainer || overdue) ? (
+      {toSend > 0 ? (
         <>
           <SectionTitle className="mt-group mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
           <Group>
             <Row
-              title={overdue ? L(`Non mandi i tuoi allenamenti da ${some(Math.floor((now - lastMark) / DAY), "giorno", "giorni")}`, `You haven't sent your workouts for ${some(Math.floor((now - lastMark) / DAY), "day", "days")}`) : L("Invia al trainer", "Send to trainer")}
+              title={L("Invia al trainer", "Send to trainer")}
               detail={L(`${some(toSend, "allenamento", "allenamenti")} da inviare`, `${some(toSend, "workout", "workouts")} to send`)}
               onPress={() => go("/send")}
               chevron
