@@ -31,6 +31,8 @@ export interface PlanDoc {
   pictures?: Map<string, Uint8Array[]>;
   /** Adds the pages to write the weights on. */
   log: boolean;
+  /** The app's icon, square, as a JPEG; left out if it could not be read. */
+  icon?: Uint8Array;
   /** The plan's own link, and the app's address. */
   link: string;
   site: string;
@@ -564,14 +566,20 @@ export function planPdf(doc: PlanDoc, fonts: PdfFonts): Uint8Array {
     pdf.rect([M, top, INNER, tall], night, { radius: 10 });
     const own = code(M + 8, top + 8, box, 6);
     const x = M + box + 30, width = W - M - 18 - x;
-    pdf.text(L("Lascia la penna a casa", "Leave the pen at home"), x, top + 38, { font: "title", size: 28, color: "#ffffff" });
+    const icon = 58, tx = doc.icon ? x + icon + 14 : x;
+    if (doc.icon) {
+      const at: [number, number, number, number] = [x, top + 15, icon, icon];
+      pdf.clip(at, 13, () => pdf.image("icon", doc.icon!, at));
+      pdf.border(at, "#4a505c", { radius: 13 });
+    }
+    [L("Prova Forge", "Try Forge"), L("e lascia la penna a casa", "and leave the pen at home")].forEach((l, i) => pdf.text(l, tx, top + 39 + i * 26, { font: "title", size: 25, color: "#ffffff" }));
     para(own
       ? L("Inquadra il codice e apri questa scheda in Forge, l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code to open this plan in Forge, the app that guides you set by set, times your rests and remembers your weights.")
-      : L("Inquadra il codice e scopri l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code and discover the app that guides you set by set, times your rests and remembers your weights."), x, top + 60, width, { size: 10.5, color: "#d8dade" });
+      : L("Inquadra il codice e scopri l'app che ti guida serie dopo serie, tiene il tempo dei recuperi e ricorda i tuoi carichi.", "Scan the code and discover the app that guides you set by set, times your rests and remembers your weights."), x, top + 93, width, { size: 10, color: "#d8dade" });
     const t = L("Gratuita, senza registrazione", "Free, no sign-up");
     const w = pdf.measure(t, { font: "title", size: 12 }) + 20;
-    pdf.rect([x, top + tall - 48, w, 19], fire([x, 0], [x + w, 0]), { radius: 4 });
-    pdf.text(t, x + w / 2, top + tall - 34.5, { font: "title", size: 12, color: onFlame, align: "center" });
+    pdf.rect([x, top + tall - 47, w, 19], fire([x, 0], [x + w, 0]), { radius: 4 });
+    pdf.text(t, x + w / 2, top + tall - 33.5, { font: "title", size: 12, color: onFlame, align: "center" });
     address(x, top + tall - 13, width, 9);
   }
 

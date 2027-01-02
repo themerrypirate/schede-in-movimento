@@ -20,6 +20,9 @@ const FONTS: Record<keyof PdfFonts, number> = {
   strong: require("@expo-google-fonts/barlow/600SemiBold/Barlow_600SemiBold.ttf"),
 };
 
+/** The app's icon as it is printed. A square JPEG of its own: when the icon changes, replace this file too. */
+const ICON: number = require("@/assets/icon-print.jpg");
+
 async function bytesOf(module: number): Promise<Uint8Array> {
   const asset = Asset.fromModule(module);
   if (Platform.OS === "web") {
@@ -58,9 +61,10 @@ export async function makePlanPdf(plan: Plan, { client, trainer, pictures, log }
   const s = getState();
   const lang = getLang();
   const ids = [...new Set(plan.days.flatMap((d) => d.items.map((i) => i.exId)))];
-  const [fonts, shots] = await Promise.all([
+  const [fonts, shots, icon] = await Promise.all([
     Promise.all(Object.values(FONTS).map(bytesOf)),
     pictures ? Promise.all(ids.map(async (id) => [id, await Promise.all(exercisePoses(id).map(jpegOf)).catch(() => [])] as const)) : undefined,
+    jpegOf(ICON).catch(() => undefined),
   ]);
   // Paper does not follow the address the app happens to be open at: always the published one.
   const payload = planToPayload(plan, { ...s, settings: { ...s.settings, name: trainer } });
@@ -73,6 +77,7 @@ export async function makePlanPdf(plan: Plan, { client, trainer, pictures, log }
       },
       muscles: Object.fromEntries(Object.entries(MUSCLE_NAMES).map(([m, names]) => [m, pick(names, lang)])) as Record<MuscleId, string>,
       pictures: shots && new Map(shots),
+      icon,
       link: buildLink(PUBLISHED_SITE, encodePayload(payload)),
       site: PUBLISHED_SITE,
     },
