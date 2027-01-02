@@ -5,7 +5,7 @@ import { mergeMeasures, ownMeasures, packMeasures, withoutDays } from "../measur
 import { IMPORTED } from "../other-apps";
 import { tidyReps } from "../reps";
 import { trainingToSend } from "../rest";
-import type { AppState, Client, Exercise, Plan, Session } from "../types";
+import type { AppState, Client, Exercise, Plan, Session, SessionEntry } from "../types";
 import { extras, type PlanPayload, type ReportPayload } from "./codec";
 
 const builtinIds = new Set(BUILTIN.map((e) => e.id));
@@ -38,9 +38,9 @@ export function planToPayload(plan: Plan, state: Pick<AppState, "customExercises
 
 export type PlanImportStatus = "new" | "update" | "same" | "older";
 
-/** The person's own copy of a shared plan. One kept for a client does not count: whoever opens a link is receiving a plan to train with, a trainer trying it included. */
+/** The person's own copy of a shared plan. One kept for a client, or a template, does not count: whoever opens a link is receiving a plan to train with, a trainer trying it included. */
 export function ownCopy(state: Pick<AppState, "plans">, shareId: string): Plan | undefined {
-  return state.plans.find((p) => p.shareId === shareId && !p.clientId);
+  return state.plans.find((p) => p.shareId === shareId && !p.clientId && !p.model);
 }
 
 export function planImportStatus(state: Pick<AppState, "plans">, payload: PlanPayload): PlanImportStatus {
@@ -132,7 +132,8 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings" | "mea
         en: s.end ?? s.start,
         ...(s.editedAt ? { ed: s.editedAt } : {}),
         ...(s.note ? { no: s.note } : {}),
-        e: s.entries
+        // One left out and added afterwards was done after all.
+        e: [...s.entries, ...(s.skipped ?? []).filter((x) => !s.entries.some((e) => e.exId === x.exId)).map((x): SessionEntry => ({ ...x, sets: [] }))]
           .map((e): ReportPayload["s"][number]["e"][number] => {
             const done = e.sets.filter((x) => x.done);
             const flat = done.flatMap((x) => [x.w, x.r]);
@@ -141,9 +142,10 @@ export function buildReport(state: Pick<AppState, "sessions" | "settings" | "mea
             const warm = done.flatMap((x, n) => (x.warm ? [n] : []));
             const pause = done.flatMap((x, n) => (x.rp ? [n] : []));
             const efforts = done.some((x) => x.effort) ? done.map((x) => x.effort ?? "") : [];
-            return [e.exId, e.exName, note, flat, ...extras<number | string>([minutes, warm, pause, efforts])] as unknown as ReportPayload["s"][number]["e"][number];
+            return [e.exId, e.exName, note, flat, ...extras<number | string>([minutes, warm, pause, efforts, e.target ? [e.target, ...(e.side ? ["side"] : [])] : []])] as unknown as ReportPayload["s"][number]["e"][number];
           })
-          .filter((e) => e[3].length > 0 || e[2]),
+          // What the plan asked and was not done goes too: the trainer must see it was left out.
+          .filter((e) => e[3].length > 0 || e[2] || e[8]),
       })),
     ...(m.length ? { m } : {}),
   };
@@ -201,13 +203,13 @@ export function mergeReport(state: AppState, payload: ReportPayload, clientId: s
       end: s.en,
       ...(s.ed ? { editedAt: s.ed } : {}),
       note: s.no,
-      entries: s.e.map(([exId, exName, note, flat, minutes, warm, pause, efforts]) => {
+      entries: s.e.map(([exId, exName, note, flat, minutes, warm, pause, efforts, asked]) => {
         const sets = [];
         for (let i = 0; i + 1 < flat.length; i += 2) {
           const m = Array.isArray(minutes) ? minutes[i / 2] : undefined;
           sets.push({ w: flat[i], r: flat[i + 1], ...(m ? { m } : {}), ...(warm?.includes(i / 2) ? { warm: true } : {}), ...(pause?.includes(i / 2) ? { rp: true } : {}), ...(efforts?.[i / 2] ? { effort: efforts[i / 2] } : {}), done: true });
         }
-        return { exId, exName, ...(note ? { note } : {}), sets };
+        return { exId, exName, ...(note ? { note } : {}), ...(asked?.[0] ? { target: asked[0], ...(asked[1] ? { side: true } : {}) } : {}), sets };
       }),
     });
   }

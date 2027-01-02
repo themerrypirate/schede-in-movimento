@@ -11,22 +11,14 @@ import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { go } from "@/lib/go";
 import { daysAgo, fmtDate, useL, useLang } from "@/lib/i18n";
+import { planWeek, toSend } from "@/lib/follow-up";
 import { readable } from "@/lib/layout";
 import { useOnLeave } from "@/lib/leave";
 import { sessionMinutes, sessionSets, some } from "@/lib/stats";
 import { undoReport } from "@/lib/share/merge";
-import { addPlan, getState, isBlank, keepBlank, removeClient, setState, updateClient, useStore } from "@/lib/store";
+import { addPlan, getState, isBlank, keepBlank, plansToCopy, removeClient, setState, updateClient, useStore } from "@/lib/store";
 import { display, space, useThemeColors } from "@/lib/theme";
-import type { Client } from "@/lib/types";
-
-/** What "Undo the last send" takes away: workouts, measurements or both. */
-function undoText({ ids, measures }: NonNullable<Client["lastReport"]>, L: (it: string, en: string) => string): string {
-  const n = ids.length;
-  if (!measures) return L(`Toglie ${some(n, "allenamento arrivato", "allenamenti arrivati")} con quel link`, `Removes ${some(n, "workout", "workouts")} that came with that link`);
-  return n
-    ? L(`Toglie ${some(n, "allenamento", "allenamenti")}, peso e misure arrivati con quel link`, `Removes ${some(n, "workout", "workouts")}, weight and measurements that came with that link`)
-    : L("Toglie peso e misure arrivati con quel link", "Removes the weight and measurements that came with that link");
-}
+import type { Plan } from "@/lib/types";
 
 export default function ClientScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,6 +46,14 @@ export default function ClientScreen() {
       </View>
     );
   }
+  const about = (p: Plan): string | undefined => {
+    const w = planWeek(p, client, Date.now());
+    if (w && w.left <= 0) return L("finita", "over");
+    if (w) return L(`settimana ${w.week} di ${p.weeks}`, `week ${w.week} of ${p.weeks}`);
+    return p.weeks ? L(some(p.weeks, "settimana", "settimane"), some(p.weeks, "week", "weeks")) : undefined;
+  };
+  const canCopy = plansToCopy(all).length > 0;
+  const create = () => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan"), false, client.id).id}`);
   const undoLast = () => {
     const before = getState().clients;
     setState((s) => undoReport(s, client.id));
@@ -70,7 +70,7 @@ export default function ClientScreen() {
         actions={[{
           icon: "ellipsis.circle",
           label: L("Altro", "More"),
-          menu: [{
+          menu: [...(client.lastReport ? [{ label: L("Annulla ultimo invio", "Undo the last send"), icon: "arrow.uturn.backward" as const, onPress: undoLast }] : []), {
             label: L("Elimina cliente", "Delete client"),
             icon: "trash",
             destructive: true,
@@ -108,17 +108,6 @@ export default function ClientScreen() {
               </Text>
             </View>
 
-            {client.lastReport ? (
-              <Group className="mb-group">
-                <Row
-                  title={L("Annulla ultimo invio", "Undo the last send")}
-                  detail={undoText(client.lastReport, L)}
-                  onPress={undoLast}
-                  last
-                />
-              </Group>
-            ) : null}
-
             <SectionTitle className="mb-stack">{L("Note", "Notes")}</SectionTitle>
             <View className="mb-group px-margin">
               <Input
@@ -140,7 +129,7 @@ export default function ClientScreen() {
                     <Row
                       key={p.id}
                       title={p.name || L("Scheda senza nome", "Untitled plan")}
-                      detail={L(`${some(p.days.length, "giorno", "giorni")} · ${some(n, "esercizio", "esercizi")} · modificata ${fmtDate(p.updatedAt, lang)}`, `${some(p.days.length, "day", "days")} · ${some(n, "exercise", "exercises")} · edited ${fmtDate(p.updatedAt, lang)}`)}
+                      detail={[L(some(p.days.length, "giorno", "giorni"), some(p.days.length, "day", "days")), about(p) ?? L(some(n, "esercizio", "esercizi"), some(n, "exercise", "exercises")), ...(toSend(p) && n ? [toSend(p) === "send" ? L("da mandare", "to send") : L("da rimandare", "to send again")] : [])].join(" · ")}
                       onPress={() => go(`/plan/${p.id}`)}
                       chevron
                       last={i === plans.length - 1}
@@ -154,7 +143,14 @@ export default function ClientScreen() {
               </View>
             )}
             <View className="mb-group px-margin">
-              <BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={client.name ? L(`Nuova scheda per ${client.name}`, `New plan for ${client.name}`) : L("Nuova scheda", "New plan")} onPress={() => go(() => `/plan/${addPlan(L("Nuova scheda", "New plan"), false, client.id).id}`)} />
+              {canCopy ? (
+                <View className="flex-row gap-item">
+                  <View className="flex-1"><BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={L("Nuova", "New")} onPress={create} /></View>
+                  <View className="flex-1"><BigButton tone="quiet" label={L("Copia", "Copy")} onPress={() => go(`/plan-copy?client=${client.id}`)} /></View>
+                </View>
+              ) : (
+                <BigButton tone={plans.length > 0 ? "quiet" : "primary"} label={client.name ? L(`Nuova scheda per ${client.name}`, `New plan for ${client.name}`) : L("Nuova scheda", "New plan")} onPress={create} />
+              )}
             </View>
 
             {client.sessions.length > 0 ? (
@@ -178,7 +174,7 @@ export default function ClientScreen() {
           <View className={strip(index === 0, index === client.sessions.length - 1)}>
           <Row
             title={item.title || L("Allenamento libero", "Free workout")}
-            detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${some(sessionSets(item), L("serie", "set"), L("serie", "sets"))}`}
+            detail={`${fmtDate(item.start, lang)} · ${sessionMinutes(item)} min · ${some(sessionSets(item), L("serie", "set"), L("serie", "sets"))}${item.note?.trim() ? `\n“${item.note.trim().replace(/\s+/g, " ")}”` : ""}`}
             right={<WorkFigure session={item} />}
             onPress={() => go(`/history/${item.id}?client=${client.id}`)}
             last={index === client.sessions.length - 1}

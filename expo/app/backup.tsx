@@ -98,7 +98,7 @@ export default function BackupScreen() {
   });
 
   const day = (t: number) => new Date(t).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" });
-  const plans = found?.state.plans.filter((p) => !p.clientId).length ?? 0;
+  const plans = found?.state.plans.filter((p) => !p.clientId && !p.model).length ?? 0;
   const sessions = found?.state.sessions.length ?? 0;
   const clients = found?.state.clients?.length ?? 0;
   const pictures = found ? Object.keys(found.photos).length : 0;

@@ -1,7 +1,7 @@
 import { MAX_LINK_LENGTH } from "../config";
 import { keysIn, ownMeasures } from "../measures";
 import { IMPORTED } from "../other-apps";
-import { getState, updateSettings } from "../store";
+import { getState, markSent, updateSettings } from "../store";
 import type { MeasureKey, Plan } from "../types";
 import { buildLink, encodePayload } from "./codec";
 import { currentSiteBase } from "./incoming";
@@ -24,6 +24,7 @@ export async function sharePlan(plan: Plan, L: (it: string, en: string) => strin
   const { settings } = s;
   const link = buildLink(currentSiteBase(), encodePayload(planToPayload(plan, settings.ptOn ? s : { ...s, settings: { ...settings, name: "" } })));
   const r = await send(link, plan.name.trim() ? L(`Scheda "${plan.name.trim()}": tocca il link per aprirla.`, `Plan "${plan.name.trim()}": tap the link to open it.`) : L("Scheda di allenamento: tocca il link per aprirla.", "Workout plan: tap the link to open it."), `scheda-${slug(plan.name)}`, L("Questa è una scheda. Per aprirla: salva questo file, poi nell'app vai in Training, tocca la freccia in alto e «Scegli un file».", "This is a workout plan. To open it: save this file, then in the app go to Training, tap the arrow at the top and “Pick a file”."));
+  if (r.outcome !== "cancelled" && r.outcome !== "unavailable") markSent(plan.id, plan.updatedAt);
   return { ...r, count: 1 };
 }
 

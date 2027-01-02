@@ -10,6 +10,7 @@ import { go } from "@/lib/go";
 import { useExercises } from "@/lib/hooks";
 import { fmtDayTitle, useL, useLang } from "@/lib/i18n";
 import { clock } from "@/lib/reps";
+import { showTarget } from "@/lib/set-targets";
 import { effortText, fmtNum, recordsOf, repsUnit, sessionMinutes, sessionReps, sessionSets, sessionVolume } from "@/lib/stats";
 import { removePlan, removeSession, restoreSession, saveAsRoutine, useStore } from "@/lib/store";
 import { useNarrow } from "@/lib/layout";
@@ -114,6 +115,8 @@ export default function HistoryScreen() {
         {session.entries.map((e, i) => (
           <View key={i} className={i ? "border-t-hairline border-border p-inset" : "p-inset"}>
             <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 24, lineHeight: 29 }}>{ex.name(e.exId, e.exName)}</RNText>
+            {client && e.target ? <Text variant="caption" className="mb-inline">{`${L("Scheda", "Plan")}: ${showTarget(e.target)}${e.side ? L(" per lato", " per side") : ""}`}</Text> : null}
+            {client && e.target && !e.sets.some((x) => x.done) ? <Text className="text-muted-foreground">{L("Non fatto", "Not done")}</Text> : null}
             <View className="flex-row flex-wrap gap-x-inset gap-y-inline">
               {e.sets.filter((x) => x.done).map((x, j) => (
                 <View key={j} className={x.warm ? "flex-row items-baseline opacity-60" : "flex-row items-baseline"}>

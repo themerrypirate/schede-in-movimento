@@ -30,13 +30,13 @@ export interface PlanPayload {
   cx: [id: string, name: string, muscle: MuscleId, equip: Equip, tools?: string[], second?: MuscleId[]][];
 }
 
-/** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets; `[4]`, on timed exercises, the minutes of each; `[5]` which of them, from 0, are warm-ups, `[6]` which are rest-pause or cluster sets; `[7]` the effort of each, "" when not written. Trailing empty lists are left out. */
+/** Workouts a client sends back to the trainer. `s[].e[][3]` is weight, reps, weight, reps… of the done sets; `[4]`, on timed exercises, the minutes of each; `[5]` which of them, from 0, are warm-ups, `[6]` which are rest-pause or cluster sets; `[7]` the effort of each, "" when not written; `[8]` what the plan asked, with "side" after it when it was for each side. Trailing empty lists are left out. */
 export interface ReportPayload {
   t: "r";
   v: 1;
   c: { id: string; n: string };
   at: number;
-  s: { id: string; t: string; ps?: string; st: number; en: number; /** When it was corrected. */ ed?: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[], warm?: number[], pause?: number[], efforts?: string[]][] }[];
+  s: { id: string; t: string; ps?: string; st: number; en: number; /** When it was corrected. */ ed?: number; no?: string; e: [exId: string, name: string, note: string, sets: number[], minutes?: number[], warm?: number[], pause?: number[], efforts?: string[], asked?: string[]][] }[];
   /** Weight and measurements, a row a day (`lib/measures`): all the client has, only when they chose to send them. An older app ignores it. */
   m?: SentDay[];
 }
@@ -165,7 +165,7 @@ function cleanReport(x: Record<string, unknown>): ReportPayload {
       en: num(s.en),
       ...(num(s.ed) ? { ed: num(s.ed) } : {}),
       ...(str(s.no) ? { no: str(s.no) } : {}),
-      e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...extras<number | string>([...[e[4], e[5], e[6]].map((l) => (Array.isArray(l) ? l.map((n) => num(n)) : [])), Array.isArray(e[7]) ? e[7].map((t) => cleanEffort(t) ?? "") : []])] as unknown as Logged),
+      e: list(s.e).map(list).map((e) => [id(e[0]), str(e[1]), str(e[2]), list(e[3]).map((n) => num(n)), ...extras<number | string>([...[e[4], e[5], e[6]].map((l) => (Array.isArray(l) ? l.map((n) => num(n)) : [])), Array.isArray(e[7]) ? e[7].map((t) => cleanEffort(t) ?? "") : [], Array.isArray(e[8]) && str(e[8][0]) ? [str(e[8][0]).slice(0, 400), ...(e[8][1] === "side" ? ["side"] : [])] : []])] as unknown as Logged),
     })),
     ...(m.length ? { m } : {}),
   };
