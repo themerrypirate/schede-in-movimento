@@ -24,15 +24,15 @@ import { isTimed, repsText } from "@/lib/reps";
 import { kindsFor, setTarget, setTimed, showTarget, targetsOf, targetText, unify, vary } from "@/lib/set-targets";
 import { trainingText } from "@/lib/rest";
 import { sharePlan } from "@/lib/share/actions";
-import { fmtNum } from "@/lib/stats";
-import { getState, isBlank, keepBlank, removePlan, restorePlan, updateDay, updatePlan, updateSettings, useStore } from "@/lib/store";
+import { fmtNum, some } from "@/lib/stats";
+import { copyPlan, getState, isBlank, keepBlank, removePlan, restorePlan, updateDay, updatePlan, updateSettings, useStore } from "@/lib/store";
 import { symbolProps } from "@/lib/symbols";
 import { display, space, useThemeColors } from "@/lib/theme";
 import type { Circuit, PlanItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** What the app calls a plan or a routine before the person names it, in both languages. */
-const DEFAULT_NAMES = ["Nuova routine", "New routine", "Nuova scheda", "New plan"];
+const DEFAULT_NAMES = ["Nuova routine", "New routine", "Nuova scheda", "New plan", "Nuovo modello", "New template"];
 
 export default function PlanScreen() {
   const { id, day: dayParam } = useLocalSearchParams<{ id: string; day?: string }>();
@@ -82,6 +82,7 @@ export default function PlanScreen() {
   const day = plan.days.find((d) => d.id === dayId) ?? plan.days[0];
   // A routine is one workout: no days to switch between.
   const routine = Boolean(plan.routine);
+  const model = Boolean(plan.model);
   // Just created: still called what the app called it, so its name is the first thing to write.
   const unnamed = DEFAULT_NAMES.includes(plan.name);
   const fresh = unnamed && plan.days.every((d) => d.items.length === 0);
@@ -97,12 +98,16 @@ export default function PlanScreen() {
     keepBlank(plan.id);
     if (router.canGoBack()) router.back();
     else router.replace("/routine");
-    toast.show({ message: routine ? L("Routine salvata", "Routine saved") : L("Scheda salvata", "Plan saved") });
+    toast.show({ message: model ? L("Modello salvato", "Template saved") : routine ? L("Routine salvata", "Routine saved") : L("Scheda salvata", "Plan saved") });
+  };
+  const toModel = () => {
+    const made = copyPlan(plan);
+    toast.show({ message: L("Salvata tra i modelli", "Saved to your templates"), action: { label: L("Annulla", "Undo"), onPress: () => removePlan(made.id) } });
   };
   const remove = () => {
     removePlan(plan.id);
     router.back();
-    toast.show({ message: routine ? L("Routine eliminata", "Routine deleted") : L("Scheda eliminata", "Plan deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restorePlan(plan) } });
+    toast.show({ message: model ? L("Modello eliminato", "Template deleted") : routine ? L("Routine eliminata", "Routine deleted") : L("Scheda eliminata", "Plan deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restorePlan(plan) } });
   };
   // A trainer writes plans for others: every kind of set, whatever they use themselves.
   const kinds = kindsFor(own, ptOn && !plan.from ? ["warm", "rp"] : plan.days.flatMap((d) => d.items.flatMap((i) => i.each?.map((t) => t.mark) ?? [])));
@@ -132,11 +137,15 @@ export default function PlanScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <Stack.Screen options={{ title: routine ? "Routine" : owner ? L(`Scheda per ${owner.name || "il cliente"}`, `Plan for ${owner.name || "the client"}`) : L("Scheda", "Plan") }} />
+      <Stack.Screen options={{ title: model ? L("Modello", "Template") : routine ? "Routine" : owner ? L(`Scheda per ${owner.name || "il cliente"}`, `Plan for ${owner.name || "the client"}`) : L("Scheda", "Plan") }} />
       <HeaderActions
         actions={[
-          { icon: "square.and.arrow.up", label: L("Condividi", "Share"), onPress: share },
-          { icon: "ellipsis.circle", label: L("Altro", "More"), menu: [...(plan.days.some((d) => d.items.length) ? [{ label: L("Crea il PDF", "Make a PDF"), icon: "doc.text" as const, onPress: () => go(`/plan-pdf/${plan.id}`) }] : []), { label: routine ? L("Elimina routine", "Delete routine") : L("Elimina scheda", "Delete plan"), icon: "trash", destructive: true, onPress: remove }] },
+          ...(model ? [] : [{ icon: "square.and.arrow.up" as const, label: L("Condividi", "Share"), onPress: share }]),
+          { icon: "ellipsis.circle", label: L("Altro", "More"), menu: [
+            ...(ptOn && !model && !routine && !plan.from && plan.days.some((d) => d.items.length) ? [{ label: L("Salva come modello", "Save as a template"), icon: "plus" as const, onPress: toModel }] : []),
+            ...(!model && plan.days.some((d) => d.items.length) ? [{ label: L("Crea il PDF", "Make a PDF"), icon: "doc.text" as const, onPress: () => go(`/plan-pdf/${plan.id}`) }] : []),
+            { label: model ? L("Elimina modello", "Delete template") : routine ? L("Elimina routine", "Delete routine") : L("Elimina scheda", "Delete plan"), icon: "trash", destructive: true, onPress: remove },
+          ] },
         ]}
       />
       <FlatList
@@ -411,7 +420,7 @@ export default function PlanScreen() {
             </View>
             {(ptOn || plan.training) && !plan.from ? (
               <Group className="mt-inset">
-                <Row title={L("Sforzo e recuperi", "Effort and rests")} detail={trainingText(plan.training, L) || undefined} onPress={() => go(`/plan-options/${plan.id}`)} chevron last />
+                <Row title={plan.clientId || model ? L("Durata, sforzo e recuperi", "Length, effort and rests") : L("Sforzo e recuperi", "Effort and rests")} detail={[plan.weeks ? L(some(plan.weeks, "settimana", "settimane"), some(plan.weeks, "week", "weeks")) : "", trainingText(plan.training, L)].filter(Boolean).join(" · ") || undefined} onPress={() => go(`/plan-options/${plan.id}`)} chevron last />
               </Group>
             ) : null}
             </View>
@@ -426,13 +435,13 @@ export default function PlanScreen() {
             </View>
           ) : (
           <>
-          <View className="flex-1">
+          {model ? null : <View className="flex-1">
             {routine ? (
               <BigButton tone="quiet" label={L("Calendario", "Calendar")} onPress={() => go(`/calendar?routine=${plan.id}`)} />
             ) : (
               <BigButton tone="quiet" label={L("Condividi", "Share")} onPress={share} />
             )}
-          </View>
+          </View>}
           <View className="flex-1">
             <BigButton label={L("Salva", "Save")} onPress={save} />
           </View>

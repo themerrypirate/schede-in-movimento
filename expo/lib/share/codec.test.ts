@@ -29,6 +29,19 @@ describe("share links", () => {
     expect(mergeReport(base("t1", "Luca"), payload).state.clients[0].sessions[0].entries.map((e) => e.sets)).toEqual([sets, timed]);
   });
 
+  test("the trainer reads what the plan asked, also for what was left out; workouts without it are as before", () => {
+    const entries = [
+      { exId: "bench", exName: "Panca", target: "3 × 8 · 60 kg", sets: [{ w: 60, r: 8, done: true }] },
+      { exId: "bulgarian", exName: "Affondi", target: "3 × 12", side: true, sets: [{ w: 0, r: 12, done: false }] },
+      { exId: "plank", exName: "Plank", sets: [{ w: 0, r: 0, m: 1, done: true }] },
+      { exId: "squat", exName: "Squat", sets: [{ w: 0, r: 0, done: false }] },
+    ];
+    const payload = decodePayload(encodePayload(buildReport({ ...base("c1", ""), sessions: [{ id: "w", title: "", start: 1, end: 5000, entries, skipped: [{ exId: "row_bb", exName: "Rematore", target: "3 × 8" }, { exId: "bench", exName: "Panca", target: "3 × 8" }] }] }, 0, 6000)));
+    if (payload.t !== "r") throw new Error("wrong type");
+    const got = mergeReport(base("t1", "Luca"), payload).state.clients[0].sessions[0].entries;
+    expect(got.map((e) => [e.exId, e.target, e.side, e.sets.length])).toEqual([["bench", "3 × 8 · 60 kg", undefined, 1], ["bulgarian", "3 × 12", true, 0], ["plank", undefined, undefined, 1], ["row_bb", "3 × 8", undefined, 0]]);
+  });
+
   test("what the trainer asks for travels with the plan, and a link without it is as before", () => {
     const send = (p: typeof plan) => encodePayload(planToPayload(p, base("t1", "Luca")));
     const asked = { ...plan, training: { effort: "rir" as const, next: 120 } };

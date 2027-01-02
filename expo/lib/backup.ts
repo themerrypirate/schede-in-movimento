@@ -86,7 +86,7 @@ function shapeOk(s: Partial<AppState>): boolean {
     rows(s.plans) && (s.plans as unknown as Record<string, unknown>[]).every((p) => rows(p.days) && p.days.every((d) => rows(d.items) && d.items.every((i) => old(i.each) && (i.each as { reps?: unknown }[] | undefined ?? []).every((t) => typeof t.reps === "string")))) &&
     sessionsOk(s.sessions) && (!s.active || sessionsOk([s.active])) &&
     old(s.measures) && old(s.customExercises) && old(s.photos) &&
-    (s.clients === undefined || (rows(s.clients) && (s.clients as unknown as Record<string, unknown>[]).every((c) => sessionsOk(c.sessions))))
+    (s.clients === undefined || (rows(s.clients) && (s.clients as unknown as Record<string, unknown>[]).every((c) => sessionsOk(c.sessions) && old(c.measures))))
   );
 }
 

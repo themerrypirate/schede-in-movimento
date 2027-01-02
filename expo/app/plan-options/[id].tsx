@@ -6,7 +6,7 @@ import { EmptyState, SegmentedControl, Stepper } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useL } from "@/lib/i18n";
 import { cleanTraining } from "@/lib/rest";
-import { updatePlan, useStore } from "@/lib/store";
+import { setPlanWeeks, updatePlan, useStore } from "@/lib/store";
 import type { Training } from "@/lib/types";
 
 /** What a trainer asks for in every workout of a plan; it travels with the plan's link. */
@@ -31,6 +31,14 @@ export default function PlanOptionsScreen() {
       <View className="mb-inset px-margin">
         <Text variant="caption">{L("Valgono solo per questa scheda", "They apply only to this plan")}</Text>
       </View>
+      {plan.clientId || plan.model ? (
+        <>
+          <SectionTitle className="mb-stack">{L("Durata", "Length")}</SectionTitle>
+          <Panel className="mb-group">
+            <Stepper label={L("Settimane", "Weeks")} detail={L("La vedi solo tu", "Only you see it")} value={plan.weeks ?? 0} min={0} max={52} onChange={(n) => setPlanWeeks(plan.id, n)} format={(n) => (n ? String(n) : L("Libera", "Open"))} />
+          </Panel>
+        </>
+      ) : null}
       <SectionTitle className="mb-stack">{L("Sforzo", "Effort")}</SectionTitle>
       <Panel className="mb-group">
         <SegmentedControl

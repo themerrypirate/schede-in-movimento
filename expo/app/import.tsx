@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 import { APP_SCHEME } from "@/lib/config";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { useOnLeave } from "@/lib/leave";
+import { mergeMeasures } from "@/lib/measures";
 import { buildLink, decodePayload, extractCode, type Payload } from "@/lib/share/codec";
 import { currentSiteBase, isAndroidBrowser, isIphoneBrowser, openInApp } from "@/lib/share/incoming";
 import { changedHere, importPlan, likelyClient, linkedClient, mergeReport, ownCopy, planImportStatus, reportStatus } from "@/lib/share/merge";
@@ -199,15 +200,22 @@ export default function ImportScreen() {
   const sender = payload.c.n.trim();
   const fresh = payload.s.filter((s) => reportStatus(known, s) === "new").length;
   const corrected = payload.s.filter((s) => reportStatus(known, s) === "update").length;
+  // Weight and measurements, when the client chose to send them; they can also come with no workouts.
+  const body = payload.m !== undefined;
+  const bodyNew = mergeMeasures(known, payload.m, payload.at) !== null;
+  const alone = body && payload.s.length === 0;
   const tick = <SymbolView {...symbolProps("checkmark")} size={22} tintColor={c.primary} accessibilityLabel={L("Scelto", "Chosen")} />;
   const range = payload.s.length ? [Math.min(...payload.s.map((s) => s.st)), Math.max(...payload.s.map((s) => s.st))] : null;
   return (
     <Page>
       <View className="gap-item px-margin">
-        <Text variant="caption">{ask && !sender ? L("Dal link", "From the link") : L("Allenamenti da", "Workouts from")}</Text>
-        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{ask ? sender || L("Allenamenti ricevuti", "Workouts received") : known?.name || L("Cliente senza nome", "Unnamed client")}</RNText>
+        <Text variant="caption">{ask && !sender ? L("Dal link", "From the link") : alone ? L("Peso e misure da", "Weight and measurements from") : L("Allenamenti da", "Workouts from")}</Text>
+        <RNText className="text-foreground" style={{ fontFamily: display.bold, fontSize: 40, lineHeight: 46 }}>{ask ? sender || (alone ? L("Peso e misure", "Weight and measurements") : L("Allenamenti ricevuti", "Workouts received")) : known?.name || L("Cliente senza nome", "Unnamed client")}</RNText>
         <Text>
-          {L(some(payload.s.length, "allenamento", "allenamenti"), some(payload.s.length, "workout", "workouts"))}
+          {alone
+            ? L(some(payload.m?.length ?? 0, "giorno di misure", "giorni di misure"), some(payload.m?.length ?? 0, "day of measurements", "days of measurements"))
+            : L(some(payload.s.length, "allenamento", "allenamenti"), some(payload.s.length, "workout", "workouts"))}
+          {body && !alone ? L(", peso e misure", ", weight and measurements") : ""}
           {range ? ` · ${[...new Set(range.map((t) => fmtDate(t, lang)))].join(" – ")}` : ""}
         </Text>
         {ask ? (
@@ -225,7 +233,11 @@ export default function ImportScreen() {
         ) : null}
         {pick === undefined ? null : (
           <Text variant="caption">
-            {fresh === payload.s.length
+            {alone && known
+              ? bodyNew
+                ? L("Aggiornano l'andamento di questo cliente.", "They update this client's trend.")
+                : L("Li hai già: non cambia nulla.", "You already have them: nothing changes.")
+              : fresh === payload.s.length
               ? known
                 ? L("Verranno aggiunti allo storico di questo cliente.", "They will be added to this client's history.")
                 : L("Nuovo cliente: verrà aggiunto all'elenco.", "New client: they will be added to your list.")
@@ -244,12 +256,13 @@ export default function ImportScreen() {
         <BigButton
           tone={aside ? "quiet" : "primary"}
           disabled={pick === undefined}
-          label={fresh + corrected === 0 && !ask ? L("Apri il cliente", "Open the client") : aside ? L("Aggiungi qui nel browser", "Add here in the browser") : pick === undefined ? L("Scegli di chi sono", "Choose whose they are") : known?.name ? L(`Aggiungi a ${known.name}`, `Add to ${known.name}`) : known ? L("Aggiungi al cliente", "Add to client") : L("Aggiungi come nuovo cliente", "Add as a new client")}
+          label={fresh + corrected === 0 && !bodyNew && !ask ? L("Apri il cliente", "Open the client") : aside ? L("Aggiungi qui nel browser", "Add here in the browser") : pick === undefined ? L("Scegli di chi sono", "Choose whose they are") : known?.name ? L(`Aggiungi a ${known.name}`, `Add to ${known.name}`) : known ? L("Aggiungi al cliente", "Add to client") : L("Aggiungi come nuovo cliente", "Add as a new client")}
           onPress={async () => {
             const r = mergeReport(getState(), payload, pick, newName ?? sender);
             if (!(await commit(() => ({ ...r.state, settings: { ...r.state.settings, ptOn: true } })))) return full();
             if (r.added > 0) toast.show({ message: L(some(r.added, "allenamento aggiunto", "allenamenti aggiunti"), some(r.added, "workout added", "workouts added")) });
             else if (r.updated > 0) toast.show({ message: L(some(r.updated, "allenamento corretto", "allenamenti corretti"), some(r.updated, "workout corrected", "workouts corrected")) });
+            else if (r.measured) toast.show({ message: L("Peso e misure aggiornati", "Weight and measurements updated") });
             router.replace(`/clients/${r.clientId}`);
           }}
         />

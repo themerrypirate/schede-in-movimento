@@ -71,7 +71,15 @@ export interface Plan {
   routine?: boolean;
   /** A plan the trainer writes for this client: kept out of the trainer's own Training, Home and calendar. */
   clientId?: string;
+  /** A trainer's template: nobody trains with it, clients get copies. Kept out of the trainer's own screens too. */
+  model?: boolean;
   training?: Training;
+  /** On a client's plan, the version (`updatedAt`) last sent to them; 0 when never sent, missing on plans made before this was kept. */
+  sent?: number;
+  /** When it was first sent. */
+  begun?: number;
+  /** How many weeks it is meant to last; only the trainer sees it. */
+  weeks?: number;
   sample?: boolean;
 }
 
@@ -103,6 +111,8 @@ export interface Session {
   start: number;
   end?: number;
   note?: string;
+  /** The plan's exercises left undone when it was finished: only the trainer is told. */
+  skipped?: Pick<SessionEntry, "exId" | "exName" | "target" | "side">[];
   /** What the plan asked for when it was started (`trainingFor` in `lib/rest`). */
   training?: Training;
   /** The rest timer of this workout alone, when its plan asks for it; missing: the one in Options. */
@@ -127,6 +137,7 @@ export interface Photo { id: string; date: number; file: string }
 /** A workout put on a day: a routine (`planId`), a day of a plan (`planId` + `dayId`), or a free workout (neither). */
 export interface Slot { planId?: string; dayId?: string }
 
+export type HeldMeasures = Pick<Client, "measures" | "measuresAt">;
 export interface Client {
   id: string;
   name: string;
@@ -139,6 +150,10 @@ export interface Client {
   local?: boolean;
   /** The sender's own id, once their first workouts were filed under a client added by name. */
   senderId?: string;
+  /** Weight and measurements the client chose to send, one row a day, newest first; written only through `lib/measures`. */
+  measures?: Measure[];
+  /** When the send they came with was made, on the client's clock: an older link does not bring old values back. */
+  measuresAt?: number;
   /** What the last report changed here, to take it back in one go. */
   lastReport?: {
     ids: string[];
@@ -154,6 +169,9 @@ export interface Client {
     from?: string;
     /** The workouts of this report that were filed under `from` by mistake, and came here. */
     taken?: Session[];
+    /** It brought weight or measurements: what was here before, and what `from` had. */
+    measures?: HeldMeasures;
+    takenMeasures?: HeldMeasures;
   };
 }
 
@@ -181,6 +199,8 @@ export interface Settings {
   prevSentAt?: number;
   /** Off: only body weight is tracked. On: body fat and girths too. */
   allMeasures: boolean;
+  /** Weight and measurements go to the trainer with the workouts. Off unless switched on while sending. */
+  sendMeasures?: boolean;
   /** Shows the PT section: clients, their plans and the workouts they send back. */
   ptOn: boolean;
   /** Shows the gym pass on Home. */
