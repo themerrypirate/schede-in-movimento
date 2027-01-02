@@ -2,8 +2,9 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BodyTrend } from "@/components/app/BodyTrend";
 import { ProgressBlocks, WorkFigure } from "@/components/app/ProgressBlocks";
-import { BigButton, Group, melt, Row, SectionTitle, strip } from "@/components/app/ui";
+import { BigButton, Group, melt, Panel, Row, SectionTitle, strip } from "@/components/app/ui";
 import { EmptyState, HeaderActions } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -35,7 +36,7 @@ export default function ClientScreen() {
     const x = s.clients.find((y) => y.id === id);
     const untouched = isBlank(id);
     keepBlank(id);
-    if (untouched && x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !s.plans.some((p) => p.clientId === id)) removeClient(id);
+    if (untouched && x?.local && !x.name.trim() && !x.note?.trim() && x.sessions.length === 0 && !x.measures?.length && !s.plans.some((p) => p.clientId === id)) removeClient(id);
   });
   if (!client) {
     return (
@@ -156,9 +157,17 @@ export default function ClientScreen() {
               <>
                 <SectionTitle className="mb-stack">{L("Progressi", "Progress")}</SectionTitle>
                 <ProgressBlocks sessions={client.sessions} client={client.id} boxed />
-                <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle>
               </>
             ) : null}
+            {client.measures?.length ? (
+              <>
+                <SectionTitle className={client.sessions.length > 0 ? "mt-group mb-stack" : "mb-stack"}>{L("Peso e misure", "Weight and measurements")}</SectionTitle>
+                <Panel className="px-0">
+                  <BodyTrend measures={client.measures} />
+                </Panel>
+              </>
+            ) : null}
+            {client.sessions.length > 0 ? <SectionTitle className="mt-group mb-stack">{L("Storico", "History")}</SectionTitle> : null}
           </View>
         }
         renderItem={({ item, index }) => (
