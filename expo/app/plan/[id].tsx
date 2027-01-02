@@ -21,7 +21,7 @@ import { newId } from "@/lib/id";
 import { readable } from "@/lib/layout";
 import { useOnLeave } from "@/lib/leave";
 import { isTimed, repsText } from "@/lib/reps";
-import { setTarget, setTimed, showTarget, targetsOf, targetText, unify, vary } from "@/lib/set-targets";
+import { kindsFor, setTarget, setTimed, showTarget, targetsOf, targetText, unify, vary } from "@/lib/set-targets";
 import { trainingText } from "@/lib/rest";
 import { sharePlan } from "@/lib/share/actions";
 import { fmtNum } from "@/lib/stats";
@@ -43,7 +43,8 @@ export default function PlanScreen() {
   const ex = useExercises();
   const plan = useStore((s) => s.plans.find((p) => p.id === id));
   const owner = useStore((s) => (plan?.clientId ? s.clients.find((x) => x.id === plan.clientId) : undefined));
-  const ptOn = useStore((s) => s.settings.ptOn);
+  const own = useStore((s) => s.settings);
+  const ptOn = own.ptOn;
   // The exercise whose pictures are open.
   const [shown, setShown] = useState<string | null>(null);
   // Compact: one line per exercise, and this is the one opened to be changed.
@@ -103,6 +104,8 @@ export default function PlanScreen() {
     router.back();
     toast.show({ message: routine ? L("Routine eliminata", "Routine deleted") : L("Scheda eliminata", "Plan deleted"), action: { label: L("Annulla", "Undo"), onPress: () => restorePlan(plan) } });
   };
+  // A trainer writes plans for others: every kind of set, whatever they use themselves.
+  const kinds = kindsFor(own, ptOn && !plan.from ? ["warm", "rp"] : plan.days.flatMap((d) => d.items.flatMap((i) => i.each?.map((t) => t.mark) ?? [])));
   const changeItem = (itemId: string, fn: (i: PlanItem) => PlanItem) =>
     updateDay(plan.id, day.id, (d) => ({ ...d, items: d.items.map((i) => (i.id === itemId ? fn(i) : i)) }));
   const setItem = (itemId: string, patch: Partial<PlanItem>) => changeItem(itemId, (i) => ({ ...i, ...patch }));
@@ -356,7 +359,7 @@ export default function PlanScreen() {
               </View>
               )}
             </View>
-            {each ? <SetTargets each={each} rounds={Boolean(circuit)} onChange={(n, patch) => changeItem(item.id, (i) => setTarget(i, count, n, patch))} /> : null}
+            {each ? <SetTargets each={each} rounds={Boolean(circuit)} kinds={kinds} onChange={(n, patch) => changeItem(item.id, (i) => setTarget(i, count, n, patch))} /> : null}
             <View className="mt-stack flex-row flex-wrap gap-stack">
             {count > 1 || each ? (
               <Pressable
@@ -371,6 +374,11 @@ export default function PlanScreen() {
                 <Text className="text-[15px] font-semibold">
                   {each ? (circuit ? L("Giri tutti uguali", "Same for every round") : L("Serie tutte uguali", "Same for every set")) : circuit ? L("Varia ogni giro", "Vary each round") : L("Varia ogni serie", "Vary each set")}
                 </Text>
+              </Pressable>
+            ) : null}
+            {!each && !circuit && kinds.length ? (
+              <Pressable accessibilityRole="button" onPress={() => changeItem(item.id, (i) => vary(i, count))} className="min-h-[44px] justify-center rounded-full bg-secondary px-4 active:opacity-70">
+                <Text className="text-[15px] font-semibold">{L("Tipo di serie", "Kind of set")}</Text>
               </Pressable>
             ) : null}
               <Chip label={L("Per lato", "Per side")} selected={Boolean(item.side)} onPress={() => setItem(item.id, { side: item.side ? undefined : true })} />

@@ -1,4 +1,5 @@
 import { roundOf } from "./circuits";
+import { kindsIn } from "./set-targets";
 import type { Plan, SessionEntry, Settings, Training } from "./types";
 
 export const DEFAULT_PAUSE = 20;
@@ -28,7 +29,7 @@ export const asksTimer = (t: Training | undefined): boolean => Boolean(t?.timer 
 /** What goes with a plan's link: a trainer's own plan with rests in it asks for the timer too; one passed on goes as it came. */
 export function trainingToSend(plan: Plan, trainer: boolean): Training | undefined {
   if (plan.from || !trainer) return plan.training;
-  const rests = asksTimer({ ...plan.training, timer: undefined }) || plan.days.some((d) => d.items.some((i) => i.rest) || d.circuits?.some((c) => c.rest));
+  const rests = asksTimer({ ...plan.training, timer: undefined }) || plan.days.some((d) => d.items.some((i) => i.rest) || kindsIn(d).includes("rp") || d.circuits?.some((c) => c.rest));
   return cleanTraining({ ...plan.training, timer: rests });
 }
 
