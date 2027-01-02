@@ -16,6 +16,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AutoBackup } from "../components/app/AutoBackup";
 import { RestAlert } from "../components/app/RestAlert";
+import { UpdateNotice } from "../components/app/UpdateNotice";
 import { Ground } from "../components/app/Backdrop";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
 import { LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
@@ -112,6 +113,7 @@ export default function RootLayout() {
                 <OSBridge />
                 <RestAlert />
                 <AutoBackup />
+                <UpdateNotice />
                 <StatusBar style="auto" />
                 <ExpandHost>
                   <Stack

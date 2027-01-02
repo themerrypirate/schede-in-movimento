@@ -3,12 +3,14 @@ import { Linking, ScrollView, View } from "react-native";
 import { KeyboardRoom } from "@/components/app/KeyboardRoom";
 import { onTabGround } from "@/components/app/Backdrop";
 import { BigButton, Group, Panel, Row, ScreenTitle, SectionTitle, useTabInsets } from "@/components/app/ui";
+import { UpdateRow } from "@/components/app/UpdateNotice";
 import { Toggle } from "@/components/native";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { go } from "@/lib/go";
 import { fmtDate, useL, useLang } from "@/lib/i18n";
 import { readable } from "@/lib/layout";
+import { useUpdate } from "@/lib/offline";
 import { pendingReportCount } from "@/lib/share/actions";
 import { some } from "@/lib/stats";
 import { clearSample, updateSettings, useStore } from "@/lib/store";
@@ -21,6 +23,7 @@ function SettingsScreen() {
   const hasSample = useStore((x) => x.hasSample);
   useStore((x) => x.sessions);
   const toSend = pendingReportCount();
+  const updates = useUpdate() != null;
 
   return (
     <KeyboardRoom>
@@ -33,7 +36,8 @@ function SettingsScreen() {
         <Row title={L("Generale", "General")} detail={L("Lingua, aspetto e pass palestra", "Language, appearance and gym pass")} onPress={() => go("/general-options")} chevron />
         <Row title={L("Allenamento", "Workout")} detail={L("Recuperi, serie e sforzo", "Rests, sets and effort")} onPress={() => go("/workout-options")} chevron />
         <Row title={L("Dati e backup", "Data and backup")} detail={s.autoBackup?.on && s.autoBackup.failed ? L("Backup automatico fermo", "Automatic backup stopped") : s.lastBackupAt ? L(`Ultimo backup: ${fmtDate(s.lastBackupAt, lang)}`, `Last backup: ${fmtDate(s.lastBackupAt, lang)}`) : L("Salva, ripristina, importa", "Save, restore, import")} onPress={() => go("/backup")} chevron />
-        <Row title={L("Supporto", "Support")} detail={L("Segnala un problema o proponi un'idea", "Report a problem or suggest an idea")} onPress={() => go("/support")} chevron last />
+        <Row title={L("Supporto", "Support")} detail={L("Segnala un problema o proponi un'idea", "Report a problem or suggest an idea")} onPress={() => go("/support")} chevron last={!updates} />
+        <UpdateRow />
       </Group>
 
       <SectionTitle className="mb-stack">{L("Il tuo trainer", "Your trainer")}</SectionTitle>
